@@ -19,6 +19,7 @@ Singleton {
     readonly property var intensities: ConfigJs.INTENSITIES
     readonly property string channel: channelOverride || fileConfig.channel
     readonly property string intensity: intensityOverride || fileConfig.intensity
+    readonly property bool clipboard: fileConfig.clipboard === true
 
     function apply(text) {
         const r = ConfigJs.parse(text);

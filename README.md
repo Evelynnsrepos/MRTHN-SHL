@@ -37,6 +37,7 @@ Phase 2 (in progress): input, security and the video-based layout.
 - [x] Lock screen (ext-session-lock + PAM), re-locks after a shell crash
 - [x] Overview: the monitor's workspaces as an orbit map, windows listed per workspace
 - [x] Layout and motion rebuilt from the video (wipe, cut, draw, decode, color flood, dissolve, glitch)
+- [x] Quality of life: workspace-switch band, dashboard (calendar, media, audio outputs, Wi-Fi, Bluetooth, battery), screenshot area picker, opt-in clipboard history, polkit password prompt
 - [ ] Lock tested with your real password in the preview, then on the real session
 
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
@@ -54,10 +55,12 @@ nix run github:Evelynnsrepos/MRTHN-SHL -- perf-test
 nix run github:Evelynnsrepos/MRTHN-SHL -- preview # whole shell in a window, safe next to your current shell
 ```
 
+The shell registers itself as your polkit agent (the password prompt for `pkexec`, mounting disks and so on). If another agent is already running, the shell's registration fails and that agent keeps working; set `MRTHN_NO_POLKIT=1` to skip it. The preview always skips it.
+
 If the launcher's desktop card crashes the shell on your compositor (needs linux-dmabuf v4), set `MRTHN_NO_SCREENCOPY=1`.
 
 The preview runs its own niri and its own D-Bus session, so its notifications and tray never touch your real desktop.
-Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+D opens the launcher, Mod+O the overview, Mod+Shift+P the power menu (power actions are only simulated there), Mod+Shift+L locks, Mod+N the history, Mod+L the style lab, Mod+Shift+E quits.
+Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+D opens the launcher, Mod+O the overview, Mod+S the dashboard, Mod+Shift+S a screenshot, Mod+V the clipboard history, Mod+Shift+P the power menu (power actions are only simulated there), Mod+Shift+L locks, Mod+N the history, Mod+L the style lab, Mod+Shift+E quits.
 
 Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
 
@@ -70,7 +73,7 @@ scripts/dev.sh
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -79,8 +82,11 @@ There is intentionally no IPC function that runs arbitrary commands.
 `~/.config/mrthn-shl/config.json` (or `programs.mrthn-shl.settings` in home-manager):
 
 ```json
-{ "version": 1, "channel": "LIME", "intensity": "full" }
+{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false }
 ```
+
+`clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
+entries a password manager marks as secret are skipped.
 
 Unknown or invalid values fall back to defaults with a warning; a broken file never crashes the shell.
 

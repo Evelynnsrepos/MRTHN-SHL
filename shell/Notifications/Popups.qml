@@ -12,7 +12,8 @@ import "../Services/notifs.js" as NotifsJs
 PanelWindow {
     id: root
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-    visible: Notifs.popups.length > 0
+    property bool held: false           // hidden while a panel uses the same corner (the dashboard)
+    visible: !held && Notifs.popups.length > 0
     anchors { top: true; right: true }
     margins { top: 14; right: 0 }
     implicitWidth: 440

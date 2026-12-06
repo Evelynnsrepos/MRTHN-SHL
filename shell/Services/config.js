@@ -6,7 +6,7 @@ var CHANNELS = ["RED", "LIME", "UPLINK", "SIGNAL", "VOX", "NEURO"];
 var INTENSITIES = ["full", "calm", "off"];
 
 function defaults() {
-    return { version: VERSION, channel: "LIME", intensity: "full" };
+    return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false };
 }
 
 // Returns { config, warnings }. Never throws.
@@ -26,6 +26,11 @@ function validate(raw) {
     if (raw.intensity !== undefined) {
         if (INTENSITIES.indexOf(raw.intensity) >= 0) c.intensity = raw.intensity;
         else warnings.push("unknown intensity '" + String(raw.intensity).slice(0, 32) + "', using " + d.intensity);
+    }
+    // Clipboard history is opt-in (privacy): only a real boolean true turns it on.
+    if (raw.clipboard !== undefined) {
+        if (typeof raw.clipboard === "boolean") c.clipboard = raw.clipboard;
+        else warnings.push("clipboard must be true or false, keeping it off");
     }
     return { config: c, warnings: warnings };
 }
