@@ -79,7 +79,7 @@ PanelWindow {
         }
     }
 
-    Scanlines { id: perfProbe; property real hz: Screen.refreshRate; anchors.fill: parent; strength: 0.18 }
+    Scanlines { id: perfProbe; property real hz: Compositor.refreshHz[root.output] || 0; anchors.fill: parent; strength: 0.18 }
 
     SystemClock { id: sysClock; precision: SystemClock.Minutes }
 

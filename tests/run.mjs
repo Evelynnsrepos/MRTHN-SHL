@@ -97,6 +97,16 @@ test("overview + keyboard layouts", () => {
     assert.equal(s.keyboardLayoutIdx, 0);
 });
 
+test("refresh rates from an Outputs reply", () => {
+    const reply = { Ok: { Outputs: {
+        "DP-2": { current_mode: 1, modes: [{ refresh_rate: 59951 }, { refresh_rate: 179998 }] },
+        "DP-9": { current_mode: null, modes: [{ refresh_rate: 60000 }] },
+    } } };
+    assert.deepEqual(niri.refreshRates(reply), { "DP-2": 179.998 });
+    assert.deepEqual(niri.refreshRates({ Err: "nope" }), {});
+    assert.deepEqual(niri.refreshRates(null), {});
+});
+
 // --- config ---
 test("config defaults and validation", () => {
     assert.equal(config.parse("").config.channel, "LIME");

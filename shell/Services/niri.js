@@ -125,3 +125,15 @@ function workspacesFor(state, output) {
         .filter(function (w) { return !output || w.output === output; })
         .map(function (w) { return Object.assign({}, w, { isOccupied: !!occupied[w.id] }); });
 }
+
+// Refresh rate in Hz per output name, from the reply to an "Outputs" request (niri reports mHz).
+function refreshRates(reply) {
+    var outputs = (reply && reply.Ok && reply.Ok.Outputs) || {};
+    var hz = {};
+    Object.keys(outputs).forEach(function (name) {
+        var o = outputs[name];
+        var mode = o.modes && o.current_mode !== null ? o.modes[o.current_mode] : null;
+        if (mode) hz[name] = mode.refresh_rate / 1000;
+    });
+    return hz;
+}

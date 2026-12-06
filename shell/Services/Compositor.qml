@@ -15,6 +15,8 @@ Singleton {
     readonly property bool connected: kind === "niri" ? eventSocket.connected : kind === "hyprland"
 
     property var niriState: NiriJs.emptyState()
+    // Output name -> refresh rate in Hz. Qt's Screen has no refresh rate under Quickshell, so ask niri.
+    property var refreshHz: ({})
 
     readonly property string focusedTitle: {
         if (kind === "niri") {
@@ -46,9 +48,9 @@ Singleton {
 
     // niri answers one request per connection, so each action gets a short-lived socket.
     // Payloads are built with JSON.stringify, never by string concatenation.
-    function niriRequest(payload) {
+    function niriRequest(payload, onReply) {
         if (!niriSocket) return;
-        const s = requestSocket.createObject(root, { payload: JSON.stringify(payload) });
+        const s = requestSocket.createObject(root, { payload: JSON.stringify(payload), onReply: onReply || null });
         s.connected = true;
     }
 
@@ -57,12 +59,14 @@ Singleton {
         Socket {
             id: req
             property string payload
+            property var onReply
             path: root.niriSocket
             onConnectedChanged: if (connected) { write(payload + "\n"); flush(); }
             parser: SplitParser {
                 onRead: data => {
                     const r = NiriJs.parseLine(data);
                     if (r && r.Err) console.warn("[niri] request failed:", r.Err);
+                    else if (req.onReply) req.onReply(r);
                     req.connected = false;
                     req.destroy();
                 }
@@ -78,6 +82,7 @@ Singleton {
         onConnectedChanged: {
             if (connected) {
                 retry.interval = 500;
+                root.niriRequest("Outputs", r => root.refreshHz = NiriJs.refreshRates(r));
                 write('"EventStream"\n');
                 flush();
             } else if (root.kind === "niri") {

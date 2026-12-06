@@ -18,7 +18,9 @@ Phase 0 of [the plan](docs/PLAN.md): foundation.
 - [x] Style lab window for picking fonts and colors
 - [x] Test bar on every monitor + performance test (`mrthn-shl perf-test`)
 - [ ] Fonts and colors picked in the style lab
-- [ ] Performance gate passed on real hardware
+- [x] Performance gate passed on real hardware
+
+Phase-0 gate (3 monitors, niri, AMD): ~210 MB RSS, 0 dropped frames of 36k, worst frame 6.3 ms.
 
 ## Try it (development only)
 
