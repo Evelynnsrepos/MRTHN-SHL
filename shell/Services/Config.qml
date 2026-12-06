@@ -20,6 +20,7 @@ Singleton {
     readonly property string channel: channelOverride || fileConfig.channel
     readonly property string intensity: intensityOverride || fileConfig.intensity
     readonly property bool clipboard: fileConfig.clipboard === true
+    readonly property string terminal: typeof fileConfig.terminal === "string" ? fileConfig.terminal : ""
 
     function apply(text) {
         const r = ConfigJs.parse(text);

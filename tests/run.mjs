@@ -180,6 +180,14 @@ test("only local images", () => {
     assert.equal(notifs.safeImage("file:///tmp/a.png"), "file:///tmp/a.png");
 });
 
+test("terminal setting is a plain string or nothing", () => {
+    assert.equal(config.parse("").config.terminal, "");
+    assert.equal(config.parse('{"terminal": " foot "}').config.terminal, "foot");
+    const r = config.parse('{"terminal": ["sh", "-c"]}');
+    assert.equal(r.config.terminal, "");
+    assert.equal(r.warnings.length, 1);
+});
+
 test("clipboard history is opt-in and needs a real boolean", () => {
     assert.equal(config.parse("").config.clipboard, false);
     assert.equal(config.parse('{"clipboard": true}').config.clipboard, true);

@@ -37,7 +37,7 @@ Phase 2 (in progress): input, security and the video-based layout.
 - [x] Lock screen (ext-session-lock + PAM), re-locks after a shell crash
 - [x] Overview: the monitor's workspaces as an orbit map, windows listed per workspace
 - [x] Layout and motion rebuilt from the video (wipe, cut, draw, decode, color flood, dissolve, glitch)
-- [x] Quality of life: workspace-switch band, dashboard (calendar, media, audio outputs, Wi-Fi, Bluetooth, battery), screenshot area picker, opt-in clipboard history, polkit password prompt
+- [x] Quality of life: workspace-switch band, dashboard (calendar, media, audio outputs, Wi-Fi with a key prompt for new networks, Bluetooth, battery), screenshot area picker, opt-in clipboard history, polkit password prompt
 - [x] Motion pass: cold-start sequence once per login (click skips), rolling clock digits, hazard-band warning screen for password prompts, doors that open on unlock, overview radar sweep with sonar ping, notifications that burn down a timer line and slide out
 - [ ] Lock tested with your real password in the preview, then on the real session
 
@@ -83,11 +83,13 @@ There is intentionally no IPC function that runs arbitrary commands.
 `~/.config/mrthn-shl/config.json` (or `programs.mrthn-shl.settings` in home-manager):
 
 ```json
-{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false }
+{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "" }
 ```
 
 `clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
 entries a password manager marks as secret are skipped.
+
+`terminal` is the program that runs terminal apps from the launcher (for example `"kitty"` or `"foot"`). Left empty, the first one found of kitty, foot, alacritty, ghostty, konsole and xterm is used.
 
 Unknown or invalid values fall back to defaults with a warning; a broken file never crashes the shell.
 

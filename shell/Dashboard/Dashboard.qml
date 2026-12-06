@@ -25,6 +25,30 @@ PanelWindow {
     readonly property var wired: Networking.devices.values.find(d => d.type === DeviceType.Wired) || null
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var btDevices: adapter ? adapter.devices.values.filter(d => d.paired || d.connected) : []
+    // linked first, then known, then strongest
+    readonly property var wifiList: root.wifi ? root.wifi.networks.values.slice()
+        .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength)).slice(0, 5) : []
+
+    // Wi-Fi key prompt for a new secured network. The key is held only here, never drawn, and cleared
+    // as soon as it is handed to NetworkManager (or the prompt closes).
+    property var keyTarget: null
+    property string key: ""
+    property string keyError: ""
+    function askKey(n) { keyTarget = n; key = ""; keyError = ""; }
+    function closeKey() { keyTarget = null; key = ""; keyError = ""; }
+    function submitKey() {
+        if (!keyTarget) return;
+        if (key.length < 8 || key.length > 63) { key = ""; keyError = "KEY MUST BE 8-63 CHARACTERS"; cut.cut(2); return; }
+        keyTarget.connectWithPsk(key);
+        key = "";
+        keyError = "";
+        keyTarget = null;
+    }
+    function pickNetwork(n) {
+        if (n.connected) n.disconnect();
+        else if (n.known || n.security === WifiSecurityType.Open || n.security === WifiSecurityType.Owe) n.connect();
+        else askKey(n);
+    }
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
     visible: open || panel.progress > 0
@@ -37,6 +61,7 @@ PanelWindow {
 
     function toggle() { open = !open; }
     onOpenChanged: {
+        closeKey();
         if (open) { panel.show(300); head.play(); keys.forceActiveFocus(); }
         else panel.hide(180);
     }
@@ -58,7 +83,15 @@ PanelWindow {
             anchors.fill: parent
             color: Theme.bg
             focus: root.open
-            Keys.onEscapePressed: root.open = false
+            Keys.onEscapePressed: if (root.keyTarget) root.closeKey(); else root.open = false
+            Keys.onPressed: event => {
+                if (!root.keyTarget) return;
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.submitKey();
+                else if (event.key === Qt.Key_Backspace) root.key = root.key.slice(0, -1);
+                else if (event.text && event.text.charCodeAt(0) >= 32 && root.key.length < 63) root.key += event.text;
+                else return;
+                event.accepted = true;
+            }
             MouseArea { anchors.fill: parent }       // keep clicks inside from closing
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; color: Theme.main }
             Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: 1; color: Qt.alpha(Theme.main, 0.5) }
@@ -222,27 +255,68 @@ PanelWindow {
                         visible: !!root.wifi
                         Chip { label: Networking.wifiEnabled ? "WIFI ON" : "WIFI OFF"; selected: Networking.wifiEnabled; onClicked: Networking.wifiEnabled = !Networking.wifiEnabled }
                     }
-                    // known Wi-Fi networks only: connecting to a new one needs a password prompt (not built yet)
+                    // key prompt replaces the list while it is open
+                    Rectangle {
+                        visible: !!root.keyTarget
+                        Layout.fillWidth: true
+                        implicitHeight: keyCol.implicitHeight + 16
+                        color: Qt.alpha(Theme.main, 0.08)
+                        border.color: Theme.main
+                        Column {
+                            id: keyCol
+                            x: 8; y: 8
+                            width: parent.width - 16
+                            spacing: 4
+                            MText { width: parent.width; raw: root.keyTarget ? "KEY FOR // " + root.keyTarget.name : ""; maxLength: 60; font.family: Theme.micro; color: Theme.main }
+                            MText { text: root.key ? "■".repeat(Math.min(root.key.length, 24)) : "TYPE THE NETWORK KEY"; color: root.key ? Theme.ink : Qt.alpha(Theme.ink, 0.5); font.family: Theme.micro }
+                            MText { visible: !!root.keyError; width: parent.width; wrapMode: Text.Wrap; raw: root.keyError; maxLength: 120; font.family: Theme.micro; color: Theme.alarm }
+                            MText { width: parent.width; wrapMode: Text.Wrap; text: "ENTER // LINK   ESC // ABORT"; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.5) }
+                        }
+                    }
                     Repeater {
-                        model: root.wifi ? root.wifi.networks.values.filter(n => n.known || n.connected).slice(0, 4) : []
+                        model: root.keyTarget ? [] : root.wifiList
                         Rectangle {
+                            id: net
                             required property var modelData
+                            readonly property bool secured: modelData.security !== WifiSecurityType.Open && modelData.security !== WifiSecurityType.Owe
                             Layout.fillWidth: true
                             implicitHeight: 24
                             color: modelData.connected ? Theme.main : "transparent"
                             border.color: Qt.alpha(Theme.main, 0.4)
                             MText {
-                                anchors { fill: parent; leftMargin: 8 }
-                                verticalAlignment: Text.AlignVCenter
-                                raw: parent.modelData.name + (parent.modelData.connected ? " // LINKED" : "")
+                                anchors { left: parent.left; leftMargin: 8; right: bars.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                raw: (net.secured && !net.modelData.known ? "▣ " : "") + net.modelData.name
+                                    + (net.modelData.connected ? " // LINKED" : net.modelData.stateChanging ? " // LINKING" : "")
                                 maxLength: 48
                                 font.family: Theme.micro
-                                color: parent.modelData.connected ? Theme.bg : Theme.ink
+                                color: net.modelData.connected ? Theme.bg : Theme.ink
+                            }
+                            // signal as four stepped bars
+                            Row {
+                                id: bars
+                                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                spacing: 2
+                                Repeater {
+                                    model: 4
+                                    Rectangle {
+                                        required property int index
+                                        width: 3; height: 4 + index * 3
+                                        anchors.bottom: parent.bottom
+                                        color: net.modelData.signalStrength > index * 0.25 ? (net.modelData.connected ? Theme.bg : Theme.main) : Qt.alpha(Theme.ink, 0.2)
+                                    }
+                                }
                             }
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: parent.modelData.connected ? parent.modelData.disconnect() : parent.modelData.connect()
+                                onClicked: root.pickNetwork(net.modelData)
+                            }
+                            Connections {
+                                target: net.modelData
+                                function onConnectionFailed(reason) {
+                                    if (!net.modelData.known) root.askKey(net.modelData);   // wrong key: ask again
+                                    root.keyError = "LINK FAILED // " + ConnectionFailReason.toString(reason).toUpperCase();
+                                }
                             }
                         }
                     }
@@ -291,4 +365,5 @@ PanelWindow {
     }
 
     SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.open }
+    Cut { id: cut }
 }

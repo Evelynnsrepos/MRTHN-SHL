@@ -6,7 +6,7 @@ var CHANNELS = ["RED", "LIME", "UPLINK", "SIGNAL", "VOX", "NEURO"];
 var INTENSITIES = ["full", "calm", "off"];
 
 function defaults() {
-    return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false };
+    return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "" };
 }
 
 // Returns { config, warnings }. Never throws.
@@ -31,6 +31,11 @@ function validate(raw) {
     if (raw.clipboard !== undefined) {
         if (typeof raw.clipboard === "boolean") c.clipboard = raw.clipboard;
         else warnings.push("clipboard must be true or false, keeping it off");
+    }
+    // Terminal for Terminal=true apps: a program name or path, passed as one argv entry (never shell code).
+    if (raw.terminal !== undefined) {
+        if (typeof raw.terminal === "string" && raw.terminal.length <= 200 && !/[\0\n]/.test(raw.terminal)) c.terminal = raw.terminal.trim();
+        else warnings.push("terminal must be a program name or path, detecting one instead");
     }
     return { config: c, warnings: warnings };
 }
