@@ -79,7 +79,7 @@ PanelWindow {
                     Layout.preferredWidth: 250
                     Layout.fillHeight: true
                     spacing: 2
-                    Headline { text: Qt.formatTime(clock.date, "HH:mm"); font.pixelSize: 64 }
+                    Roll { value: Qt.formatTime(clock.date, "HH:mm"); family: Theme.headline; weight: Font.Black; pixelSize: 64; duration: 700 }
                     MText { text: "YR " + Qt.formatDate(clock.date, "yyyy // MM.dd // dddd").toUpperCase(); font.family: Theme.micro; color: Theme.main }
                     Item { Layout.preferredHeight: 8 }
                     Grid {

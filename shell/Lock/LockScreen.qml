@@ -17,7 +17,7 @@ Scope {
     id: root
     property bool locked: false
     property string password: ""
-    property string status: "idle"         // idle | checking | failed | error
+    property string status: "idle"         // idle | checking | granted | failed | error
     property string message: ""
     property int failures: 0
 
@@ -69,9 +69,8 @@ Scope {
         onCompleted: result => {
             root.password = "";
             if (result === PamResult.Success) {
-                root.status = "idle";
                 root.failures = 0;
-                root.locked = false;            // the only place that unlocks
+                root.status = "granted";        // doors open, then openTimer unlocks
             } else {
                 root.status = "failed";
                 root.failures++;
@@ -84,6 +83,14 @@ Scope {
         }
     }
 
+    // The only place that unlocks: runs once the doors have opened after a successful PAM result.
+    Timer {
+        id: openTimer
+        interval: Theme.dur(380 + 520)
+        onTriggered: if (root.status === "granted") { root.status = "idle"; root.locked = false; }
+    }
+    onStatusChanged: if (status === "granted") openTimer.restart()
+
     WlSessionLock {
         id: session
         locked: root.locked
@@ -94,12 +101,19 @@ Scope {
             property real doors: 0          // 0 open .. 1 shut
             Component.onCompleted: doorAnim.start()
             NumberAnimation { id: doorAnim; target: surface; property: "doors"; from: 0; to: 1; duration: Theme.dur(520); easing.type: Easing.OutQuart }
+            SequentialAnimation {
+                id: openAnim
+                PauseAnimation { duration: Theme.dur(380) }
+                NumberAnimation { target: surface; property: "doors"; to: 0; duration: Theme.dur(520); easing.type: Easing.InOutQuart }
+            }
+            Connections { target: root; function onStatusChanged() { if (root.status === "granted") { grantCut.cut(3); openAnim.restart(); } } }
+            Cut { id: grantCut; color: Theme.main; z: 2000 }
 
             Item {
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => {
-                    if (root.status === "checking") { event.accepted = true; return; }
+                    if (root.status === "checking" || root.status === "granted") { event.accepted = true; return; }
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.submit();
                     else if (event.key === Qt.Key_Escape) root.password = "";
                     else if (event.key === Qt.Key_Backspace) root.password = root.password.slice(0, -1);
@@ -164,22 +178,23 @@ Scope {
                             strokeStyle: ShapePath.DashLine; dashPattern: [1, 0.6]
                             PathAngleArc {
                                 centerX: glitch.width / 2; centerY: glitch.height / 2; radiusX: glitch.r * 0.92; radiusY: glitch.r * 0.92; startAngle: -90
-                                sweepAngle: root.status === "checking" ? 360 : 360 * Math.min(1, root.password.length / 12)
+                                sweepAngle: root.status === "checking" || root.status === "granted" ? 360 : 360 * Math.min(1, root.password.length / 12)
                                 Behavior on sweepAngle { NumberAnimation { duration: Theme.dur(120) } }
                             }
                         }
                     }
                     Column {
                         anchors.centerIn: parent
-                        Headline {
+                        Roll {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: Qt.formatTime(clock.date, "HH:mm")
-                            font.pixelSize: glitch.r * 0.5
+                            value: Qt.formatTime(clock.date, "HH:mm")
+                            family: Theme.headline; weight: Font.Black
+                            pixelSize: glitch.r * 0.5
                             color: Theme.ink
                         }
                         MText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.status === "checking" ? "VERIFYING KEY" : "KEY BUFFER " + String(Math.round(Math.min(1, root.password.length / 12) * 100)).padStart(3, "0") + "%"
+                            text: root.status === "granted" ? "ACCESS GRANTED" : root.status === "checking" ? "VERIFYING KEY" : "KEY BUFFER " + String(Math.round(Math.min(1, root.password.length / 12) * 100)).padStart(3, "0") + "%"
                             font.family: Theme.micro
                             color: glitch.tone
                         }

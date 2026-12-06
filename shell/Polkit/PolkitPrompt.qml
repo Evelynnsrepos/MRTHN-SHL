@@ -24,7 +24,7 @@ Scope {
         sourceComponent: PolkitAgent {}
     }
 
-    onActiveChanged: { secret = ""; if (active) { flood.flood(260); drainLater.restart(); head.play(); } }
+    onActiveChanged: { secret = ""; if (active) head.play(); }
 
     function submit() {
         if (!flow || !flow.isResponseRequired) return;
@@ -36,7 +36,7 @@ Scope {
     PanelWindow {
         id: win
         screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-        visible: root.active
+        visible: root.active || act.visible
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -44,9 +44,7 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-        Rectangle { anchors.fill: parent; color: Qt.alpha(Theme.bg, 0.82) }
-        Flood { id: flood; anchors.fill: parent; color: Theme.alarm }   // a red flash, then the card
-        Timer { id: drainLater; interval: 420; onTriggered: flood.drain(260) }
+        WarningAct { id: act; shown: root.active; word: "ASSERT"; code: "ELEVATED ACCESS" }
 
         Item {
             id: keys
@@ -64,6 +62,8 @@ Scope {
         Rectangle {
             id: card
             anchors.centerIn: parent
+            opacity: act.level
+            scale: 0.96 + 0.04 * act.level
             width: Math.min(parent.width - 80, 640)
             height: col.implicitHeight + 48
             color: Theme.bg

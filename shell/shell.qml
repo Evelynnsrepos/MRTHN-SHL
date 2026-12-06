@@ -14,6 +14,7 @@ import qs.Dashboard
 import qs.Capture
 import qs.Clipboard
 import qs.Polkit
+import qs.Boot
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -36,6 +37,7 @@ ShellRoot {
     AreaPicker { id: picker }
     ClipPanel { id: clipPanel }
     PolkitPrompt {}
+    Boot {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
     LazyLoader {

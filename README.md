@@ -38,6 +38,7 @@ Phase 2 (in progress): input, security and the video-based layout.
 - [x] Overview: the monitor's workspaces as an orbit map, windows listed per workspace
 - [x] Layout and motion rebuilt from the video (wipe, cut, draw, decode, color flood, dissolve, glitch)
 - [x] Quality of life: workspace-switch band, dashboard (calendar, media, audio outputs, Wi-Fi, Bluetooth, battery), screenshot area picker, opt-in clipboard history, polkit password prompt
+- [x] Motion pass: cold-start sequence once per login (click skips), rolling clock digits, hazard-band warning screen for password prompts, doors that open on unlock, overview radar sweep with sonar ping, notifications that burn down a timer line and slide out
 - [ ] Lock tested with your real password in the preview, then on the real session
 
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);

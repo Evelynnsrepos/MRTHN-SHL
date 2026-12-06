@@ -182,12 +182,20 @@ Scope {
             color: Theme.ink
         }
 
-        ScrambleText {
-            id: clock
+        Row {
             anchors { right: parent.right; rightMargin: root.right + 16; verticalCenter: parent.verticalCenter }
-            target: Qt.formatDateTime(sysClock.date, "'YR' yyyy  hh:mm")
-            font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
-            color: Theme.ink
+            spacing: 8
+            ScrambleText {
+                id: clock
+                target: Qt.formatDateTime(sysClock.date, "'YR' yyyy")
+                font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
+                color: Theme.ink
+            }
+            Roll {
+                value: Qt.formatDateTime(sysClock.date, "hh:mm")
+                family: Theme.headline; weight: Font.Black; pixelSize: 16
+                color: Theme.ink
+            }
         }
 
         Rectangle { x: root.left - 5; y: -4; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
