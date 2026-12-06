@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Entry point. MRTHN_SHELL_DIR points at the QML (set by the Nix wrapper, or ./shell in dev).
+set -euo pipefail
+dir="${MRTHN_SHELL_DIR:-$(cd "$(dirname "$0")/../shell" && pwd)}"
+
+case "${1:-run}" in
+  run) exec quickshell --no-duplicate -p "$dir" ;;
+  ipc) shift; exec quickshell ipc -p "$dir" call mrthn "$@" ;;
+  lab) exec quickshell ipc -p "$dir" call mrthn lab ;;
+  perf-test) shift; exec "${MRTHN_PERF_TEST:-$(dirname "$0")/perf-test.sh}" "$@" ;;
+  -h|--help|help)
+    echo "usage: mrthn-shl [run | lab | perf-test | ipc <function> [args]]"
+    echo "  ipc functions: lab, perf start|stop, perfReport, channel <NAME>, intensity full|calm|off, status"
+    ;;
+  *) echo "unknown command: $1 (try --help)" >&2; exit 2 ;;
+esac
