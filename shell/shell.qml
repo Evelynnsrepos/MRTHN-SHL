@@ -4,16 +4,22 @@ import Quickshell.Io
 import qs.Services
 import qs.Bar
 import qs.Lab
+import qs.Notifications
+import qs.Osd
 
-// MRTHN-SHL, phase 0: test bar on every monitor, style lab on demand, perf instrumentation.
+// MRTHN-SHL: bar on every monitor, notifications, OSD; style lab on demand.
 ShellRoot {
     id: root
     property bool labOpen: false
 
     Variants {
         model: Quickshell.screens
-        PerfBar {}
+        Bar { history: historyPanel }
     }
+
+    Popups {}
+    History { id: historyPanel }
+    Osd {}
 
     LazyLoader {
         active: root.labOpen
@@ -27,6 +33,23 @@ ShellRoot {
     IpcHandler {
         target: "mrthn"
         function lab(): void { root.labOpen = !root.labOpen; }
+        function notifications(action: string): string {
+            if (action === "toggle") historyPanel.open = !historyPanel.open;
+            else if (action === "open") historyPanel.open = true;
+            else if (action === "close") historyPanel.open = false;
+            else if (action === "clear") Notifs.clearAll();
+            else if (action === "dnd") Notifs.dnd = !Notifs.dnd;
+            else return "usage: notifications toggle|open|close|clear|dnd";
+            return "ok";
+        }
+        function volume(action: string): string {
+            if (action === "up") Audio.step(0.05);
+            else if (action === "down") Audio.step(-0.05);
+            else if (action === "mute") Audio.toggleMute();
+            else if (action === "mic") Audio.toggleMic();
+            else return "usage: volume up|down|mute|mic";
+            return "ok";
+        }
         function perf(action: string): string {
             if (action === "start") { Perf.start(); return "started"; }
             if (action === "stop") { Perf.stop(); return "stopped"; }
@@ -36,7 +59,7 @@ ShellRoot {
         function channel(name: string): string { return Config.setChannel(name) ? "ok" : "unknown channel; one of " + Config.channels.join(", "); }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd });
         }
     }
 }

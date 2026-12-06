@@ -26,10 +26,13 @@
 
       checks = forAll (pkgs: {
         package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-        logic = pkgs.runCommand "mrthn-shl-checks" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+        logic = pkgs.runCommand "mrthn-shl-checks" { nativeBuildInputs = [ pkgs.nodejs pkgs.niri ]; } ''
           cp -r ${./shell} shell; cp -r ${./tests} tests; cp -r ${./scripts} scripts
           node tests/run.mjs
           sh scripts/check-text.sh shell
+          # the preview's generated niri config must stay valid for the niri we ship against
+          MRTHN_SHELL_DIR=$PWD/shell bash scripts/preview.sh --print-config > preview.kdl
+          niri validate -c preview.kdl
           touch $out
         '';
       });

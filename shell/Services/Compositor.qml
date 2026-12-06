@@ -27,6 +27,22 @@ Singleton {
         return "";
     }
 
+    // Output that has keyboard focus; OSDs and notification popups appear there.
+    readonly property string focusedOutput: {
+        if (kind === "niri") {
+            const w = niriState.workspaces.find(w => w.isFocused);
+            return w ? w.output : "";
+        }
+        if (kind === "hyprland") return Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "";
+        return "";
+    }
+
+    readonly property string keyboardLayout: kind === "niri" ? (niriState.keyboardLayouts[niriState.keyboardLayoutIdx] || "") : ""
+
+    function nextKeyboardLayout() {
+        if (kind === "niri") niriRequest({ Action: { SwitchLayout: { layout: "Next" } } });
+    }
+
     function workspacesFor(output) {
         if (kind === "niri") return NiriJs.workspacesFor(niriState, output);
         if (kind === "hyprland") {

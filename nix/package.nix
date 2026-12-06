@@ -8,6 +8,8 @@
   coreutils,
   procps,
   gawk,
+  dbus,
+  libnotify,
   version ? "0.0.0-phase0",
 }:
 let
@@ -42,10 +44,13 @@ stdenvNoCC.mkDerivation {
 
     install -Dm755 scripts/mrthn-shl $out/bin/mrthn-shl
     install -Dm755 scripts/perf-test.sh $out/libexec/mrthn-shl/perf-test.sh
+    install -Dm755 scripts/preview.sh $out/libexec/mrthn-shl/preview.sh
     wrapProgram $out/bin/mrthn-shl \
       --set-default MRTHN_SHELL_DIR $out/share/mrthn-shl \
       --set MRTHN_PERF_TEST $out/libexec/mrthn-shl/perf-test.sh \
-      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk ]}
+      --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
+      --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
+      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify ]}
     runHook postInstall
   '';
 

@@ -22,13 +22,25 @@ Phase 0 of [the plan](docs/PLAN.md): foundation.
 
 Phase-0 gate (3 monitors, niri, AMD): ~210 MB RSS, 0 dropped frames of 36k, worst frame 6.3 ms.
 
+Phase 1 (in progress): daily-driver core.
+
+- [x] Bar: workspaces, tray, keyboard layout, volume, mic, clock
+- [x] Volume / mic OSD
+- [x] Notification daemon: popups, history panel, do-not-disturb, per-app rate limit
+- [x] `mrthn-shl preview`: runs the whole shell inside a nested niri window
+- [ ] Tested on real hardware
+
 ## Try it (development only)
 
 ```sh
 nix run github:Evelynnsrepos/MRTHN-SHL            # starts the test bar on every monitor
 nix run github:Evelynnsrepos/MRTHN-SHL -- lab     # toggles the style lab (shell must be running)
 nix run github:Evelynnsrepos/MRTHN-SHL -- perf-test
+nix run github:Evelynnsrepos/MRTHN-SHL -- preview # whole shell in a window, safe next to your current shell
 ```
+
+The preview runs its own niri and its own D-Bus session, so its notifications and tray never touch your real desktop.
+Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+N opens the history, Mod+L the style lab, Mod+Shift+E quits.
 
 Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
 
@@ -41,7 +53,7 @@ scripts/dev.sh
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
