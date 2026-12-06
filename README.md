@@ -1,8 +1,64 @@
 # MRTHN-SHL
 
 > [!WARNING]
-> **Not install-ready.** Early development; nothing here has been tested on a real setup yet. This notice goes away when the maintainer has run it on their own machine and says so.
+> **Not install-ready.** This shell is in early development and hasn't been tested on a real daily-driver setup yet. Don't put it in your config expecting it to work. This notice goes away when the maintainer has run it on their own machine and says so.
 
-A Marathon-inspired desktop shell for niri (Hyprland later), built with Quickshell. See [the plan](docs/PLAN.md).
+A desktop shell for [niri](https://github.com/YaLTeR/niri) (Hyprland later), built with [Quickshell](https://quickshell.org), with a visual language inspired by the retro-futurist graphic design of Bungie's *Marathon*: flat high-contrast blocks, one strong color at a time, pixel dissolves, glitch hits, ring meters and typed-in text.
 
-Unofficial fan project: no Bungie or Marathon logos, names, fonts or assets.
+This is a fan-made, unofficial project. It contains no Bungie or Marathon logos, names, fonts or assets; all glyphs and labels are original.
+
+## Status
+
+Phase 0 of [the plan](docs/PLAN.md): foundation.
+
+- [x] Nix flake: package, home-manager module, dev shell
+- [x] niri backend (event stream over `$NIRI_SOCKET`) behind one `Compositor` service; basic Hyprland backend
+- [x] Theme tokens, six color "channels", intensity modes (`full` / `calm` / `off`)
+- [x] Shader effects: pixel dissolve, glitch slice, scanlines; ring meter, rolling numbers, scramble text
+- [x] Style lab window for picking fonts and colors
+- [x] Test bar on every monitor + performance test (`mrthn-shl perf-test`)
+- [ ] Fonts and colors picked in the style lab
+- [ ] Performance gate passed on real hardware
+
+## Try it (development only)
+
+```sh
+nix run github:Evelynnsrepos/MRTHN-SHL            # starts the test bar on every monitor
+nix run github:Evelynnsrepos/MRTHN-SHL -- lab     # toggles the style lab (shell must be running)
+nix run github:Evelynnsrepos/MRTHN-SHL -- perf-test
+```
+
+Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
+
+From a checkout, with hot reload:
+
+```sh
+nix develop
+scripts/dev.sh
+```
+
+## Commands
+
+`mrthn-shl ipc <function>`: `lab`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+
+There is intentionally no IPC function that runs arbitrary commands.
+
+## Config
+
+`~/.config/mrthn-shl/config.json` (or `programs.mrthn-shl.settings` in home-manager):
+
+```json
+{ "version": 1, "channel": "LIME", "intensity": "full" }
+```
+
+Unknown or invalid values fall back to defaults with a warning; a broken file never crashes the shell.
+
+## Development rules
+
+- All text goes through `Components/MText.qml` (plain text only). `scripts/check-text.sh` fails the build otherwise.
+- Pure logic lives in `shell/Services/*.js` and is unit-tested (`node tests/run.mjs`).
+- `nix flake check` runs the build, tests and checks; CI runs it on every push.
+
+## Credits
+
+See [CREDITS.md](CREDITS.md). Licensed MIT.
