@@ -18,6 +18,8 @@ Singleton {
     // Output name -> refresh rate in Hz. Qt's Screen has no refresh rate under Quickshell, so ask niri.
     property var refreshHz: ({})
 
+    readonly property int windowCount: kind === "niri" ? niriState.windows.length : (kind === "hyprland" ? Hyprland.toplevels.values.length : 0)
+
     readonly property string focusedTitle: {
         if (kind === "niri") {
             const w = niriState.windows.find(w => w.id === niriState.focusedWindowId);
@@ -39,6 +41,12 @@ Singleton {
 
     readonly property string keyboardLayout: kind === "niri" ? (niriState.keyboardLayouts[niriState.keyboardLayoutIdx] || "") : ""
 
+    // Ends the session (log out).
+    function quit() {
+        if (kind === "niri") niriRequest({ Action: { Quit: { skip_confirmation: true } } });
+        else if (kind === "hyprland") Hyprland.dispatch("exit");
+    }
+
     function nextKeyboardLayout() {
         if (kind === "niri") niriRequest({ Action: { SwitchLayout: { layout: "Next" } } });
     }
@@ -55,6 +63,20 @@ Singleton {
                 }));
         }
         return [];
+    }
+
+    // Windows on one workspace (niri; Hyprland lists by workspace id too). Titles are untrusted text.
+    function windowsFor(wsId) {
+        if (kind === "niri") return niriState.windows.filter(w => w.workspaceId === wsId);
+        if (kind === "hyprland") return Hyprland.toplevels.values
+            .filter(t => t.workspace && t.workspace.id === wsId)
+            .map(t => ({ id: t.address, title: t.title || "", appId: (t.lastIpcObject && t.lastIpcObject.class) || "", isFocused: t.activated }));
+        return [];
+    }
+
+    function focusWindow(id) {
+        if (kind === "niri") niriRequest({ Action: { FocusWindow: { id: id } } });
+        else if (kind === "hyprland") Hyprland.dispatch("focuswindow address:0x" + String(id).replace(/[^0-9a-fA-F]/g, ""));
     }
 
     function focusWorkspace(ws) {

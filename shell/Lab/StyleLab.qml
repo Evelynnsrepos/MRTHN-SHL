@@ -121,7 +121,7 @@ FloatingWindow {
                                 MText { text: (Theme.headline === cand.modelData ? "▶ " : "") + cand.modelData; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
                                 Headline {
                                     font.family: cand.modelData
-                                    text: "Incoming transmission 2472"
+                                    text: "Incoming transmission 2026"
                                     font.pixelSize: 30
                                     color: Theme.headline === cand.modelData ? Theme.main : Theme.ink
                                 }
@@ -130,7 +130,7 @@ FloatingWindow {
                         }
                     }
                     MText { text: "—Signal acquired. Stand by for transfer."; font.family: Theme.mono; font.pixelSize: 15 }
-                    MText { text: "023 820 320 // SDR37 // 0E00ET C2092EE/005.S"; font.family: Theme.micro; font.pixelSize: 11; color: Theme.main }
+                    MText { text: "117 404 908 // KX-09 // LNK 7731042/OK"; font.family: Theme.micro; font.pixelSize: 11; color: Theme.main }
                 }
             }
 
@@ -166,11 +166,11 @@ FloatingWindow {
                                 id: scramble
                                 x: 14; y: 74
                                 width: parent.width - 28
-                                target: "—Runner unit online. Liminal buffer nominal."
+                                target: "—Operator online. All systems nominal."
                                 color: "#F2F2EE"
                                 font.pixelSize: 14
                             }
-                            MText { x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 12; text: "DME // 0e00ET C2092EE/005.S"; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha("#F2F2EE", 0.6) }
+                            MText { x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 12; text: "OPR // 7731042 LNK/OK.S"; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha("#F2F2EE", 0.6) }
                         }
                     }
                     Scanlines { anchors.fill: parent; strength: 0.2 }
@@ -181,7 +181,7 @@ FloatingWindow {
                 Column {
                     spacing: 2
                     MText { text: "YEAR"; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 22; color: Theme.accent }
-                    RollingNumber { id: year; value: 2472; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 64; color: Theme.main }
+                    RollingNumber { id: year; value: 2026; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 64; color: Theme.main }
                 }
             }
 

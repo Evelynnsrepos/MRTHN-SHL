@@ -1,7 +1,7 @@
 # Credits
 
 - **Quickshell** (LGPL-3.0), the toolkit this shell runs on: https://quickshell.org
-- **Noctalia v4** (MIT, © noctalia-dev): the compositor service's data model (workspace/window shapes, per-output sorting) follows its `NiriService`. No files are copied yet; any that are will keep their license header here.
+- **Noctalia v4** (MIT, © noctalia-dev): the compositor service's data model (workspace/window shapes, per-output sorting) follows its `NiriService`. No files are copied yet; any that are will keep their license header here. The lock screen's PAM conversation (respond when PAM asks, unlock only on success) follows its `LockContext`; the launcher's use of `DesktopEntry.execute()` follows its applications provider.
 - **niri** (GPL-3.0): the niri backend speaks its documented IPC (`niri-ipc`); no code is copied.
 - **Fonts** (SIL Open Font License 1.1), fetched at build time and shipped with their license files: Archivo, Space Grotesk, Big Shoulders Display (Google Fonts), Departure Mono, JetBrains Mono.
 - Visual inspiration: Bungie's *Marathon*. This is an unofficial fan project, not affiliated with or endorsed by Bungie.

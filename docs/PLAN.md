@@ -11,7 +11,7 @@ Repo: `github.com/Evelynnsrepos/MRTHN-SHL` (currently empty). Reference frames f
 ### What makes it look like Marathon
 - **Flat, opaque, high-contrast blocks.** No glass, no soft shadows, no rounded corners. Panels are hard rectangles on near-black, or a full-bleed color flood (lime, yellow, pink, blue) with a black panel cut into it ("INCOMING MESSAGE / SECURE LINE" frame).
 - **One dominant color per scene.** Each shot is basically duotone: red-on-black, lime-on-black, yellow-on-red, blue-with-green, pink-with-yellow. The shell should do the same: one "channel" color at a time, plus black, plus white for text.
-- **Data as decoration.** Tiny serial codes (`023 820 320`, `0e00ET C2092EE/005.S`), year counters (`YEAR 2472`, `YR. 2804`), registration squares in corners, crosshair `+` marks, hairline orbit rings, dot grids, barcode/QR-like pixel clusters, hazard stripes, checkerboards.
+- **Data as decoration.** Tiny serial codes (made-up ones such as `117 404 908`, never the video's own), year counters (`YR 2026`), registration squares in corners, crosshair `+` marks, hairline orbit rings, dot grids, barcode/QR-like pixel clusters, hazard stripes, checkerboards.
 - **Pixel mosaics and dithering.** Images break into chunky pixel blocks, dot halftones and scanline stripes. Transitions dissolve through blocks instead of fading.
 - **Rings and orbits.** Concentric circles, progress arcs ("BUFFER 26%", the red "ASSERT" ring, the lime defrag donut), radial wedge meters.
 - **Bilingual labels.** English all-caps headline with a small CJK sub-label (`INCOMING MESSAGE / 收到`, `SECURE LINE / 加密线路`).
@@ -46,7 +46,7 @@ Readability rule: Marathon's in-game UI was widely criticised as hard to read ("
 - **Scan reveal:** panels draw in as a line that sweeps open, or row by row.
 - **Pixel dissolve:** opening/closing through a block mosaic (shader).
 - **Typewriter + scramble:** text types in, with characters cycling through random glyphs before settling (`SOMEWHERE·HERE·RE`).
-- **Counters:** numbers roll to their value (clock, percentages, "YEAR 2472").
+- **Counters:** numbers roll to their value (clock, percentages, "YR 2026").
 - **Ring sweeps:** meters fill as arcs.
 - **Glitch hits:** a 1–3 frame horizontal slice offset / chromatic split on important events (notification arrives, lock, workspace jump). Rare on purpose.
 - **Color flood:** a single full-panel invert/flash for alerts.
@@ -76,7 +76,7 @@ Ordered by phase. Each gets the Marathon treatment noted.
 
 | Component | Marathon treatment |
 |---|---|
-| **Bar** (per monitor) | Thin black strip of hard segments. Workspaces as pixel squares (filled = occupied, outlined = empty, channel-colored = focused). Clock as `YR 2472`-style big numerals + serial-code date. Tray/status as tiny labelled blocks. Vertical-monitor variant. |
+| **Bar** (per monitor) | Thin black strip of hard segments. Workspaces as pixel squares (filled = occupied, outlined = empty, channel-colored = focused). Clock as `YR 2026`-style big numerals + serial-code date. Tray/status as tiny labelled blocks. Vertical-monitor variant. |
 | **OSD** (volume, brightness, mic, layout) | Ring meter like "BUFFER 26%", number rolls, closes with a scan wipe. |
 | **Notifications** | "INCOMING MESSAGE / SECURE LINE" card: app name as headline, CJK-style sub-label slot, body in mono. Slides/scans in, glitch hit on arrival, critical = red flood. History panel. |
 | **Launcher** | Full-width panel with search line typed like a terminal prompt, results as a list with code-like ids. Calculator `=`, later clipboard. Pixel-dissolve open. |

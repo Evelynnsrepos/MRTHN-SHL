@@ -6,7 +6,8 @@ import qs.Services
 import qs.Components
 import qs.Effects
 
-// Volume / mic OSD: a ring meter that dissolves in on the focused monitor and out after 1.5 s.
+// Volume / mic OSD: a ring on a black disc with the state printed sideways, dissolving in on the
+// focused monitor and out after 1.5 s.
 // Click-through (empty input region) so it never steals a click.
 PanelWindow {
     id: root
@@ -16,8 +17,8 @@ PanelWindow {
     visible: dissolve.progress > 0
     anchors.bottom: true
     margins.bottom: 110
-    implicitWidth: 300
-    implicitHeight: 104
+    implicitWidth: 340
+    implicitHeight: 150
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     mask: Region {}
@@ -47,48 +48,52 @@ PanelWindow {
             progress: 0
             block: 8
 
+            // a black disc with the ring, the level as a sideways word beside it
             Rectangle {
-                anchors.fill: parent
-                color: root.tone
-                Frame {
-                    anchors { fill: parent; margins: 4 }
-                    color: "#050507"
-                    markColor: root.tone
-
-                    RingMeter {
-                        id: ring
-                        x: 14; anchors.verticalCenter: parent.verticalCenter
-                        width: 76; height: 76
-                        color: root.tone
-                        value: root.kind === "mic" ? (Audio.micMuted ? 0 : 1) : Audio.volume
-                    }
-                    Column {
-                        anchors { left: ring.right; leftMargin: 16; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                        spacing: 4
-                        Headline {
-                            text: root.kind === "mic" ? (Audio.micMuted ? "Mic muted" : "Mic live") : (Audio.muted ? "Muted" : "Audio")
-                            font.pixelSize: 24
-                            color: root.tone
-                        }
-                        MText {
-                            raw: root.kind === "mic" ? "INPUT // 输入" : Audio.deviceName.toUpperCase()
-                            maxLength: 40
-                            width: parent.width
-                            font.family: Theme.micro; font.pixelSize: 10
-                            color: "#F2F2EE"
-                        }
-                        // segmented level bar
-                        Row {
-                            spacing: 2
-                            visible: root.kind === "volume"
-                            Repeater {
-                                model: 20
-                                Rectangle {
-                                    required property int index
-                                    width: 7; height: 8
-                                    color: index < Math.round(Audio.volume * 20) ? root.tone : Qt.alpha("#F2F2EE", 0.15)
-                                }
-                            }
+                id: disc
+                width: 132; height: 132; radius: 66
+                anchors.verticalCenter: parent.verticalCenter
+                x: 40
+                color: Theme.bg
+                border.color: Qt.alpha(root.tone, 0.4)
+                RingMeter {
+                    anchors { fill: parent; margins: 10 }
+                    color: root.tone
+                    value: root.kind === "mic" ? (Audio.micMuted ? 0 : 1) : Audio.volume
+                    label: root.kind === "mic" ? "INPUT" : "OUTPUT"
+                }
+            }
+            Item {
+                anchors { left: parent.left; verticalCenter: disc.verticalCenter }
+                width: 32; height: side.implicitWidth
+                Headline {
+                    id: side
+                    anchors.centerIn: parent
+                    rotation: -90
+                    text: root.kind === "mic" ? (Audio.micMuted ? "Mic off" : "Mic live") : (Audio.muted ? "Muted" : "Audio")
+                    font.pixelSize: 26
+                    color: root.tone
+                }
+            }
+            Column {
+                anchors { left: disc.right; leftMargin: 14; right: parent.right; verticalCenter: disc.verticalCenter }
+                spacing: 6
+                MText {
+                    raw: root.kind === "mic" ? "INPUT // 输入" : Audio.deviceName.toUpperCase()
+                    maxLength: 40
+                    width: parent.width
+                    font.family: Theme.micro; font.pixelSize: 10
+                    style: Text.Outline; styleColor: Theme.bg
+                }
+                Column {
+                    spacing: 2
+                    visible: root.kind === "volume"
+                    Repeater {
+                        model: 10
+                        Rectangle {
+                            required property int index
+                            width: 30 + (9 - index) * 6; height: 5
+                            color: (9 - index) < Math.round(Audio.volume * 10) ? root.tone : Qt.alpha(Theme.ink, 0.15)
                         }
                     }
                 }

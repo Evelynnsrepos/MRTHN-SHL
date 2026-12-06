@@ -2,7 +2,7 @@ import QtQuick
 import qs.Theme
 import qs.Components
 
-// Integer that counts to its value ("YEAR 2472"), zero-padded to `digits`.
+// Integer that counts to its value ("YR 2026"), zero-padded to `digits`.
 MText {
     id: root
     property real value: 0

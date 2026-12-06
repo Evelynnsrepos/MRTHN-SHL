@@ -10,6 +10,7 @@
   gawk,
   dbus,
   libnotify,
+  wl-clipboard,
   version ? "0.0.0-phase0",
 }:
 let
@@ -50,7 +51,7 @@ stdenvNoCC.mkDerivation {
       --set MRTHN_PERF_TEST $out/libexec/mrthn-shl/perf-test.sh \
       --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
-      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify ]}
+      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard ]}
     runHook postInstall
   '';
 

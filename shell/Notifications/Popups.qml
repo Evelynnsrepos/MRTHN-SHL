@@ -7,14 +7,15 @@ import qs.Services
 import qs.Effects
 import "../Services/notifs.js" as NotifsJs
 
-// Popup stack, top-right of the focused monitor. Only exists while there is something to show.
+// Popup stack on the focused monitor, flush against the frame's right band: each card slides
+// out from under the band, glitches once and cuts to place. Only exists while there is something to show.
 PanelWindow {
     id: root
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
     visible: Notifs.popups.length > 0
     anchors { top: true; right: true }
-    margins { top: 8; right: 8 }
-    implicitWidth: 400
+    margins { top: 14; right: 0 }
+    implicitWidth: 440
     implicitHeight: Math.max(1, stack.implicitHeight)
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
@@ -28,18 +29,23 @@ PanelWindow {
 
         Repeater {
             model: ScriptModel { values: Notifs.popups }
-            Glitch {
+            Item {
+              id: slot
+              required property var modelData
+              width: stack.width
+              implicitHeight: card.implicitHeight
+              clip: true
+              Glitch {
                 id: card
-                required property var modelData
-                readonly property var n: modelData
+                readonly property var n: slot.modelData
                 readonly property var e: Notifs.entryFor(n)
                 width: stack.width
                 implicitHeight: content.implicitHeight
+                x: slot.width
+                NumberAnimation on x { id: slide; running: false; to: 0; duration: Theme.dur(260); easing.type: Easing.OutCubic; onFinished: cut.cut(2) }
 
-                PixelDissolve {
-                    id: dissolve
+                Item {
                     anchors.fill: parent
-                    progress: 0
                     NotificationCard {
                         id: content
                         width: parent.width
@@ -66,11 +72,14 @@ PanelWindow {
                 }
                 HoverHandler { id: hover }
 
+                Cut { id: cut }
+
                 Component.onCompleted: {
-                    dissolve.show();
+                    if (Theme.motionOn) slide.start(); else x = 0;
                     hit.start();
                 }
                 Timer { id: hit; interval: 30; onTriggered: card.hit() }
+              }
             }
         }
     }

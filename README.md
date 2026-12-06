@@ -24,23 +24,40 @@ Phase-0 gate (3 monitors, niri, AMD): ~210 MB RSS, 0 dropped frames of 36k, wors
 
 Phase 1 (in progress): daily-driver core.
 
-- [x] Bar: workspaces, tray, keyboard layout, volume, mic, clock
+- [x] Edge frame instead of a bar: workspaces down the left with the workspace name sideways, focused window as a subtitle, codes/status/tray on top, clock bottom right
 - [x] Volume / mic OSD
 - [x] Notification daemon: popups, history panel, do-not-disturb, per-app rate limit
 - [x] `mrthn-shl preview`: runs the whole shell inside a nested niri window
 - [ ] Tested on real hardware
 
+Phase 2 (in progress): input, security and the video-based layout.
+
+- [x] Launcher: app search, `=` calculator (copies the result), terminal-style prompt
+- [x] Power menu: lock, suspend, log out, reboot, shut down, each confirmed with `ASSERT: …?`
+- [x] Lock screen (ext-session-lock + PAM), re-locks after a shell crash
+- [x] Overview: the monitor's workspaces as an orbit map, windows listed per workspace
+- [x] Layout and motion rebuilt from the video (wipe, cut, draw, decode, color flood, dissolve, glitch)
+- [ ] Lock tested with your real password in the preview, then on the real session
+
+**Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
+the restarted shell locks again with its normal password prompt. The lock refuses to start when
+`/etc/pam.d/$MRTHN_PAM_SERVICE` (default `login`) is missing. If you are ever stuck, switch to a TTY
+(Ctrl+Alt+F2), log in and either restart the shell (`systemctl --user restart mrthn-shl` with the
+home-manager service), which brings the prompt back, or end the session with `pkill -x niri` (unsaved work is lost).
+
 ## Try it (development only)
 
 ```sh
-nix run github:Evelynnsrepos/MRTHN-SHL            # starts the test bar on every monitor
+nix run github:Evelynnsrepos/MRTHN-SHL            # starts the shell on every monitor
 nix run github:Evelynnsrepos/MRTHN-SHL -- lab     # toggles the style lab (shell must be running)
 nix run github:Evelynnsrepos/MRTHN-SHL -- perf-test
 nix run github:Evelynnsrepos/MRTHN-SHL -- preview # whole shell in a window, safe next to your current shell
 ```
 
+If the launcher's desktop card crashes the shell on your compositor (needs linux-dmabuf v4), set `MRTHN_NO_SCREENCOPY=1`.
+
 The preview runs its own niri and its own D-Bus session, so its notifications and tray never touch your real desktop.
-Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+N opens the history, Mod+L the style lab, Mod+Shift+E quits.
+Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+D opens the launcher, Mod+O the overview, Mod+Shift+P the power menu (power actions are only simulated there), Mod+Shift+L locks, Mod+N the history, Mod+L the style lab, Mod+Shift+E quits.
 
 Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
 
@@ -53,7 +70,7 @@ scripts/dev.sh
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
