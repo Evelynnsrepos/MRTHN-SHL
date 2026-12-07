@@ -1,0 +1,15 @@
+/* Zen's own pages (new tab, settings, add-ons) colored by mrthn-shl. Edits are overwritten. */
+@-moz-document url-prefix("about:") {
+  :root {
+    --in-content-page-background: {{colors.background.default.hex}} !important;
+    --in-content-page-color: {{colors.on_surface.default.hex}} !important;
+    --in-content-box-background: {{colors.surface_container.default.hex}} !important;
+    --in-content-box-border-color: {{colors.outline_variant.default.hex}} !important;
+    --in-content-primary-button-background: {{colors.primary.default.hex}} !important;
+    --in-content-primary-button-text-color: {{colors.on_primary.default.hex}} !important;
+    --in-content-accent-color: {{colors.primary.default.hex}} !important;
+    --newtab-background-color: {{colors.background.default.hex}} !important;
+    --newtab-text-primary-color: {{colors.on_surface.default.hex}} !important;
+    --link-color: {{colors.primary.default.hex}} !important;
+  }
+}

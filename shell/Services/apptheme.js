@@ -108,6 +108,18 @@ function steamCss(t) {
     return out.join("\n") + "\n}\n";
 }
 
+// Spotify (Spicetify): one [mrthn] scheme; each key becomes --spice-<key> for Spotify and for our user.css.
+// button-text and tab-active-text are our own keys: what reads on the button and tab-active colors.
+function spicetifyIni(t) {
+    var k = [["text", t.on_surface], ["subtext", t.on_surface_variant], ["main", t.background], ["main-elevated", t.surface_container],
+             ["highlight", t.surface_container_high], ["highlight-elevated", t.outline_variant], ["sidebar", t.background],
+             ["player", t.surface_container], ["card", t.surface_container], ["shadow", "#000000"], ["selected-row", t.on_surface_variant],
+             ["button", t.primary], ["button-active", t.primary], ["button-disabled", t.outline_variant], ["button-text", t.on_primary],
+             ["tab-active", t.secondary], ["tab-active-text", t.on_secondary], ["notification", t.secondary],
+             ["notification-error", t.error], ["misc", t.tertiary]];
+    return ["; " + HEAD, "[mrthn]"].concat(k.map(function (p) { return p[0] + " = " + fmt(p[1], "hex_stripped"); })).join("\n") + "\n";
+}
+
 function ansiLines(t, sep, keyN, keyB, strip) {
     var order = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"], out = [];
     order.forEach(function (k, i) { out.push(keyN(i) + sep + fmt(t["terminal_normal_" + k], strip ? "hex_stripped" : "hex")); });
@@ -147,11 +159,12 @@ function ensureLine(text, line) {
 
 // foot: `include=` is a [main] option and later lines win, so ours goes right after the last include
 // (Noctalia's, if there is one), or first in the file (before any section, which is [main]).
-function ensureFootInclude(text, line) {
+// `re` (optional) picks the lines ours goes after instead of include=; CSS passes @import.
+function ensureFootInclude(text, line, re) {
     var lines = (text || "").split("\n"), last = -1;
     for (var i = 0; i < lines.length; i++) {
         if (lines[i].trim() === line) return null;
-        if (/^\s*include\s*=/.test(lines[i])) last = i;
+        if ((re || /^\s*include\s*=/).test(lines[i])) last = i;
     }
     if (last >= 0) lines.splice(last + 1, 0, line);
     else if (!text || !text.trim()) return line + "\n";

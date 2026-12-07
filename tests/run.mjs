@@ -341,7 +341,8 @@ const CHANNELS = {   // copy of Theme.qml's channels, alarm = palette red
 };
 const tplDir = new URL("../shell/AppTheme/templates/", import.meta.url);
 // every template the shell ships, so a new one with an unknown color name fails here, not on a desktop
-const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
+const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
+    "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
 test("apptheme: every channel renders every template, readable", () => {
     Object.entries(CHANNELS).forEach(([name, [bg, main, accent, ink]]) => {
         const { dark, tokens: t } = app.tokens({ bg, main, accent, ink, alarm: "#FF2A1F" });
@@ -352,7 +353,7 @@ test("apptheme: every channel renders every template, readable", () => {
             .forEach(k => assert.ok(app.contrast(t[k], t.surface) >= 3, name + " " + k));
         ["primary", "secondary", "error"].forEach(k => assert.ok(app.contrast(t[k], t["on_" + k]) >= 4.5, name + " on_" + k));
         assert.ok(app.contrast(t.on_surface, t.surface) >= 4.5, name);   // the channel's own bg/ink pair
-        for (const f of [app.foot(t), app.kitty(t), app.ghostty(t), app.steamCss(t)]) assert.doesNotMatch(f, /undefined|NaN/, name);
+        for (const f of [app.foot(t), app.kitty(t), app.ghostty(t), app.steamCss(t), app.spicetifyIni(t)]) assert.doesNotMatch(f, /undefined|NaN/, name);
     });
 });
 test("apptheme: pinned #AARRGGBB colors drop the alpha; unknown template names throw", () => {
@@ -375,6 +376,22 @@ test("apptheme: hooking up config files is idempotent and keeps the user's lines
     const f = app.ensureFootInclude("[main]\ninclude=~/.config/foot/themes/noctalia\nfont=x\n[colors]\nalpha=1\n", inc);
     assert.equal(f, "[main]\ninclude=~/.config/foot/themes/noctalia\n" + inc + "\nfont=x\n[colors]\nalpha=1\n");
     assert.equal(app.ensureFootInclude(f, inc), null);
+});
+test("apptheme: Spotify scheme and CSS @import placement", () => {
+    const t = app.tokens({ bg: "#050507", main: "#7FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens;
+    const ini = app.spicetifyIni(t);
+    assert.match(ini, /^\[mrthn\]$/m);
+    assert.match(ini, /^button = 7FD400$/m);
+    ["text", "main", "button-text", "tab-active-text", "notification-error", "misc"].forEach(k => assert.match(ini, new RegExp("^" + k + " = [0-9A-F]{6}$", "m"), k));
+    // every --spice-* our Spotify CSS uses is a key we write (Spotify itself fills in the rgb- twins)
+    const css = readFileSync(new URL("spicetify.css", tplDir), "utf8");
+    for (const [, k] of css.matchAll(/var\(--spice-([a-z-]+)\)/g)) assert.match(ini, new RegExp("^" + k + " = ", "m"), k);
+    const imp = '@import url("mrthn-userChrome.css");', re = /^\s*@import\b/;
+    assert.equal(app.ensureFootInclude("", imp, re), imp + "\n");
+    assert.equal(app.ensureFootInclude("#a { color: red }\n", imp, re), imp + "\n#a { color: red }\n");
+    const two = app.ensureFootInclude('@import url("x.css");\n#a { color: red }\n', imp, re);
+    assert.equal(two, '@import url("x.css");\n' + imp + "\n#a { color: red }\n");
+    assert.equal(app.ensureFootInclude(two, imp, re), null);
 });
 test("apptheme: INI merge sets keys in place, adds what is missing, leaves the rest", () => {
     const kg = "[General]\nfont=Inter,10\nColorScheme=Noctalia\n\n[Colors:View]\nBackgroundNormal=1,2,3\n# mine\nCustom=keep\n\n[Icons]\nTheme=Papirus\n";

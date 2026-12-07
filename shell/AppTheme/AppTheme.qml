@@ -53,8 +53,17 @@ Singleton {
             { id: "fuzzel", path: t + "/fuzzel.ini",                    when: c + "/fuzzel",      tpl: "fuzzel.conf" },
             // Discord mods only load themes from their own folder, so this one file goes there
             { id: "vencord", path: c + "/Vencord/themes/mrthn.css",     when: c + "/Vencord/themes", tpl: "discord-midnight.css" },
-            { id: "vesktop", path: c + "/vesktop/themes/mrthn.css",     when: c + "/vesktop/themes", tpl: "discord-midnight.css" }
-        ];
+            { id: "vesktop", path: c + "/vesktop/themes/mrthn.css",     when: c + "/vesktop/themes", tpl: "discord-midnight.css" },
+            // `any`: the app's folder only has to exist (it may be a dotfiles link); the file goes in our own
+            // folder and appThemeByHand says how to link it in. Spotify needs a whole Spicetify theme folder.
+            { id: "discord", path: t + "/discord.css",                  when: c + "/Vencord",     any: true, tpl: "discord-midnight.css" },
+            { id: "spotify", path: t + "/spicetify/MRTHN/color.ini",    when: c + "/spicetify",   any: true, gen: "spicetifyIni" },
+            { id: "spotify2", path: t + "/spicetify/MRTHN/user.css",    when: c + "/spicetify",   any: true, tpl: "spicetify.css" },
+            { id: "vivaldi", path: t + "/vivaldi/mrthn.css",            when: c + "/vivaldi",     any: true, tpl: "vivaldi.css" }
+        ].concat(zenProfiles.reduce((a, z) => a.concat([
+            { id: "zen",    path: z + "/chrome/mrthn-userChrome.css",  when: "",                 tpl: "zen-userChrome.css" },
+            { id: "zen2",   path: z + "/chrome/mrthn-userContent.css", when: "",                 tpl: "zen-userContent.css" }
+        ]), []));
     }
     // Edits to your config files. `create`: may create the file when it is missing.
     readonly property var hooks: {
@@ -75,9 +84,19 @@ Singleton {
             { id: "alacritty", path: c + "/alacritty/alacritty.toml", kind: "hint", needle: t + "/alacritty.toml",
               line: '[general] import = ["' + t + '/alacritty.toml"]' },
             { id: "btop",    path: c + "/btop/btop.conf",    kind: "hint", needle: t + "/btop.theme", line: 'color_theme = "' + t + '/btop.theme"' },
-            { id: "vencord", path: c + "/Vencord/settings/settings.json", kind: "hint", needle: "mrthn.css", line: "turn on the MRTHN theme in Vencord settings > Themes" },
-            { id: "vesktop", path: c + "/vesktop/settings/settings.json", kind: "hint", needle: "mrthn.css", line: "turn on the MRTHN theme in Vesktop settings > Themes" }
-        ];
+            { id: "vencord", path: c + "/Vencord/settings/settings.json", kind: "hint", needle: "mrthn.css",
+              line: "ln -s " + t + "/discord.css " + c + "/Vencord/themes/mrthn.css (unless it is there), then turn on mrthn.css in Vencord settings > Themes" },
+            { id: "vesktop", path: c + "/vesktop/settings/settings.json", kind: "hint", needle: "mrthn.css", line: "turn on the MRTHN theme in Vesktop settings > Themes" },
+            { id: "spotify", path: c + "/spicetify/config-xpui.ini", kind: "hint", needle: "MRTHN",
+              line: "ln -sfn " + t + "/spicetify/MRTHN " + c + "/spicetify/Themes/MRTHN && spicetify config current_theme MRTHN color_scheme mrthn && spicetify apply" },
+            { id: "vivaldi", path: c + "/vivaldi/Default/Preferences", kind: "hint", needle: t + "/vivaldi",
+              line: "vivaldi://experiments: allow CSS modifications, then Settings > Appearance > Custom UI Modifications: " + t + "/vivaldi (restart Vivaldi)" }
+        ].concat(zenProfiles.reduce((a, z) => a.concat([
+            // Firefox reads userChrome/userContent only with this pref, and only at startup
+            { id: "zen",    path: z + "/user.js",                  create: true,  kind: "line", line: 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' },
+            { id: "zen2",   path: z + "/chrome/userChrome.css",    create: true,  kind: "css",  line: '@import url("mrthn-userChrome.css");' },
+            { id: "zen3",   path: z + "/chrome/userContent.css",   create: true,  kind: "css",  line: '@import url("mrthn-userContent.css");' }
+        ]), []));
     }
 
     readonly property string key: enabled ? JSON.stringify([Theme.current, String(Theme.alarm)]) : ""
@@ -85,11 +104,27 @@ Singleton {
     onEnabledChanged: if (!enabled) status = "OFF"
     Timer { id: debounce; interval: 600; onTriggered: root.run() }
 
+    // Zen (native or Flatpak) profiles: every folder with a prefs.js
+    property var zenProfiles: []
+    readonly property var zenRoots: [home + "/.zen", home + "/.var/app/app.zen_browser.zen/.zen"]
+    Process {
+        id: zenScan
+        command: ["sh", "-c", 'for r; do for f in "$r"/*/prefs.js; do [ -f "$f" ] && dirname -- "$f"; done; done; true', "zen"].concat(root.zenRoots)
+        stdout: StdioCollector { onStreamFinished: { root.zenProfiles = text.split("\n").filter(l => l); root.probeNow(); } }
+    }
+
     function run() {
-        if (!enabled || probe.running) { if (enabled) debounce.restart(); return; }
+        if (!enabled || probe.running || zenScan.running) { if (enabled) debounce.restart(); return; }
         status = "WORKING";
+        zenScan.running = true;
+    }
+    function probeNow() {
         const args = ["sh", "-c", probeScript, "probe", home];
-        outputs.forEach(o => args.push(o.when ? "d:" + o.when : "mk:" + o.path.replace(/\/[^/]*$/, "")));
+        const dirOf = p => p.replace(/\/[^/]*$/, "");
+        outputs.forEach(o => {
+            if (o.any) args.push("x:" + o.when, "mx:" + dirOf(o.path));
+            else args.push(o.when ? "d:" + o.when : "mk:" + dirOf(o.path));
+        });
         hooks.forEach(h => args.push((h.kind === "hint" ? "r:" : "f:") + h.path));
         probe.command = args;
         probe.running = true;
@@ -104,6 +139,8 @@ Singleton {
         'for a; do p="${a#*:}"; case "$a" in ' +
         'mk:*) mkdir -p -- "$p" && own "$p" && echo "dir $p";; ' +
         'd:*) [ -d "$p" ] && own "$p" && echo "dir $p";; ' +
+        'x:*) ok=; [ -e "$p" ] && ok=1 && echo "dir $p";; ' +
+        'mx:*) [ -n "$ok" ] && mkdir -p -- "$p" && own "$p" && echo "dir $p";; ' +
         'r:*) [ -f "$p" ] && echo "hint $p";; ' +
         'f:*) if [ -L "$p" ] || ! own "$p"; then [ -d "$(dirname -- "$p")" ] && echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
         'elif [ -f "$p" ]; then [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; echo "file:$(wc -c < "$p") $p"; ' +
@@ -133,7 +170,7 @@ Singleton {
         let kdeText = "";
         outputs.forEach((o, i) => {
             const dir = o.when || o.path.replace(/\/[^/]*$/, "");
-            if (!dirs[dir]) return;
+            if (!dirs[dir] || (o.any && !dirs[o.path.replace(/\/[^/]*$/, "")])) return;
             let text;
             try { text = o.gen ? AppJs[o.gen](t) : AppJs.render(templates.objectAt(tplIndex(o.tpl)).text(), t); }
             catch (e) { console.warn("[apptheme]", o.id, e); return; }
@@ -162,6 +199,7 @@ Singleton {
             let next = null;
             if (h.kind === "line") next = AppJs.ensureLine(old, h.line);
             else if (h.kind === "foot") next = AppJs.ensureFootInclude(old, h.line);
+            else if (h.kind === "css") next = AppJs.ensureFootInclude(old, h.line, /^\s*@import\b/);   // @import only works before other rules
             else if (h.kind === "qt") next = AppJs.iniMerge(old, { Appearance: { color_scheme_path: h.scheme, custom_palette: "true" } });
             else if (h.kind === "kde") next = AppJs.iniMerge(old, AppJs.iniParse(kdeText));
             if (next !== null) fv.setText(next);
@@ -174,7 +212,8 @@ Singleton {
         if (!sandboxed) {
             notify.command = ["sh", "-c", notifyScript, "notify",
                 done.indexOf("kde") >= 0 ? "1" : "0", done.indexOf("kitty") >= 0 ? "1" : "0", done.indexOf("ghostty") >= 0 ? "1" : "0",
-                (!modeSent || r.dark !== lastDark) ? (r.dark ? "prefer-dark" : "prefer-light") : ""];
+                (!modeSent || r.dark !== lastDark) ? (r.dark ? "prefer-dark" : "prefer-light") : "",
+                done.indexOf("spotify") >= 0 ? cfg + "/spicetify/config-xpui.ini" : ""];
             modeSent = true;
             lastDark = r.dark;
             notifyDelay.restart();          // after the writes above have landed
@@ -187,11 +226,14 @@ Singleton {
     readonly property string notifyScript: '[ "$1" = 1 ] && dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null; ' +
         '[ "$2" = 1 ] && pkill -USR1 -x kitty 2>/dev/null; ' +
         '[ "$3" = 1 ] && pkill -USR2 -x ghostty 2>/dev/null; ' +
-        '[ -n "$4" ] && gsettings set org.gnome.desktop.interface color-scheme "$4" 2>/dev/null; true'
+        '[ -n "$4" ] && gsettings set org.gnome.desktop.interface color-scheme "$4" 2>/dev/null; ' +
+        // Spotify only picks up new colors through spicetify refresh (seen after a reload or restart), and only when our theme is the chosen one
+        '[ -n "$5" ] && grep -q "^current_theme *= *MRTHN *$" "$5" 2>/dev/null && command -v spicetify >/dev/null && spicetify refresh >/dev/null 2>&1; true'
     Timer { id: notifyDelay; interval: 300; onTriggered: notify.running = true }
     Process { id: notify }
 
-    readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css"]
+    readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
+                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css"]
     Instantiator {
         id: templates
         model: root.tplNames
