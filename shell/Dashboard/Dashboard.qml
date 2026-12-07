@@ -62,8 +62,11 @@ PanelWindow {
     function toggle() { open = !open; }
     onOpenChanged: {
         closeKey();
-        if (open) { panel.show(300); head.play(); keys.forceActiveFocus(); }
-        else panel.hide(180);
+        if (open) {
+            collapse.reset();
+            panel.show(Theme.tSlow); head.play(); keys.forceActiveFocus();
+            for (let i = 0; i < blocks.count; i++) blocks.itemAt(i).play();
+        } else collapse.run();
     }
 
     PwObjectTracker { objects: root.sinks }
@@ -109,6 +112,7 @@ PanelWindow {
 
                 // ── time + calendar ──
                 ColumnLayout {
+                    id: timeCol
                     Layout.preferredWidth: 250
                     Layout.fillHeight: true
                     spacing: 2
@@ -150,6 +154,7 @@ PanelWindow {
 
                 // ── media ──
                 ColumnLayout {
+                    id: mediaCol
                     Layout.preferredWidth: 300; Layout.maximumWidth: 300
                     Layout.fillHeight: true
                     spacing: 6
@@ -206,6 +211,7 @@ PanelWindow {
 
                 // ── audio ──
                 ColumnLayout {
+                    id: audioCol
                     Layout.preferredWidth: 280; Layout.maximumWidth: 300
                     Layout.fillHeight: true
                     spacing: 6
@@ -255,6 +261,7 @@ PanelWindow {
 
                 // ── links: network, Bluetooth, power ──
                 ColumnLayout {
+                    id: linkCol
                     Layout.fillWidth: true; Layout.minimumWidth: 340
                     Layout.fillHeight: true
                     spacing: 6
@@ -380,9 +387,16 @@ PanelWindow {
                     }
                 }
             }
+            // blocks build in left to right after the panel drops
+            Repeater {
+                id: blocks
+                model: [timeCol, mediaCol, audioCol, linkCol]
+                Assemble { required property var modelData; required property int index; target: modelData; delay: Theme.tBase + index * Theme.stagger }
+            }
             Scanlines { anchors.fill: parent; strength: 0.08 }
         }
     }
+    Collapse { id: collapse; target: panel; onFinished: if (!root.open) { panel.progress = 0; reset(); } }
 
     SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.open }
     Cut { id: cut }

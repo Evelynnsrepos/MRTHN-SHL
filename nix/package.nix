@@ -51,6 +51,7 @@ stdenvNoCC.mkDerivation {
       --set-default MRTHN_SHELL_DIR $out/share/mrthn-shl \
       --set MRTHN_PERF_TEST $out/libexec/mrthn-shl/perf-test.sh \
       --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
+      --set-default MRTHN_CLI $out/bin/mrthn-shl \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
       --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim ]}
     runHook postInstall

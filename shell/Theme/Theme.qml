@@ -48,5 +48,11 @@ Singleton {
     readonly property string intensity: Config.intensity
     readonly property bool glitchOn: intensity === "full"
     readonly property bool motionOn: intensity !== "off"
+    // One timing grammar for every panel: fast = a cut or a squeeze, base = a block arriving,
+    // slow = a panel arriving, stagger = the gap between blocks. Pass through dur().
+    readonly property int tFast: 130
+    readonly property int tBase: 240
+    readonly property int tSlow: 380
+    readonly property int stagger: 55
     function dur(ms) { return intensity === "off" ? 0 : intensity === "calm" ? Math.round(ms * 0.6) : ms; }
 }

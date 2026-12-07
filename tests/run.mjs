@@ -17,6 +17,7 @@ const config = load("config.js");
 const text = load("text.js");
 const notifs = load("notifs.js");
 const launcher = load("launcher.js");
+const binds = load("binds.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -178,6 +179,50 @@ test("only local images", () => {
     assert.equal(notifs.safeImage("http://x"), "");
     assert.equal(notifs.safeImage(""), "");
     assert.equal(notifs.safeImage("file:///tmp/a.png"), "file:///tmp/a.png");
+});
+
+test("binds: chords normalize, injection is refused", () => {
+    assert.equal(binds.normalize("Shift+mod+d"), null);                 // modifier names are case-sensitive
+    assert.equal(binds.normalize("Shift+Mod+d"), "Mod+Shift+D");
+    assert.equal(binds.normalize("Control+Alt+Page_Up"), "Ctrl+Alt+Page_Up");
+    assert.equal(binds.normalize(""), "");
+    assert.equal(binds.normalize('Mod+D { spawn "sh"; }'), null);
+    assert.equal(binds.normalize("Mod+Mod+D"), null);
+    assert.equal(binds.normalize(42), null);
+    assert.equal(binds.normalize("D"), null);                          // bare letters would eat typing
+    assert.equal(binds.normalize("Shift+D"), null);
+    assert.equal(binds.normalize("F9"), "F9");
+    assert.equal(binds.normalize("XF86AudioMute"), "XF86AudioMute");
+});
+
+test("binds: file parse keeps good chords, defaults the rest", () => {
+    const r = binds.parse('{"version":1,"binds":{"launcher":"Mod+Space","overview":"Mod+;rm","nope":"Mod+Z"}}');
+    assert.equal(r.binds.launcher, "Mod+Space".replace("Space", "Space"));
+    assert.equal(r.binds.overview, "Mod+A");
+    assert.equal(r.warnings.length, 2);
+    assert.equal(binds.parse("{bad").binds.launcher, "Mod+D");
+    const round = binds.parse(binds.serialize(r.binds));
+    assert.equal(round.binds.launcher, r.binds.launcher);
+    assert.equal(round.warnings.length, 0);
+});
+
+test("binds: conflicts and KDL output", () => {
+    const b = binds.defaults();
+    b.overview = "Mod+D";
+    const c = binds.conflicts(b);
+    assert.equal(!!c.launcher && !!c.overview, true);
+    assert.equal(!!c.dashboard, false);
+    const k = binds.toKdl(binds.defaults(), '/nix/store/x"y/bin/mrthn-shl');
+    assert.equal(k.includes('Mod+D hotkey-overlay-title="MRTHN: Launcher" { spawn "/nix/store/x\\"y/bin/mrthn-shl" "ipc" "launcher"; }'), true);
+    assert.equal(k.includes(`"volume" "up"`), false);                     // unbound actions are left out
+});
+
+test("binds: Qt key events map to niri key names", () => {
+    assert.equal(binds.keyName(68, "d"), "D");
+    assert.equal(binds.keyName(16777265, ""), "F2");
+    assert.equal(binds.keyName(33, "!"), "1");
+    assert.equal(binds.keyName(16777249, ""), "");
+    assert.deepEqual(binds.modsFrom(0x10000000 | 0x02000000), ["Mod", "Shift"]);
 });
 
 test("terminal setting is a plain string or nothing", () => {
