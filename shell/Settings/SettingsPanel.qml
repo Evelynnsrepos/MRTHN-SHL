@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Theme
 import qs.Services
+import qs.AppTheme
 import qs.Components
 import qs.Effects
 import "../Services/palette.js" as PaletteJs
@@ -36,6 +37,7 @@ PanelWindow {
         { key: "wallpaper",  label: "Wallpaper",        kind: "wallpaper" },
         { key: "background", label: "Draw wallpaper",   kind: "bool" },
         { key: "clipboard",  label: "Clipboard history", kind: "bool" },
+        { key: "appTheme",   label: "Theme other apps", kind: "bool" },
         { key: "terminal",   label: "Terminal",         kind: "text" }
     ]
 
@@ -48,6 +50,7 @@ PanelWindow {
     }
     function shown(r) {
         const v = value(r);
+        if (r.key === "appTheme") return v ? "ON · " + AppTheme.summary : "OFF";
         if (r.kind === "bool") return v ? "ON" : "OFF";
         if (r.kind === "color") return v ? v.toUpperCase() : "AUTO";
         if (r.kind === "text") return v || "AUTO";

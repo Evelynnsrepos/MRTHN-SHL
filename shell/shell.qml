@@ -17,11 +17,13 @@ import qs.Polkit
 import qs.Boot
 import qs.Keybinds
 import qs.Settings
+import qs.AppTheme
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
     id: root
     property bool labOpen: false
+    readonly property string appTheme: AppTheme.status   // starts the app-theming service
 
     Backdrop {}
     Variants {
@@ -94,7 +96,7 @@ ShellRoot {
         function wallpaper(path: string): string { return Config.setWallpaper(path) ? "ok" : "usage: wallpaper /absolute/path/to/image"; }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off" });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off", appTheme: AppTheme.status, appThemeByHand: AppTheme.manual });
         }
     }
 }

@@ -4,6 +4,7 @@
   makeWrapper,
   callPackage,
   quickshell,
+  glib,
   qt6,
   coreutils,
   procps,
@@ -53,7 +54,7 @@ stdenvNoCC.mkDerivation {
       --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
       --set-default MRTHN_CLI $out/bin/mrthn-shl \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
-      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim ]}
+      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib ]}
     runHook postInstall
   '';
 

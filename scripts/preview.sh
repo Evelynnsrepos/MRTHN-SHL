@@ -26,7 +26,7 @@ chmod +x "$tmp/demo.sh"
 printf '#!/bin/sh\n[ "$1" = ipc ] && shift\nexec quickshell ipc -p "%s" call mrthn "$@"\n' "$dir" > "$tmp/ipc"
 chmod +x "$tmp/ipc"
 # its own config too: the settings screen in here never edits your real config.json
-export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp" MRTHN_CONFIG_DIR="$tmp"
+export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp" MRTHN_CONFIG_DIR="$tmp" MRTHN_APPTHEME_HOME="$tmp/apphome"
 
 {
   echo 'input {'
@@ -54,6 +54,7 @@ export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp" MRTHN_CONFIG_DIR="$tmp"
   echo '  Mod+Shift+E { quit skip-confirmation=true; }'
   echo '}'
   printf 'include optional=true "%s"\n' "$tmp/binds.kdl"
+  printf 'include optional=true "%s"\n' "$tmp/colors.kdl"
 } > "$tmp/niri.kdl"
 
 if [[ "${1:-}" == "--print-config" ]]; then cat "$tmp/niri.kdl"; exit 0; fi

@@ -19,6 +19,7 @@ const notifs = load("notifs.js");
 const launcher = load("launcher.js");
 const binds = load("binds.js");
 const pal = load("palette.js");
+const app = load("apptheme.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -322,6 +323,59 @@ test("config: settings screen changes are re-validated before writing", () => {
     assert.equal(r.warnings.length, 2);
     assert.equal(config.parse(config.serialize(r.config)).config.colors.accent, "#ABCDEF");   // round trip
     assert.equal(base.intensity, "full");                  // input not mutated
+});
+
+// --- app theming ---
+const CHANNELS = {   // copy of Theme.qml's channels, alarm = palette red
+    RED:    ["#050507", "#FF2A1F", "#F2EA10", "#F2F2EE"], LIME:   ["#050507", "#7FD400", "#F2F2EE", "#F2F2EE"],
+    UPLINK: ["#06082A", "#1428FF", "#3CF05A", "#F2F2EE"], SIGNAL: ["#F2EA10", "#FF2A1F", "#050507", "#050507"],
+    VOX:    ["#FF2E9A", "#F2EA10", "#050507", "#050507"], NEURO:  ["#050507", "#7A2BFF", "#36E6D4", "#F2F2EE"]
+};
+const tplDir = new URL("../shell/AppTheme/templates/", import.meta.url);
+const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
+test("apptheme: every channel renders every template, readable", () => {
+    Object.entries(CHANNELS).forEach(([name, [bg, main, accent, ink]]) => {
+        const { dark, tokens: t } = app.tokens({ bg, main, accent, ink, alarm: "#FF2A1F" });
+        assert.equal(dark, ink === "#F2F2EE", name);
+        Object.values(t).forEach(v => assert.match(v, /^#[0-9A-F]{6}$/, name));
+        templates.forEach(tpl => assert.doesNotMatch(app.render(tpl, t), /\{\{/, name));
+        ["primary", "secondary", "tertiary", "error", "terminal_normal_red", "terminal_normal_green", "terminal_normal_blue"]
+            .forEach(k => assert.ok(app.contrast(t[k], t.surface) >= 3, name + " " + k));
+        ["primary", "secondary", "error"].forEach(k => assert.ok(app.contrast(t[k], t["on_" + k]) >= 4.5, name + " on_" + k));
+        assert.ok(app.contrast(t.on_surface, t.surface) >= 4.5, name);   // the channel's own bg/ink pair
+        for (const f of [app.foot(t), app.kitty(t), app.ghostty(t), app.steamCss(t)]) assert.doesNotMatch(f, /undefined|NaN/, name);
+    });
+});
+test("apptheme: pinned #AARRGGBB colors drop the alpha; unknown template names throw", () => {
+    assert.equal(app.tokens({ bg: "#FF050507", main: "#807FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens.background, "#050507");
+    assert.throws(() => app.render("{{colors.nope.default.hex}}", {}));
+    const t = app.tokens({ bg: "#050507", main: "#7FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens;
+    assert.equal(app.render("{{colors.primary.default.hex_stripped}} {{colors.primary.default.rgb_csv}}", t), "7FD400 127,212,0");
+    assert.match(app.steamCss(t), /--md-sys-color-surface-container-high: rgb\(\d+, \d+, \d+\);/);
+    assert.match(app.ghostty(t), /^palette = 15=#[0-9A-F]{6}$/m);
+});
+test("apptheme: hooking up config files is idempotent and keeps the user's lines", () => {
+    const imp = '@import url("mrthn.css");';
+    assert.equal(app.ensureLine("", imp), imp + "\n");
+    const g = app.ensureLine('@import url("noctalia.css");\n', imp);
+    assert.equal(g, '@import url("noctalia.css");\n\n' + imp + "\n");     // after Noctalia's, so ours wins
+    assert.equal(app.ensureLine(g, imp), null);
+    const inc = "include=~/.config/foot/themes/mrthn";
+    assert.equal(app.ensureFootInclude("", inc), inc + "\n");
+    assert.equal(app.ensureFootInclude("[main]\nfont=x\n", inc), inc + "\n[main]\nfont=x\n");
+    const f = app.ensureFootInclude("[main]\ninclude=~/.config/foot/themes/noctalia\nfont=x\n[colors]\nalpha=1\n", inc);
+    assert.equal(f, "[main]\ninclude=~/.config/foot/themes/noctalia\n" + inc + "\nfont=x\n[colors]\nalpha=1\n");
+    assert.equal(app.ensureFootInclude(f, inc), null);
+});
+test("apptheme: INI merge sets keys in place, adds what is missing, leaves the rest", () => {
+    const kg = "[General]\nfont=Inter,10\nColorScheme=Noctalia\n\n[Colors:View]\nBackgroundNormal=1,2,3\n# mine\nCustom=keep\n\n[Icons]\nTheme=Papirus\n";
+    const out = app.iniMerge(kg, { General: { ColorScheme: "MRTHN" }, "Colors:View": { BackgroundNormal: "5,5,7", ForegroundNormal: "242,242,238" }, "Colors:Window": { BackgroundNormal: "5,5,7" } });
+    assert.equal(out, "[General]\nfont=Inter,10\nColorScheme=MRTHN\n\n[Colors:View]\nBackgroundNormal=5,5,7\n# mine\nCustom=keep\nForegroundNormal=242,242,238\n\n[Icons]\nTheme=Papirus\n\n[Colors:Window]\nBackgroundNormal=5,5,7\n");
+    assert.equal(app.iniMerge(out, { General: { ColorScheme: "MRTHN" } }), null);
+    assert.equal(app.iniMerge("", { Appearance: { custom_palette: "true" } }), "[Appearance]\ncustom_palette=true\n");
+    const scheme = app.iniParse(app.render(templates[3], app.tokens({ bg: "#050507", main: "#7FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens));
+    assert.equal(scheme.General.ColorScheme, "MRTHN");
+    assert.equal(scheme["Colors:Button"].DecorationFocus, "127,212,0");
 });
 
 console.log(`ok ${passed} tests`);

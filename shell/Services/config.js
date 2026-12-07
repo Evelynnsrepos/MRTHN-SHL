@@ -12,7 +12,7 @@ function validPath(p) { return typeof p === "string" && p.length > 0 && p.length
 
 function defaults() {
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
-             background: false, wallpaperDir: "~/Pictures/Wallpapers",
+             background: false, appTheme: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" } };
 }
 
@@ -48,6 +48,11 @@ function validate(raw) {
     if (raw.background !== undefined) {
         if (typeof raw.background === "boolean") c.background = raw.background;
         else warnings.push("background must be true or false, leaving it off");
+    }
+    // Theming other apps (GTK, Qt/KDE, Steam, terminals) writes into their config files, so it is opt-in.
+    if (raw.appTheme !== undefined) {
+        if (typeof raw.appTheme === "boolean") c.appTheme = raw.appTheme;
+        else warnings.push("appTheme must be true or false, leaving it off");
     }
     if (raw.wallpaperDir !== undefined && raw.wallpaperDir !== "") {
         if (validPath(raw.wallpaperDir)) c.wallpaperDir = raw.wallpaperDir.trim();

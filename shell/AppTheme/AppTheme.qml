@@ -1,0 +1,182 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.Services
+import qs.Theme
+import "../Services/apptheme.js" as AppJs
+
+// Other apps follow the shell's colors when config.json says "appTheme": true.
+// Each change writes the shell's own theme files (mrthn.css, mrthn.conf, MRTHN.colors, ...), then hooks
+// the apps up with small edits to their config files: an @import, an include line, a few INI keys.
+// Those edits only add or set what they need, are skipped for files that are symlinks (home-manager)
+// or read-only, and the first time a file is touched a copy is kept next to it as <file>.mrthn-bak.
+// MRTHN_APPTHEME_HOME (the preview sets it) moves all of this into a scratch folder and sends no
+// reload signals, so trying it never touches your real apps.
+Singleton {
+    id: root
+
+    readonly property bool enabled: Config.appTheme
+    readonly property bool sandboxed: Quickshell.env("MRTHN_APPTHEME_HOME") !== ""
+    readonly property string home: Quickshell.env("MRTHN_APPTHEME_HOME") || Quickshell.env("HOME")
+    readonly property string cfg: sandboxed ? home + "/.config" : (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config")
+    readonly property string data: sandboxed ? home + "/.local/share" : (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share")
+    readonly property string tplDir: Quickshell.shellDir + "/AppTheme/templates/"
+
+    property string status: enabled ? "WAITING" : "OFF"     // which apps were themed (ipc status)
+    property string summary: ""                              // short form for the settings screen
+    property var manual: []                                  // lines you have to add yourself (symlinked or read-only files)
+    property bool lastDark: true
+    property bool modeSent: false
+
+    // Own files: always rewritten. `when`: the folder that must already exist (the app is installed), or "" for always.
+    readonly property var outputs: {
+        const c = cfg, steam = "/steamui/skins/Material-Theme/css/main/colors";
+        return [
+            { id: "gtk3",   path: c + "/gtk-3.0/mrthn.css",             when: "",                 tpl: "gtk3.css" },
+            { id: "gtk4",   path: c + "/gtk-4.0/mrthn.css",             when: "",                 tpl: "gtk4.css" },
+            { id: "kde",    path: data + "/color-schemes/MRTHN.colors", when: "",                 tpl: "kcolorscheme.colors" },
+            { id: "qt5ct",  path: c + "/qt5ct/colors/mrthn.conf",       when: c + "/qt5ct",       tpl: "qtct.conf" },
+            { id: "qt6ct",  path: c + "/qt6ct/colors/mrthn.conf",       when: c + "/qt6ct",       tpl: "qtct.conf" },
+            { id: "niri",   path: Config.dir + "/colors.kdl",           when: "",                 tpl: "niri.kdl" },
+            { id: "steam",  path: data + "/Steam" + steam + "/matugen.css", when: data + "/Steam" + steam, gen: "steamCss" },
+            { id: "steam2", path: home + "/.steam/steam" + steam + "/matugen.css", when: home + "/.steam/steam" + steam, gen: "steamCss" },
+            { id: "foot",   path: c + "/foot/themes/mrthn",             when: c + "/foot",        gen: "foot" },
+            { id: "kitty",  path: c + "/kitty/themes/mrthn.conf",       when: c + "/kitty",       gen: "kitty" },
+            { id: "ghostty", path: c + "/ghostty/themes/mrthn",         when: c + "/ghostty",     gen: "ghostty" }
+        ];
+    }
+    // Edits to your config files. `create`: may create the file when it is missing.
+    readonly property var hooks: {
+        const c = cfg;
+        return [
+            { id: "gtk3",    path: c + "/gtk-3.0/gtk.css",   create: true,  kind: "line", line: '@import url("mrthn.css");' },
+            { id: "gtk4",    path: c + "/gtk-4.0/gtk.css",   create: true,  kind: "line", line: '@import url("mrthn.css");' },
+            { id: "kde",     path: c + "/kdeglobals",        create: true,  kind: "kde" },
+            { id: "qt5ct",   path: c + "/qt5ct/qt5ct.conf",  create: false, kind: "qt", scheme: c + "/qt5ct/colors/mrthn.conf" },
+            { id: "qt6ct",   path: c + "/qt6ct/qt6ct.conf",  create: false, kind: "qt", scheme: c + "/qt6ct/colors/mrthn.conf" },
+            { id: "foot",    path: c + "/foot/foot.ini",     create: false, kind: "foot", line: "include=" + c + "/foot/themes/mrthn" },
+            { id: "kitty",   path: c + "/kitty/kitty.conf",  create: false, kind: "line", line: "include themes/mrthn.conf" },
+            { id: "ghostty", path: c + "/ghostty/config",    create: false, kind: "line", line: "config-file = ?themes/mrthn" },
+            { id: "ghostty2", path: c + "/ghostty/config.ghostty", create: false, kind: "line", line: "config-file = ?themes/mrthn" }
+        ];
+    }
+
+    readonly property string key: enabled ? JSON.stringify([Theme.current, String(Theme.alarm)]) : ""
+    onKeyChanged: if (key) debounce.restart()
+    onEnabledChanged: if (!enabled) status = "OFF"
+    Timer { id: debounce; interval: 600; onTriggered: root.run() }
+
+    function run() {
+        if (!enabled || probe.running) { if (enabled) debounce.restart(); return; }
+        status = "WORKING";
+        const args = ["sh", "-c", probeScript, "probe"];
+        outputs.forEach(o => args.push(o.when ? "d:" + o.when : "mk:" + o.path.replace(/\/[^/]*$/, "")));
+        hooks.forEach(h => args.push("f:" + h.path));
+        probe.command = args;
+        probe.running = true;
+    }
+
+    // Reports which folders exist and what state each config file is in; backs a file up once before
+    // its first edit. Paths arrive as arguments, never inside the script text.
+    readonly property string probeScript: 'for a; do p="${a#*:}"; case "$a" in ' +
+        'mk:*) mkdir -p -- "$p" && echo "dir $p";; ' +
+        'd:*) [ -d "$p" ] && echo "dir $p";; ' +
+        'f:*) if [ -L "$p" ]; then echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
+        'elif [ -f "$p" ]; then [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; echo "file:$(wc -c < "$p") $p"; ' +
+        'elif [ -d "$(dirname -- "$p")" ]; then echo "none $p"; fi;; esac; done'
+
+    Process {
+        id: probe
+        stdout: StdioCollector { id: probeOut }
+        onExited: root.apply(probeOut.text)
+    }
+
+    function apply(report) {
+        const dirs = {}, files = {}, sizes = {};
+        live.forEach(o => o.destroy());
+        live = [];
+        report.split("\n").forEach(l => {
+            const i = l.indexOf(" ");
+            if (i < 0) return;
+            const kind = l.slice(0, i), p = l.slice(i + 1);
+            if (kind === "dir") dirs[p] = true;
+            else if (kind.indexOf("file:") === 0) { files[p] = "file"; sizes[p] = parseInt(kind.slice(5)) || 0; }
+            else files[p] = kind;
+        });
+        const cur = Theme.current;
+        const r = AppJs.tokens({ bg: cur.bg, main: cur.main, accent: cur.accent, ink: cur.ink, alarm: String(Theme.alarm) });
+        const t = r.tokens, done = [], miss = [];
+        let kdeText = "";
+        outputs.forEach((o, i) => {
+            const dir = o.when || o.path.replace(/\/[^/]*$/, "");
+            if (!dirs[dir]) return;
+            let text;
+            try { text = o.gen ? AppJs[o.gen](t) : AppJs.render(templates.objectAt(tplIndex(o.tpl)).text(), t); }
+            catch (e) { console.warn("[apptheme]", o.id, e); return; }
+            if (o.id === "kde") kdeText = text;
+            outFiles.objectAt(i).setText(text);
+            done.push(o.id);
+        });
+        hooks.forEach((h, i) => {
+            const state = files[h.path];
+            if (!state || (state === "none" && !h.create)) return;          // app not set up here: leave it alone
+            const want = h.kind === "kde" ? "MRTHN color scheme" : h.kind === "qt" ? "color_scheme_path=" + h.scheme : h.line;
+            if (state === "link" || state === "ro") { miss.push(h.path + ": " + want); return; }
+            if (h.kind === "kde" && !kdeText) return;
+            const fv = hookFile.createObject(root, { path: h.path });
+            live.push(fv);
+            const old = state === "none" ? "" : fv.text();
+            // never write over a file we could not read: that would wipe your settings
+            if (state === "file" && sizes[h.path] > 0 && !old) { console.warn("[apptheme] could not read", h.path, "- leaving it alone"); return; }
+            let next = null;
+            if (h.kind === "line") next = AppJs.ensureLine(old, h.line);
+            else if (h.kind === "foot") next = AppJs.ensureFootInclude(old, h.line);
+            else if (h.kind === "qt") next = AppJs.iniMerge(old, { Appearance: { color_scheme_path: h.scheme, custom_palette: "true" } });
+            else if (h.kind === "kde") next = AppJs.iniMerge(old, AppJs.iniParse(kdeText));
+            if (next !== null) fv.setText(next);
+        });
+        manual = miss;
+        miss.forEach(m => console.warn("[apptheme] not touching a symlinked or read-only file, add this yourself:", m));
+        const names = done.map(d => d.replace(/\d$/, "").toUpperCase()).filter((d, i, a) => a.indexOf(d) === i);
+        status = names.join(" · ") + (miss.length ? " // " + miss.length + " BY HAND" : "");
+        summary = names.length + " APPS" + (miss.length ? " · " + miss.length + " BY HAND" : "");
+        if (!sandboxed) {
+            notify.command = ["sh", "-c", notifyScript, "notify",
+                done.indexOf("kde") >= 0 ? "1" : "0", done.indexOf("kitty") >= 0 ? "1" : "0", done.indexOf("ghostty") >= 0 ? "1" : "0",
+                (!modeSent || r.dark !== lastDark) ? (r.dark ? "prefer-dark" : "prefer-light") : ""];
+            modeSent = true;
+            lastDark = r.dark;
+            notifyDelay.restart();          // after the writes above have landed
+        }
+    }
+    function tplIndex(name) { return tplNames.indexOf(name); }
+
+    // Tell running apps: KDE apps re-read kdeglobals, kitty and ghostty reload their config,
+    // GTK/libadwaita apps get the dark/light preference. Missing tools are fine.
+    readonly property string notifyScript: '[ "$1" = 1 ] && dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null; ' +
+        '[ "$2" = 1 ] && pkill -USR1 -x kitty 2>/dev/null; ' +
+        '[ "$3" = 1 ] && pkill -USR2 -x ghostty 2>/dev/null; ' +
+        '[ -n "$4" ] && gsettings set org.gnome.desktop.interface color-scheme "$4" 2>/dev/null; true'
+    Timer { id: notifyDelay; interval: 300; onTriggered: notify.running = true }
+    Process { id: notify }
+
+    readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl"]
+    Instantiator {
+        id: templates
+        model: root.tplNames
+        delegate: FileView { required property string modelData; path: root.tplDir + modelData; blockLoading: true; printErrors: false }
+    }
+    Instantiator {
+        id: outFiles
+        model: root.outputs
+        delegate: FileView { required property var modelData; path: modelData.path; preload: false; printErrors: false }
+    }
+    // A fresh reader per edit, so the text is what is on disk right now (a file created or edited
+    // after the shell started included); kept until the next run so its write can finish.
+    Component {
+        id: hookFile
+        FileView { blockLoading: true; printErrors: false }
+    }
+    property var live: []
+}
