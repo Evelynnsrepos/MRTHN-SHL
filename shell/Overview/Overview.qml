@@ -80,6 +80,55 @@ PanelWindow {
         anchors.fill: parent
         opacity: Math.min(1, root.draw * 1.4)
 
+        // radar sweep: a beam with a fading tail turns around the system while the map is open
+        Item {
+            id: sweep
+            x: map.cx; y: map.cy
+            visible: root.open && Theme.motionOn
+            NumberAnimation on rotation { running: root.open && Theme.motionOn; loops: Animation.Infinite; from: 0; to: 360; duration: 7000 }
+            readonly property real reach: map.step * (root.workspaces.length + 1.4)
+            // fading wedge behind the beam
+            Shape {
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: ConicalGradient {
+                        centerX: 0; centerY: 0; angle: 0
+                        // stops run counter-clockwise from the beam; the wedge covers the first 28°
+                        GradientStop { position: 0.0; color: Qt.alpha(Theme.main, 0.28 * root.draw) }
+                        GradientStop { position: 0.078; color: Qt.alpha(Theme.main, 0.0) }
+                        GradientStop { position: 1.0; color: Qt.alpha(Theme.main, 0.0) }
+                    }
+                    startX: 0; startY: 0
+                    PathAngleArc { centerX: 0; centerY: 0; radiusX: sweep.reach; radiusY: sweep.reach; startAngle: -28; sweepAngle: 28; moveToStart: false }
+                    PathLine { x: 0; y: 0 }
+                }
+            }
+            Rectangle { width: sweep.reach; height: 2; color: Qt.alpha(Theme.main, 0.7 * root.draw) }
+        }
+        // link from the star to the selected sector, redrawn on every pick
+        Shape {
+            id: link
+            anchors.fill: parent
+            property real grow: 0
+            readonly property var target: sectors.itemAt(root.wsIndex)
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: Theme.palette.yellow
+                strokeWidth: 1.5
+                strokeStyle: ShapePath.DashLine
+                dashPattern: [4, 3]
+                fillColor: "transparent"
+                startX: map.cx; startY: map.cy
+                PathLine {
+                    x: link.target ? map.cx + (link.target.px - map.cx) * link.grow : map.cx
+                    y: link.target ? map.cy + (link.target.py - map.cy) * link.grow : map.cy
+                }
+            }
+            NumberAnimation { id: linkAnim; target: link; property: "grow"; from: 0; to: 1; duration: Theme.dur(260); easing.type: Easing.OutCubic }
+            Connections { target: root; function onWsIndexChanged() { linkAnim.restart(); } function onOpenChanged() { if (root.open) linkAnim.restart(); } }
+        }
+
         Rectangle {
             readonly property real r: map.step * 0.45
             x: map.cx - r; y: map.cy - r; width: r * 2; height: r * 2; radius: r
@@ -93,6 +142,7 @@ PanelWindow {
         }
 
         Repeater {
+            id: sectors
             model: root.workspaces
             Item {
                 id: orbitItem
@@ -121,6 +171,22 @@ PanelWindow {
                     color: orbitItem.sel ? Theme.palette.yellow : (orbitItem.modelData.isActive ? Theme.main : (orbitItem.modelData.isOccupied ? Theme.ink : "transparent"))
                     border.color: orbitItem.modelData.isUrgent ? Theme.alarm : Theme.ink
                     Behavior on width { NumberAnimation { duration: Theme.dur(140) } }
+                    // sonar ping around the selected sector
+                    Rectangle {
+                        id: ping
+                        visible: orbitItem.sel && Theme.motionOn
+                        anchors.centerIn: parent
+                        width: parent.width; height: width; radius: width / 2
+                        color: "transparent"
+                        border.color: Theme.palette.yellow
+                        border.width: 1.5
+                        ParallelAnimation {
+                            running: ping.visible && root.open
+                            loops: Animation.Infinite
+                            NumberAnimation { target: ping; property: "scale"; from: 1; to: 3.2; duration: 1100; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: ping; property: "opacity"; from: 0.9; to: 0; duration: 1100; easing.type: Easing.OutCubic }
+                        }
+                    }
                     MouseArea {
                         anchors { fill: parent; margins: -10 }
                         cursorShape: Qt.PointingHandCursor
@@ -188,6 +254,19 @@ PanelWindow {
                 readonly property bool sel: index === root.winIndex
                 width: parent.width
                 height: sel ? 64 : 40
+                // rows file in one after another whenever the sector changes
+                transform: Translate { id: rowShift; x: 0 }
+                SequentialAnimation {
+                    id: rowIn
+                    ScriptAction { script: { winRow.opacity = 0; rowShift.x = 48; } }
+                    PauseAnimation { duration: Theme.dur(30 * winRow.index) }
+                    ParallelAnimation {
+                        NumberAnimation { target: rowShift; property: "x"; to: 0; duration: Theme.dur(220); easing.type: Easing.OutCubic }
+                        NumberAnimation { target: winRow; property: "opacity"; to: 1; duration: Theme.dur(160) }
+                    }
+                }
+                Component.onCompleted: if (Theme.motionOn) rowIn.start()
+                Connections { target: root; function onWsIndexChanged() { if (Theme.motionOn) rowIn.restart(); } }
                 color: sel ? Theme.ink : "transparent"
                 border.color: modelData.isFocused ? Theme.main : Qt.alpha(Theme.ink, 0.35)
                 Behavior on height { NumberAnimation { duration: Theme.dur(120) } }

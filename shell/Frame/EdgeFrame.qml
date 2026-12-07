@@ -19,6 +19,7 @@ Scope {
     readonly property string output: modelData.name
     property var history         // the History panel, set by shell.qml
     property var power           // the power menu, set by shell.qml
+    property var dashboard       // the dashboard, set by shell.qml
 
     readonly property int top: 30
     readonly property int bottom: 30
@@ -28,7 +29,7 @@ Scope {
     readonly property var workspaces: Compositor.workspacesFor(output)
     readonly property var activeWs: workspaces.find(w => w.isActive) || null
     readonly property string wsName: activeWs ? (activeWs.name || "Sector") + " // " + String(activeWs.idx).padStart(2, "0") : ""
-    onWsNameChanged: { wsLabel.play(); leftGlitch.hit(); }
+    onWsNameChanged: { wsLabel.play(); leftGlitch.hit(); hud.flash(); }
 
     // ── top band: codes left, status right ──
     PanelWindow {
@@ -126,6 +127,12 @@ Scope {
             }
             Chip {
                 anchors.verticalCenter: parent.verticalCenter
+                label: "SYS"
+                selected: !!root.dashboard && root.dashboard.open
+                onClicked: if (root.dashboard) root.dashboard.toggle()
+            }
+            Chip {
+                anchors.verticalCenter: parent.verticalCenter
                 label: "PWR"
                 onClicked: if (root.power) root.power.toggle()
             }
@@ -175,12 +182,20 @@ Scope {
             color: Theme.ink
         }
 
-        ScrambleText {
-            id: clock
+        Row {
             anchors { right: parent.right; rightMargin: root.right + 16; verticalCenter: parent.verticalCenter }
-            target: Qt.formatDateTime(sysClock.date, "'YR' yyyy  hh:mm")
-            font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
-            color: Theme.ink
+            spacing: 8
+            ScrambleText {
+                id: clock
+                target: Qt.formatDateTime(sysClock.date, "'YR' yyyy")
+                font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
+                color: Theme.ink
+            }
+            Roll {
+                value: Qt.formatDateTime(sysClock.date, "hh:mm")
+                family: Theme.headline; weight: Font.Black; pixelSize: 16
+                color: Theme.ink
+            }
         }
 
         Rectangle { x: root.left - 5; y: -4; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
@@ -269,6 +284,56 @@ Scope {
                 text: "SECURE LINE // 加密线路"
                 font.family: Theme.micro; font.pixelSize: 10
                 color: Qt.alpha(Theme.main, 0.6)
+            }
+        }
+    }
+
+    // ── workspace-switch HUD: a band sweeps across the screen carrying the new name ──
+    PanelWindow {
+        id: hud
+        property bool ready: false          // not on startup
+        function flash() {
+            if (!ready || !Theme.motionOn || Perf.running) return;
+            hudText.text = root.wsName.toUpperCase();
+            band.show(220);
+            hold.restart();
+        }
+        Timer { running: true; interval: 1500; onTriggered: hud.ready = true }
+        Timer { id: hold; interval: 700; onTriggered: band.hide(200) }
+
+        screen: root.screen
+        visible: band.progress > 0
+        anchors { left: true; right: true }
+        implicitHeight: 120
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        mask: Region {}
+        WlrLayershell.namespace: "mrthn-hud"
+        WlrLayershell.layer: WlrLayer.Overlay
+
+        Wipe {
+            id: band
+            anchors.fill: parent
+            dir: "right"
+            progress: 0
+            barColor: Theme.ink
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.main
+                MText {
+                    anchors { left: parent.left; leftMargin: root.left + 30; top: parent.top; topMargin: 12 }
+                    text: "SECTOR CHANGE // " + root.output
+                    font.family: Theme.micro
+                    color: Theme.bg
+                }
+                MText {
+                    id: hudText
+                    anchors.centerIn: parent
+                    font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 72
+                    font.variableAxes: ({ "wdth": 125 })
+                    color: Theme.bg
+                }
+                Scanlines { anchors.fill: parent; strength: 0.14 }
             }
         }
     }

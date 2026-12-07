@@ -43,8 +43,13 @@ PanelWindow {
         } else {
             const app = selected;
             if (!app) { cut.cut(2); return; }
-            // shortcut: Terminal=true apps start without a terminal, add a terminal setting when someone needs one.
-            app.execute();
+            if (app.runInTerminal && app.command.length) {
+                // Terminal apps: the configured terminal, else the first one found. Values arrive as
+                // positional args; the script is fixed. foot takes the command directly, the rest use -e.
+                Quickshell.execDetached(["sh", "-c",
+                    'for t in "$1" kitty foot alacritty ghostty konsole xterm; do [ -n "$t" ] && command -v -- "$t" >/dev/null || continue; shift; case "$t" in foot|*/foot) exec "$t" -- "$@";; *) exec "$t" -e "$@";; esac; done; exit 127',
+                    "sh", Config.terminal].concat(app.command));
+            } else app.execute();
         }
         cut.cut(2);
         close();

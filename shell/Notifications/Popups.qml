@@ -12,7 +12,8 @@ import "../Services/notifs.js" as NotifsJs
 PanelWindow {
     id: root
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-    visible: Notifs.popups.length > 0
+    property bool held: false           // hidden while a panel uses the same corner (the dashboard)
+    visible: !held && Notifs.popups.length > 0
     anchors { top: true; right: true }
     margins { top: 14; right: 0 }
     implicitWidth: 440
@@ -59,16 +60,45 @@ PanelWindow {
                         onActivated: {
                             const def = card.n.actions.find(a => a.identifier === "default");
                             if (def) def.invoke();
-                            Notifs.dismiss(card.n);
+                            card.leave(() => Notifs.dismiss(card.n));
                         }
-                        onCloseRequested: Notifs.dismiss(card.n)
+                        onCloseRequested: card.leave(() => Notifs.dismiss(card.n))
                     }
                 }
 
-                Timer {
-                    interval: NotifsJs.timeoutFor(card.n.expireTimeout, card.n.urgency)
-                    running: interval > 0 && !hover.hovered
-                    onTriggered: Notifs.hidePopup(card.n)
+                // exit: cut, slide back out to the right, then the slot folds shut and the stack closes up
+                property var after: null
+                function leave(fn) {
+                    if (outAnim.running) return;
+                    after = fn;
+                    if (!Theme.motionOn) { fn(); return; }
+                    cut.cut(2);
+                    outAnim.start();
+                }
+                SequentialAnimation {
+                    id: outAnim
+                    NumberAnimation { target: card; property: "x"; to: slot.width; duration: Theme.dur(200); easing.type: Easing.InCubic }
+                    NumberAnimation { target: slot; property: "implicitHeight"; to: 0; duration: Theme.dur(160); easing.type: Easing.InOutQuad }
+                    ScriptAction { script: card.after() }
+                }
+
+                // time left, drawn as a line that burns down along the bottom edge; hovering holds it
+                readonly property int timeout: NotifsJs.timeoutFor(card.n.expireTimeout, card.n.urgency)
+                Rectangle {
+                    id: fuse
+                    visible: card.timeout > 0
+                    anchors { bottom: parent.bottom; right: parent.right }
+                    height: 2
+                    width: parent.width
+                    color: card.n.urgency === 2 ? Theme.alarm : Theme.main
+                    NumberAnimation on width {
+                        id: burn
+                        running: card.timeout > 0
+                        paused: running && hover.hovered
+                        from: card.width; to: 0
+                        duration: card.timeout
+                        onFinished: card.leave(() => Notifs.hidePopup(card.n))
+                    }
                 }
                 HoverHandler { id: hover }
 

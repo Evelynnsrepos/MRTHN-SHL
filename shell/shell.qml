@@ -10,6 +10,11 @@ import qs.Launcher
 import qs.Session
 import qs.Lock
 import qs.Overview
+import qs.Dashboard
+import qs.Capture
+import qs.Clipboard
+import qs.Polkit
+import qs.Boot
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -18,16 +23,21 @@ ShellRoot {
 
     Variants {
         model: Quickshell.screens
-        EdgeFrame { history: historyPanel; power: powerMenu }
+        EdgeFrame { history: historyPanel; power: powerMenu; dashboard: dashboardPanel }
     }
 
-    Popups {}
+    Popups { held: dashboardPanel.open }
     History { id: historyPanel }
     Osd {}
     Launcher { id: launcherPanel }
     PowerMenu { id: powerMenu }
     LockScreen { id: lockScreen }
     Overview { id: overviewPanel }
+    Dashboard { id: dashboardPanel }
+    AreaPicker { id: picker }
+    ClipPanel { id: clipPanel }
+    PolkitPrompt {}
+    Boot {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
     LazyLoader {
@@ -45,6 +55,9 @@ ShellRoot {
         function launcher(): void { launcherPanel.toggle(); }
         function power(): void { powerMenu.toggle(); }
         function overview(): void { overviewPanel.toggle(); }
+        function dashboard(): void { dashboardPanel.toggle(); }
+        function screenshot(): void { picker.start(); }
+        function clipboard(): void { clipPanel.toggle(); }
         function lock(): string { return lockScreen.lock() ? "ok" : "refused: PAM service /etc/pam.d/" + lockScreen.pamService + " not found"; }
         function notifications(action: string): string {
             if (action === "toggle") historyPanel.open = !historyPanel.open;
@@ -72,7 +85,7 @@ ShellRoot {
         function channel(name: string): string { return Config.setChannel(name) ? "ok" : "unknown channel; one of " + Config.channels.join(", "); }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off" });
         }
     }
 }
