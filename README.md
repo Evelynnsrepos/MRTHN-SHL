@@ -180,6 +180,21 @@ entries a password manager marks as secret are skipped.
 
 Unknown or invalid values fall back to defaults with a warning; a broken file never crashes the shell.
 
+## Boot theme (GRUB + Plymouth)
+
+A NixOS module, separate from the shell because the bootloader is system config. It draws a GRUB theme (menu on the left, countdown ring on the right) and a Plymouth splash where scattered fragments assemble into a ring that defragments as the system boots. All of it is rendered by `boot/gen.py` in the channel's colors.
+
+```nix
+imports = [ inputs.mrthn-shl.nixosModules.boot ];
+mrthn-shl.boot = {
+  grub.enable = true;       # sets boot.loader.grub.theme only; os-prober, EFI etc. stay yours
+  plymouth.enable = true;   # splash + quiet kernel console (Esc shows the log)
+  channel = "LIME";         # LIME, RED, UPLINK, NEURO; or colors.main = "#hex" ...
+};
+```
+
+Rebuild with `nixos-rebuild boot` first and reboot: an older generation is always one GRUB entry away. `nix build .#vmTests.x86_64-linux.boot` boots a UEFI VM through both and saves screenshots (slow).
+
 ## Development rules
 
 - All text goes through `Components/MText.qml` (plain text only). `scripts/check-text.sh` fails the build otherwise.

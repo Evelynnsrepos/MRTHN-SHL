@@ -11,10 +11,13 @@
     {
       packages = forAll (pkgs: rec {
         mrthn-shl = pkgs.callPackage ./nix/package.nix { };
+        mrthn-boot = pkgs.callPackage ./nix/boot.nix { };
         default = mrthn-shl;
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;
+      # GRUB theme + Plymouth splash (NixOS level, because the bootloader is system config)
+      nixosModules.boot = import ./nix/nixos-module.nix self;
 
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
@@ -24,8 +27,12 @@
         };
       });
 
+      # slow (boots a VM through GRUB + Plymouth), so not part of `nix flake check`
+      vmTests = forAll (pkgs: { boot = import ./tests/boot-vm.nix { inherit pkgs self; }; });
+
       checks = forAll (pkgs: {
         package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        boot = self.packages.${pkgs.stdenv.hostPlatform.system}.mrthn-boot;
         logic = pkgs.runCommand "mrthn-shl-checks" { nativeBuildInputs = [ pkgs.nodejs pkgs.niri ]; } ''
           cp -r ${./shell} shell; cp -r ${./tests} tests; cp -r ${./scripts} scripts
           node tests/run.mjs
