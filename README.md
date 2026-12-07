@@ -34,11 +34,11 @@ Phase 2 (in progress): input, security and the video-based layout.
 
 - [x] Launcher: app search, `=` calculator (copies the result), terminal-style prompt
 - [x] Power menu: lock, suspend, log out, reboot, shut down, each confirmed with `ASSERT: …?`
-- [x] Lock screen (ext-session-lock + PAM), re-locks after a shell crash
+- [x] Lock screen (ext-session-lock + PAM), re-locks after a shell crash. Black field with a giant clock, a 72-tick key ring that fills as you type (typed keys show only as blocks), leader lines to uptime and channel readouts, and a STAND BY plate on a wrong key. Shows user, host and how many messages are held, never their contents. Stacks vertically on portrait screens
 - [x] Overview: the monitor's workspaces as an orbit map, windows listed per workspace
 - [x] Layout and motion rebuilt from the video (wipe, cut, draw, decode, color flood, dissolve, glitch)
 - [x] Quality of life: workspace-switch band, dashboard (calendar, media, audio outputs, Wi-Fi with a key prompt for new networks, Bluetooth, battery), screenshot area picker, opt-in clipboard history, polkit password prompt
-- [x] Motion pass: cold-start sequence once per login (click skips), rolling clock digits, hazard-band warning screen for password prompts, doors that open on unlock, overview radar sweep with sonar ping, notifications that burn down a timer line and slide out
+- [x] Motion pass: cold-start sequence once per login (click skips), rolling clock digits, hazard-band warning screen for password prompts, a word-wall shutter that slams shut on lock and unlock, overview radar sweep with sonar ping, notifications that burn down a timer line and slide out
 - [ ] Lock tested with your real password in the preview, then on the real session
 
 Phase 4 (in progress): keys and choreography.
@@ -49,7 +49,7 @@ Phase 4 (in progress): keys and choreography.
 - [x] Optional wallpaper drawn by the shell (`background: true`), new images wipe in
 - [x] Other apps follow the shell's colors (opt-in, `appTheme: true`): GTK 3/4 (Nautilus and other libadwaita apps), Qt via qt5ct/qt6ct and KDE color schemes (Dolphin, Kate), Steam (Millennium's Material-Theme), foot, kitty, ghostty, niri borders
 - [ ] App theming tested on the real session
-- [x] Marathon line layer: the boot opens from one point into rings; the dashboard grows a telemetry field (live CPU, memory, load, uptime, held messages on a fan of leader lines, read from /proc only while it is open); the overview draws a solid-then-dotted trajectory to the picked sector; the launcher's flood fills with a tilted wall of what you type; the power menu turns a defrag ring that resolves into a solid donut when you arm an action; the lock frames its key ring; panels open with a one-frame pattern cut; a critical message that gets through runs as a breaking-news band (clicks pass through). Flashes, floods and the band are full intensity only.
+- [x] Marathon line layer: the boot opens from one point into rings; the dashboard grows a telemetry field (live CPU, memory, load, uptime, held messages on a fan of leader lines, read from /proc only while it is open); the overview draws a solid-then-dotted trajectory to the picked sector; the launcher's flood fills with a tilted wall of what you type; the power menu turns a defrag ring that resolves into a solid donut when you arm an action; the lock draws a cable from the clock into its key ring; panels open with a one-frame pattern cut; a critical message that gets through runs as a breaking-news band (clicks pass through). Flashes, floods and the band are full intensity only.
 - [x] Calendar events in the dashboard (opt-in, `calendar: true`): next four events and marked days, from GNOME Online Accounts (Google and others) through evolution-data-server
 - [ ] Calendar tested with your Google account
 - [ ] Keybinds tested on the real session
