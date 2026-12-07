@@ -15,6 +15,7 @@ function load(name) {
 const niri = load("niri.js");
 const config = load("config.js");
 const text = load("text.js");
+const notifs = load("notifs.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -131,6 +132,51 @@ test("text cleaning", () => {
     assert.equal(text.clean("a\u0000b\nc"), "ab\nc");
     assert.equal(text.clean("x".repeat(600)).length, 512);
     assert.equal(text.clean("abcdef", 4), "abc…");
+});
+
+// --- notifications ---
+test("popup rate limit per app", () => {
+    let b = {}, r;
+    for (let i = 0; i < 4; i++) { r = notifs.allowPopup(b, "chat", 1000 + i, false, 1); b = r.burst; assert.equal(r.allow, true); }
+    r = notifs.allowPopup(b, "chat", 1010, false, 1); b = r.burst;
+    assert.equal(r.allow, false, "5th in 10 s is history-only");
+    assert.equal(notifs.allowPopup(b, "mail", 1011, false, 1).allow, true, "other apps unaffected");
+    assert.equal(notifs.allowPopup(b, "chat", 1012, false, 2).allow, true, "critical always pops");
+    assert.equal(notifs.allowPopup(b, "chat", 20000, false, 1).allow, true, "window expires");
+});
+
+test("do not disturb", () => {
+    assert.equal(notifs.allowPopup({}, "a", 0, true, 1).allow, false);
+    assert.equal(notifs.allowPopup({}, "a", 0, true, 2).allow, true);
+});
+
+test("timeouts", () => {
+    assert.equal(notifs.timeoutFor(-1, 1), 6000);
+    assert.equal(notifs.timeoutFor(0, 1), 6000);
+    assert.equal(notifs.timeoutFor(1, 1), 2000);
+    assert.equal(notifs.timeoutFor(5, 1), 5000);
+    assert.equal(notifs.timeoutFor(999, 1), 30000);
+    assert.equal(notifs.timeoutFor(5, 2), 0);
+});
+
+test("history order, replace, cap", () => {
+    let h = [];
+    for (let i = 0; i < 105; i++) h = notifs.pushHistory(h, { id: i });
+    assert.equal(h.length, 100);
+    assert.equal(h[0].id, 104);
+    h = notifs.pushHistory(h, { id: 50, v: 2 });
+    assert.equal(h[0].id, 50);
+    assert.equal(h.filter(e => e.id === 50).length, 1);
+    assert.equal(notifs.removeHistory(h, 50).length, 99);
+});
+
+test("only local images", () => {
+    assert.equal(notifs.safeImage("/home/x/a.png"), "file:///home/x/a.png");
+    assert.equal(notifs.safeImage("image://qsimage/1"), "image://qsimage/1");
+    assert.equal(notifs.safeImage("https://evil.example/p.png"), "");
+    assert.equal(notifs.safeImage("http://x"), "");
+    assert.equal(notifs.safeImage(""), "");
+    assert.equal(notifs.safeImage("file:///tmp/a.png"), "file:///tmp/a.png");
 });
 
 console.log(`ok ${passed} tests`);
