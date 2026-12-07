@@ -138,9 +138,9 @@ Scope {
             }
         }
 
-        // registration squares, inner corners
-        Rectangle { x: root.left - 5; y: root.top - 5; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
-        Rectangle { x: parent.width - root.right - 4; y: root.top - 5; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
+        // registration squares, inner corners; kept fully inside the band (a band window clips anything past its edge)
+        Rectangle { x: root.left - 5; y: root.top - 9; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
+        Rectangle { x: parent.width - root.right - 4; y: root.top - 9; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
 
         Scanlines { id: perfProbe; property real hz: Compositor.refreshHz[root.output] || 0; anchors.fill: parent; strength: 0.12 }
         FrameAnimation {
@@ -198,8 +198,8 @@ Scope {
             }
         }
 
-        Rectangle { x: root.left - 5; y: -4; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
-        Rectangle { x: parent.width - root.right - 4; y: -4; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
+        Rectangle { x: root.left - 5; y: 0; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
+        Rectangle { x: parent.width - root.right - 4; y: 0; width: 9; height: 9; color: "transparent"; border.color: Theme.main }
 
         Timer {
             interval: 1200; repeat: true; running: Perf.running

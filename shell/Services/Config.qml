@@ -5,7 +5,7 @@ import Quickshell.Io
 import "config.js" as ConfigJs
 
 // ~/.config/mrthn-shl/config.json, validated by config.js. A missing or broken file means defaults.
-// IPC overrides (channel/intensity) last until the file changes or the shell restarts.
+// IPC overrides (channel/intensity/colors/wallpaper) last until the file changes or the shell restarts.
 Singleton {
     id: root
 
@@ -14,6 +14,8 @@ Singleton {
     property var warnings: []
     property string channelOverride: ""
     property string intensityOverride: ""
+    property string sourceOverride: ""
+    property string wallpaperOverride: ""
 
     readonly property var channels: ConfigJs.CHANNELS
     readonly property var intensities: ConfigJs.INTENSITIES
@@ -21,6 +23,13 @@ Singleton {
     readonly property string intensity: intensityOverride || fileConfig.intensity
     readonly property bool clipboard: fileConfig.clipboard === true
     readonly property string terminal: typeof fileConfig.terminal === "string" ? fileConfig.terminal : ""
+    readonly property var colors: fileConfig.colors || ConfigJs.defaults().colors
+    readonly property string colorSource: sourceOverride || colors.source
+    // ~ means the home folder; the path only ever becomes an image source, never a command
+    readonly property string wallpaper: {
+        const p = wallpaperOverride || colors.wallpaper || "";
+        return p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
+    }
 
     function apply(text) {
         const r = ConfigJs.parse(text);
@@ -28,6 +37,8 @@ Singleton {
         warnings = r.warnings;
         channelOverride = "";
         intensityOverride = "";
+        sourceOverride = "";
+        wallpaperOverride = "";
         r.warnings.forEach(w => console.warn("[config]", w));
     }
 
@@ -35,6 +46,19 @@ Singleton {
     function setChannel(name) {
         if (channels.indexOf(name) < 0) return false;
         channelOverride = name;
+        sourceOverride = "channel";
+        return true;
+    }
+    // `wallpaper <path>` for wallpaper tools: use this image's colors from now on (until the file changes)
+    function setWallpaper(p) {
+        if (!ConfigJs.validPath(p) || !(p.startsWith("/") || p.startsWith("~/"))) return false;
+        wallpaperOverride = p;
+        sourceOverride = "wallpaper";
+        return true;
+    }
+    function setColorSource(src) {
+        if (ConfigJs.SOURCES.indexOf(src) < 0) return false;
+        sourceOverride = src;
         return true;
     }
     function setIntensity(level) {

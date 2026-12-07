@@ -4,9 +4,15 @@
 var VERSION = 1;
 var CHANNELS = ["RED", "LIME", "UPLINK", "SIGNAL", "VOX", "NEURO"];
 var INTENSITIES = ["full", "calm", "off"];
+var SOURCES = ["channel", "wallpaper"];
+var COLOR_KEYS = ["bg", "main", "accent", "ink", "alarm"];
+var HEX_RE = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
+
+function validPath(p) { return typeof p === "string" && p.length > 0 && p.length <= 4096 && !/[\0\n]/.test(p); }
 
 function defaults() {
-    return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "" };
+    return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
+             colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" } };
 }
 
 // Returns { config, warnings }. Never throws.
@@ -36,6 +42,26 @@ function validate(raw) {
     if (raw.terminal !== undefined) {
         if (typeof raw.terminal === "string" && raw.terminal.length <= 200 && !/[\0\n]/.test(raw.terminal)) c.terminal = raw.terminal.trim();
         else warnings.push("terminal must be a program name or path, detecting one instead");
+    }
+    // Colors: the channel by default; "wallpaper" picks them from an image; any of the five can be pinned.
+    if (raw.colors !== undefined) {
+        var rc = raw.colors;
+        if (!rc || typeof rc !== "object" || Array.isArray(rc)) warnings.push("colors must be an object, using the channel");
+        else {
+            if (rc.source !== undefined) {
+                if (SOURCES.indexOf(rc.source) >= 0) c.colors.source = rc.source;
+                else warnings.push("colors.source must be channel or wallpaper");
+            }
+            if (rc.wallpaper !== undefined) {
+                if (validPath(rc.wallpaper)) c.colors.wallpaper = rc.wallpaper.trim();
+                else warnings.push("colors.wallpaper must be an image path");
+            }
+            COLOR_KEYS.forEach(function (k) {
+                if (rc[k] === undefined || rc[k] === "") return;
+                if (typeof rc[k] === "string" && HEX_RE.test(rc[k])) c.colors[k] = rc[k];
+                else warnings.push("colors." + k + " must look like #RRGGBB or #AARRGGBB");
+            });
+        }
     }
     return { config: c, warnings: warnings };
 }

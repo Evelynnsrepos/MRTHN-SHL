@@ -100,7 +100,7 @@ they would swallow normal typing everywhere; F-keys, Print and media keys may go
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -109,8 +109,17 @@ There is intentionally no IPC function that runs arbitrary commands.
 `~/.config/mrthn-shl/config.json` (or `programs.mrthn-shl.settings` in home-manager):
 
 ```json
-{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "" }
+{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "",
+  "colors": { "source": "channel", "wallpaper": "", "bg": "", "main": "", "accent": "", "ink": "", "alarm": "" } }
 ```
+
+**Colors.** By default the colors come from the channel (RED, LIME, UPLINK, SIGNAL, VOX, NEURO). Set
+`colors.source` to `"wallpaper"` and `colors.wallpaper` to an image path (`~/` works) to take them from your
+wallpaper instead: the loudest color becomes the main color, a clearly different one the accent, and the
+background a near-black tinted toward the main color. If the image has no usable color, the channel is used.
+Any of `bg`, `main`, `accent`, `ink` and `alarm` can be pinned with `#RRGGBB` (or `#AARRGGBB`); a pinned color
+wins over both the channel and the wallpaper. Changes apply live and fade over.
+A wallpaper tool can switch it on the fly: `mrthn-shl ipc wallpaper /path/to/image` (and `mrthn-shl ipc colors channel` to go back).
 
 `clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
 entries a password manager marks as secret are skipped.
