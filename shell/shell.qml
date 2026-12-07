@@ -2,24 +2,33 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Services
-import qs.Bar
+import qs.Frame
 import qs.Lab
 import qs.Notifications
 import qs.Osd
+import qs.Launcher
+import qs.Session
+import qs.Lock
+import qs.Overview
 
-// MRTHN-SHL: bar on every monitor, notifications, OSD; style lab on demand.
+// MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
     id: root
     property bool labOpen: false
 
     Variants {
         model: Quickshell.screens
-        Bar { history: historyPanel }
+        EdgeFrame { history: historyPanel; power: powerMenu }
     }
 
     Popups {}
     History { id: historyPanel }
     Osd {}
+    Launcher { id: launcherPanel }
+    PowerMenu { id: powerMenu }
+    LockScreen { id: lockScreen }
+    Overview { id: overviewPanel }
+    Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
     LazyLoader {
         active: root.labOpen
@@ -33,6 +42,10 @@ ShellRoot {
     IpcHandler {
         target: "mrthn"
         function lab(): void { root.labOpen = !root.labOpen; }
+        function launcher(): void { launcherPanel.toggle(); }
+        function power(): void { powerMenu.toggle(); }
+        function overview(): void { overviewPanel.toggle(); }
+        function lock(): string { return lockScreen.lock() ? "ok" : "refused: PAM service /etc/pam.d/" + lockScreen.pamService + " not found"; }
         function notifications(action: string): string {
             if (action === "toggle") historyPanel.open = !historyPanel.open;
             else if (action === "open") historyPanel.open = true;
@@ -59,7 +72,7 @@ ShellRoot {
         function channel(name: string): string { return Config.setChannel(name) ? "ok" : "unknown channel; one of " + Config.channels.join(", "); }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked });
         }
     }
 }

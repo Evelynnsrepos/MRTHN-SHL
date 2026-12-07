@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
-# Phase-0 performance gate. Run while mrthn-shl is running in your real niri session:
+# Phase-0 performance gate. Run inside your real niri session:
 #   mrthn-shl perf-test            (30 s idle, 60 s animating, 30 s idle)
+# Uses an already running mrthn-shl; otherwise starts one and stops it again when done.
 # Budget (docs/PLAN.md, section 6): < 400 MB RSS total, ~0 % GPU when idle, no dropped frames.
 set -euo pipefail
 IDLE=${IDLE:-30}; ANIM=${ANIM:-60}; BUDGET_MB=${BUDGET_MB:-400}
 dir="${MRTHN_SHELL_DIR:-$(cd "$(dirname "$0")/../shell" && pwd)}"
 ipc() { quickshell ipc -p "$dir" call mrthn "$@"; }
 
-pid=$(ipc status | sed -n 's/.*"pid":\([0-9]*\).*/\1/p')
-[[ -n "$pid" ]] || { echo "mrthn-shl is not running (start it with: mrthn-shl &)" >&2; exit 1; }
+pid_of() { ipc status 2>/dev/null | sed -n 's/.*"pid":\([0-9]*\).*/\1/p'; }
+pid=$(pid_of || true)
+if [[ -z "$pid" ]]; then
+  quickshell --no-duplicate -p "$dir" >/dev/null 2>&1 &
+  own=$!
+  trap 'kill "$own" 2>/dev/null; wait "$own" 2>/dev/null' EXIT INT TERM
+  for _ in {1..20}; do sleep 0.5; pid=$(pid_of || true); [[ -n "$pid" ]] && break; done
+  [[ -n "$pid" ]] || { echo "mrthn-shl did not start" >&2; exit 1; }
+  echo "started mrthn-shl for this test; it stops again when the test ends"
+fi
 
 gpu_file=$(ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1 || true)
 clk=$(getconf CLK_TCK)

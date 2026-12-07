@@ -4,8 +4,8 @@ import Quickshell.Widgets
 import qs.Theme
 import qs.Components
 
-// "INCOMING TRANSMISSION" card. Pure presentation: fields come in already cleaned
-// (Notifs.entryFor), and everything is drawn as plain text.
+// "INCOMING MESSAGE / SECURE LINE" card with an accent edge on the side it slides in from.
+// Pure presentation: fields come in already cleaned (Notifs.entryFor), drawn as plain text.
 Rectangle {
     id: root
     property string app: ""
@@ -23,14 +23,23 @@ Rectangle {
     signal activated()
     signal closeRequested()
 
-    implicitWidth: 400
-    implicitHeight: col.implicitHeight + 20
-    color: tone
+    implicitWidth: 440
+    implicitHeight: col.implicitHeight + 24
+    color: Theme.bg
 
+    Rectangle { width: 4; height: parent.height; color: root.tone }
     Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.alpha(root.tone, 0.16) }
+            GradientStop { position: 0.7; color: "transparent" }
+        }
+    }
+
+    Item {
         id: inner
-        anchors { fill: parent; leftMargin: 4; topMargin: 4; rightMargin: 4; bottomMargin: 4 }
-        color: "#050507"
+        anchors { fill: parent; leftMargin: 8; topMargin: 4; bottomMargin: 4 }
 
         MouseArea { anchors.fill: parent; onClicked: root.activated() }
 
@@ -44,10 +53,14 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 8
                 MText {
-                    text: (root.critical ? "PRIORITY // " : "INCOMING // ") + (root.app || "UNKNOWN").toUpperCase()
+                    text: root.critical ? "PRIORITY MESSAGE // 紧急" : "INCOMING MESSAGE // 收到消息"
                     font.family: Theme.micro; font.pixelSize: 10
                     color: root.tone
                     Layout.fillWidth: true
+                }
+                MText {
+                    text: "SECURE LINE"
+                    font.family: Theme.micro; font.pixelSize: 10
                 }
                 MText {
                     visible: root.showTime
@@ -88,16 +101,22 @@ Rectangle {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
+                    MText {
+                        text: (root.app || "UNKNOWN").toUpperCase()
+                        font.family: Theme.micro; font.pixelSize: 11
+                        color: root.tone
+                        visible: text.length > 0
+                    }
                     Headline {
                         text: root.summary
-                        font.pixelSize: 17
+                        font.pixelSize: 22
                         color: "#F2F2EE"
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         visible: text.length > 0
                     }
                     MText {
-                        text: root.body
+                        text: root.body ? "—" + root.body + "—" : ""
                         color: Qt.alpha("#F2F2EE", 0.85)
                         wrapMode: Text.Wrap
                         maximumLineCount: 4

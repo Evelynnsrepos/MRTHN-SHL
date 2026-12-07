@@ -16,6 +16,7 @@ const niri = load("niri.js");
 const config = load("config.js");
 const text = load("text.js");
 const notifs = load("notifs.js");
+const launcher = load("launcher.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -177,6 +178,39 @@ test("only local images", () => {
     assert.equal(notifs.safeImage("http://x"), "");
     assert.equal(notifs.safeImage(""), "");
     assert.equal(notifs.safeImage("file:///tmp/a.png"), "file:///tmp/a.png");
+});
+
+// --- launcher ---
+const apps = [
+    { id: "firefox", name: "Firefox", genericName: "Web Browser", keywords: ["internet"] },
+    { id: "foot", name: "Foot", genericName: "Terminal" },
+    { id: "org.gnome.Files", name: "Files", comment: "Access and organize files" },
+    { id: "steam", name: "Steam" },
+    { id: "ff-dev", name: "Firefox Developer Edition" },
+];
+
+test("launcher ranks name prefix, then words, then other fields", () => {
+    assert.deepEqual(launcher.filter(apps, "fir").map(a => a.id), ["firefox", "ff-dev"]);
+    assert.deepEqual(launcher.filter(apps, "dev").map(a => a.id), ["ff-dev"]);
+    assert.deepEqual(launcher.filter(apps, "terminal").map(a => a.id), ["foot"]);
+    assert.deepEqual(launcher.filter(apps, "stm").map(a => a.id), ["steam"], "letters in order");
+    assert.deepEqual(launcher.filter(apps, "zzz"), []);
+    assert.equal(launcher.filter(apps, "", 2).length, 2);
+});
+
+test("calculator evaluates arithmetic and rejects anything else", () => {
+    assert.equal(launcher.calc("2+3*4"), "14");
+    assert.equal(launcher.calc("(2+3)*4"), "20");
+    assert.equal(launcher.calc("2^3^2"), "512");
+    assert.equal(launcher.calc("-2^2"), "-4");
+    assert.equal(launcher.calc("10 % 4"), "2");
+    assert.equal(launcher.calc("0.1+0.2"), "0.3");
+    assert.equal(launcher.calc("1,5*2"), "3");
+    assert.equal(launcher.calc("1/0"), null);
+    assert.equal(launcher.calc("2+"), null);
+    assert.equal(launcher.calc("alert(1)"), null);
+    assert.equal(launcher.calc("constructor"), null);
+    assert.equal(launcher.calc(""), null);
 });
 
 console.log(`ok ${passed} tests`);

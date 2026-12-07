@@ -13,7 +13,7 @@ term=$(command -v kitty || command -v foot || command -v alacritty || true)
 cat > "$tmp/demo.sh" <<'DEMO'
 #!/usr/bin/env bash
 sleep 4
-notify-send -a "Uplink" "Incoming signal" "Runner unit online. Liminal buffer nominal."
+notify-send -a "Uplink" "Incoming signal" "Operator online. All systems nominal."
 sleep 1.5
 notify-send -a "Chat" -A default=Open -A later=Later "New message" "Preview notification with two actions." &  # -A makes notify-send wait for an answer
 sleep 1.5
@@ -42,7 +42,13 @@ chmod +x "$tmp/demo.sh"
   echo '  Mod+Space { switch-layout "next"; }'
   printf '  Mod+N { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "notifications" "toggle"; }\n' "$dir"
   printf '  Mod+L { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "lab"; }\n' "$dir"
+  printf '  Mod+D { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "launcher"; }\n' "$dir"
   printf '  Mod+Shift+N { spawn "%s"; }\n' "$tmp/demo.sh"
+  printf '  Mod+O { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "overview"; }\n' "$dir"
+  printf '  Mod+Shift+P { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "power"; }\n' "$dir"
+  printf '  Mod+Shift+L { spawn "quickshell" "ipc" "-p" "%s" "call" "mrthn" "lock"; }\n' "$dir"
+  # Fallback if the shell dies while locked: niri stays locked and lets another locker take over.
+  if command -v swaylock >/dev/null; then echo '  Mod+Ctrl+Shift+L allow-when-locked=true { spawn "swaylock"; }'; fi
   echo '  Mod+Shift+E { quit skip-confirmation=true; }'
   echo '}'
 } > "$tmp/niri.kdl"
@@ -50,7 +56,7 @@ chmod +x "$tmp/demo.sh"
 if [[ "${1:-}" == "--print-config" ]]; then cat "$tmp/niri.kdl"; exit 0; fi
 niri validate -c "$tmp/niri.kdl" >/dev/null
 
-echo "MRTHN preview: in the window, Alt is Mod. Alt+N history, Alt+L style lab, Alt+Shift+N demo notifications, Alt+Shift+E quit."
+echo "MRTHN preview: in the window, Alt is Mod. Alt+D launcher, Alt+O overview, Alt+Shift+P power menu (simulated), Alt+Shift+L lock, Alt+N history, Alt+L style lab, Alt+Shift+N demo notifications, Alt+Shift+E quit."
 dbus_args=()
 [[ -n "${MRTHN_DBUS_CONFIG:-}" ]] && dbus_args=(--config-file="$MRTHN_DBUS_CONFIG")
-dbus-run-session "${dbus_args[@]}" -- niri -c "$tmp/niri.kdl"
+MRTHN_SIMULATE_POWER=1 dbus-run-session "${dbus_args[@]}" -- niri -c "$tmp/niri.kdl"
