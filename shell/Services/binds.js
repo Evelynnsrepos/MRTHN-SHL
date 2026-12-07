@@ -19,6 +19,7 @@ var ACTIONS = [
     { id: "power",         label: "Power menu",            args: ["power"],                    def: "Mod+X" },
     { id: "lock",          label: "Lock",                  args: ["lock"],                     def: "Mod+Alt+L" },
     { id: "keybinds",      label: "Keybind editor",        args: ["keybinds"],                 def: "Mod+F2" },
+    { id: "settings",      label: "Settings",              args: ["settings"],                 def: "Mod+F3" },
     { id: "volumeUp",      label: "Volume up",             args: ["volume", "up"],             def: "" },
     { id: "volumeDown",    label: "Volume down",           args: ["volume", "down"],           def: "" },
     { id: "mute",          label: "Mute",                  args: ["volume", "mute"],           def: "" },

@@ -45,6 +45,8 @@ Phase 4 (in progress): keys and choreography.
 
 - [x] Keybind editor (Mod+F2): pick an action, press the new keys, saved at once and picked up live by niri
 - [x] One timing grammar for every panel; panels build block by block (placeholder first, then content) and close by squeezing to a line; the workspace strip rolls the sector number
+- [x] Settings screen (Mod+F3): channel, motion, color source, pinned colors, wallpaper folder and picker, clipboard, terminal; writes config.json and applies live
+- [x] Optional wallpaper drawn by the shell (`background: true`), new images wipe in
 - [ ] Keybinds tested on the real session
 
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
@@ -67,7 +69,7 @@ The shell registers itself as your polkit agent (the password prompt for `pkexec
 If the launcher's desktop card crashes the shell on your compositor (needs linux-dmabuf v4), set `MRTHN_NO_SCREENCOPY=1`.
 
 The preview runs its own niri and its own D-Bus session, so its notifications and tray never touch your real desktop.
-Inside it (Mod is Alt, because niri runs as a window) the shell keys are the keybind editor's defaults (see Keybinds); the preview keeps its own file, so changes there never touch your real binds. Mod+F11 sends demo notifications, Mod+F12 opens the style lab, Mod+Shift+E quits. Power actions are only simulated in the preview.
+Inside it (Mod is Alt, because niri runs as a window) the shell keys are the keybind editor's defaults (see Keybinds); the preview keeps its own binds and config files, so changes there never touch your real ones. Mod+F11 sends demo notifications, Mod+F12 opens the style lab, Mod+Shift+E quits. Power actions are only simulated in the preview.
 
 Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
 
@@ -92,7 +94,7 @@ include optional=true "~/.config/mrthn-shl/binds.kdl"
 ```
 
 Defaults: Mod+D launcher, Mod+A overview, Mod+S dashboard, Mod+N history, Mod+Shift+N do not disturb,
-Mod+Ctrl+V clipboard, Mod+Ctrl+S screenshot, Mod+X power menu, Mod+Alt+L lock, Mod+F2 the editor,
+Mod+Ctrl+V clipboard, Mod+Ctrl+S screenshot, Mod+X power menu, Mod+Alt+L lock, Mod+F2 the editor, Mod+F3 settings,
 Mod+Shift+M mute microphone; volume keys are left free (most configs already bind them).
 Binds in the fragment override niri binds with the same keys. Two shell actions on the same keys are shown as
 CONFLICT and nothing is saved until you fix it. Bare letters (or Shift plus a letter) are refused, since
@@ -100,7 +102,7 @@ they would swallow normal typing everywhere; F-keys, Print and media keys may go
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -110,8 +112,14 @@ There is intentionally no IPC function that runs arbitrary commands.
 
 ```json
 { "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "",
+  "background": false, "wallpaperDir": "~/Pictures/Wallpapers",
   "colors": { "source": "channel", "wallpaper": "", "bg": "", "main": "", "accent": "", "ink": "", "alarm": "" } }
 ```
+
+Everything here can also be changed from the settings screen (Mod+F3 or `mrthn-shl ipc settings`), which writes
+this same file. `wallpaperDir` (default `~/Pictures/Wallpapers`) is the folder its wallpaper picker shows, and
+`background: true` makes the shell draw `colors.wallpaper` as the desktop background (leave it off if another
+tool sets your wallpaper).
 
 **Colors.** By default the colors come from the channel (RED, LIME, UPLINK, SIGNAL, VOX, NEURO). Set
 `colors.source` to `"wallpaper"` and `colors.wallpaper` to an image path (`~/` works) to take them from your

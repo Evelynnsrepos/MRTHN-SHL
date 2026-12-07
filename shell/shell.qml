@@ -16,12 +16,14 @@ import qs.Clipboard
 import qs.Polkit
 import qs.Boot
 import qs.Keybinds
+import qs.Settings
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
     id: root
     property bool labOpen: false
 
+    Backdrop {}
     Variants {
         model: Quickshell.screens
         EdgeFrame { history: historyPanel; power: powerMenu; dashboard: dashboardPanel }
@@ -39,6 +41,7 @@ ShellRoot {
     ClipPanel { id: clipPanel }
     PolkitPrompt {}
     KeybindPanel { id: keybindPanel }
+    SettingsPanel { id: settingsPanel }
     Boot {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
@@ -61,6 +64,7 @@ ShellRoot {
         function screenshot(): void { picker.start(); }
         function clipboard(): void { clipPanel.toggle(); }
         function keybinds(): void { keybindPanel.toggle(); }
+        function settings(): void { settingsPanel.toggle(); }
         function lock(): string { return lockScreen.lock() ? "ok" : "refused: PAM service /etc/pam.d/" + lockScreen.pamService + " not found"; }
         function notifications(action: string): string {
             if (action === "toggle") historyPanel.open = !historyPanel.open;

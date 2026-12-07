@@ -9,7 +9,9 @@ import "config.js" as ConfigJs
 Singleton {
     id: root
 
-    readonly property string path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/mrthn-shl/config.json"
+    // MRTHN_CONFIG_DIR: the preview points this at its own folder, so the settings screen there never edits your real file
+    readonly property string dir: Quickshell.env("MRTHN_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/mrthn-shl")
+    readonly property string path: dir + "/config.json"
     property var fileConfig: ConfigJs.defaults()
     property var warnings: []
     property string channelOverride: ""
@@ -23,6 +25,11 @@ Singleton {
     readonly property string intensity: intensityOverride || fileConfig.intensity
     readonly property bool clipboard: fileConfig.clipboard === true
     readonly property string terminal: typeof fileConfig.terminal === "string" ? fileConfig.terminal : ""
+    readonly property bool background: fileConfig.background === true
+    readonly property string wallpaperDir: {
+        const p = fileConfig.wallpaperDir || "~/Pictures/Wallpapers";
+        return p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
+    }
     readonly property var colors: fileConfig.colors || ConfigJs.defaults().colors
     readonly property string colorSource: sourceOverride || colors.source
     // ~ means the home folder; the path only ever becomes an image source, never a command
@@ -56,6 +63,24 @@ Singleton {
         sourceOverride = "wallpaper";
         return true;
     }
+    // Settings screen: write the file with these changes. The file watcher then applies it (and drops
+    // IPC overrides), so what you see is always what is saved. Returns the warnings for refused values.
+    function save(changes) {
+        const r = ConfigJs.withChanges(fileConfig, changes);
+        const text = ConfigJs.serialize(r.config);
+        if (!dirMade) { pendingSave = text; mkdir.running = true; }
+        else file.setText(text);
+        apply(text);            // don't wait for the watcher (it may not see a file that didn't exist yet)
+        return r.warnings;
+    }
+    property bool dirMade: false
+    property string pendingSave: ""
+    Process {
+        id: mkdir
+        command: ["mkdir", "-p", "--", root.dir]
+        onExited: { root.dirMade = true; if (root.pendingSave) { file.setText(root.pendingSave); root.pendingSave = ""; } }
+    }
+
     function setColorSource(src) {
         if (ConfigJs.SOURCES.indexOf(src) < 0) return false;
         sourceOverride = src;
@@ -68,6 +93,7 @@ Singleton {
     }
 
     FileView {
+        id: file
         path: root.path
         watchChanges: true
         printErrors: false

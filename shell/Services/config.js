@@ -12,6 +12,7 @@ function validPath(p) { return typeof p === "string" && p.length > 0 && p.length
 
 function defaults() {
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
+             background: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" } };
 }
 
@@ -43,6 +44,15 @@ function validate(raw) {
         if (typeof raw.terminal === "string" && raw.terminal.length <= 200 && !/[\0\n]/.test(raw.terminal)) c.terminal = raw.terminal.trim();
         else warnings.push("terminal must be a program name or path, detecting one instead");
     }
+    // The shell draws colors.wallpaper as the desktop background only when asked (another tool may own it).
+    if (raw.background !== undefined) {
+        if (typeof raw.background === "boolean") c.background = raw.background;
+        else warnings.push("background must be true or false, leaving it off");
+    }
+    if (raw.wallpaperDir !== undefined && raw.wallpaperDir !== "") {
+        if (validPath(raw.wallpaperDir)) c.wallpaperDir = raw.wallpaperDir.trim();
+        else warnings.push("wallpaperDir must be a folder path");
+    }
     // Colors: the channel by default; "wallpaper" picks them from an image; any of the five can be pinned.
     if (raw.colors !== undefined) {
         var rc = raw.colors;
@@ -52,7 +62,7 @@ function validate(raw) {
                 if (SOURCES.indexOf(rc.source) >= 0) c.colors.source = rc.source;
                 else warnings.push("colors.source must be channel or wallpaper");
             }
-            if (rc.wallpaper !== undefined) {
+            if (rc.wallpaper !== undefined && rc.wallpaper !== "") {
                 if (validPath(rc.wallpaper)) c.colors.wallpaper = rc.wallpaper.trim();
                 else warnings.push("colors.wallpaper must be an image path");
             }
@@ -65,6 +75,18 @@ function validate(raw) {
     }
     return { config: c, warnings: warnings };
 }
+
+// The settings screen writes the file: current config + changes, validated again, so the
+// screen can never write something the shell would refuse to read.
+function withChanges(config, changes) {
+    var raw = JSON.parse(JSON.stringify(config || defaults()));
+    Object.keys(changes || {}).forEach(function (k) {
+        if (k === "colors") Object.keys(changes.colors).forEach(function (ck) { raw.colors[ck] = changes.colors[ck]; });
+        else raw[k] = changes[k];
+    });
+    return validate(raw);
+}
+function serialize(config) { return JSON.stringify(config, null, 2) + "\n"; }
 
 function parse(text) {
     if (!text || !text.trim()) return validate(null);

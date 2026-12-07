@@ -12,7 +12,7 @@ case "${1:-run}" in
   perf-test) shift; exec "${MRTHN_PERF_TEST:-$(dirname "$0")/perf-test.sh}" "$@" ;;
   -h|--help|help)
     echo "usage: mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]"
-    echo "  ipc functions: lab, launcher, overview, dashboard, screenshot, clipboard, keybinds, power, lock, notifications toggle|open|close|clear|dnd, volume up|down|mute|mic,"
+    echo "  ipc functions: lab, launcher, overview, dashboard, screenshot, clipboard, keybinds, settings, power, lock, notifications toggle|open|close|clear|dnd, volume up|down|mute|mic,"
     echo "                 perf start|stop, perfReport, channel <NAME>, colors channel|wallpaper, wallpaper <path>, intensity full|calm|off, status"
     ;;
   *) echo "unknown command: $1 (try --help)" >&2; exit 2 ;;

@@ -25,7 +25,8 @@ chmod +x "$tmp/demo.sh"
 # desktop. In here they call this wrapper, which reaches the preview's shell and nothing else.
 printf '#!/bin/sh\n[ "$1" = ipc ] && shift\nexec quickshell ipc -p "%s" call mrthn "$@"\n' "$dir" > "$tmp/ipc"
 chmod +x "$tmp/ipc"
-export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp"
+# its own config too: the settings screen in here never edits your real config.json
+export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp" MRTHN_CONFIG_DIR="$tmp"
 
 {
   echo 'input {'
@@ -58,7 +59,7 @@ export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp"
 if [[ "${1:-}" == "--print-config" ]]; then cat "$tmp/niri.kdl"; exit 0; fi
 niri validate -c "$tmp/niri.kdl" >/dev/null
 
-echo "MRTHN preview: in the window, Alt is Mod. Shell keys are the keybind editor's defaults: Alt+D launcher, Alt+A overview, Alt+S dashboard, Alt+N history, Alt+Ctrl+S screenshot, Alt+Ctrl+V clipboard, Alt+X power menu (simulated), Alt+F2 keybind editor. Also Alt+F12 style lab, Alt+F11 demo notifications, Alt+Shift+E quit."
+echo "MRTHN preview: in the window, Alt is Mod. Shell keys are the keybind editor's defaults: Alt+D launcher, Alt+A overview, Alt+S dashboard, Alt+N history, Alt+Ctrl+S screenshot, Alt+Ctrl+V clipboard, Alt+X power menu (simulated), Alt+F2 keybind editor, Alt+F3 settings. Also Alt+F12 style lab, Alt+F11 demo notifications, Alt+Shift+E quit."
 dbus_args=()
 [[ -n "${MRTHN_DBUS_CONFIG:-}" ]] && dbus_args=(--config-file="$MRTHN_DBUS_CONFIG")
 MRTHN_SIMULATE_POWER=1 MRTHN_NO_POLKIT=1 dbus-run-session "${dbus_args[@]}" -- niri -c "$tmp/niri.kdl"

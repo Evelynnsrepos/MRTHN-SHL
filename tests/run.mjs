@@ -311,5 +311,17 @@ test("config: colors validated, bad values warned and dropped", () => {
     assert.equal(config.validate({ colors: { wallpaper: "a\nb" } }).config.colors.wallpaper, "");
     assert.equal(config.validate({}).config.colors.source, "channel");
 });
+test("config: settings screen changes are re-validated before writing", () => {
+    const base = config.validate({ channel: "RED", colors: { main: "#112233" } }).config;
+    const r = config.withChanges(base, { intensity: "calm", colors: { accent: "#ABCDEF", bg: "nope" }, background: "yes" });
+    assert.equal(r.config.channel, "RED");                 // untouched values survive
+    assert.equal(r.config.colors.main, "#112233");
+    assert.equal(r.config.colors.accent, "#ABCDEF");
+    assert.equal(r.config.colors.bg, "");                  // refused, with a warning
+    assert.equal(r.config.background, false);
+    assert.equal(r.warnings.length, 2);
+    assert.equal(config.parse(config.serialize(r.config)).config.colors.accent, "#ABCDEF");   // round trip
+    assert.equal(base.intensity, "full");                  // input not mutated
+});
 
 console.log(`ok ${passed} tests`);
