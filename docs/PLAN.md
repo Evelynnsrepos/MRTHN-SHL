@@ -138,6 +138,10 @@ Your live config (`~/.nixsysconf`) is a flake-parts + import-tree flake: one fil
 
 Each phase ends with you trying it on your real setup before the next starts.
 
+**Testing in a window (from phase 1).** `mrthn-shl preview` opens a nested niri as a normal window on your desktop, with the shell running inside it, so you can try each phase without touching Noctalia or your real session.
+
+**Permanent install (phase 4–5).** Add `inputs.mrthn-shell` + a `modules/features/mrthn.nix` to `~/.nixsysconf`, swap Noctalia for `mrthn-shl` in niri's `spawn-at-startup` (or enable the home-manager user service), and keep Noctalia installed for one more generation so switching back is one line + `nixos-rebuild switch`. Prepared as a ready-to-apply change you review first; the README's *not install-ready* notice goes only after you've run it.
+
 ---
 
 ## 7. Security

@@ -1,0 +1,136 @@
+// Unit tests for the shell's pure JS logic. Run: node tests/run.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import strictAssert from "node:assert/strict";
+const assert = { ...strictAssert, deepEqual: (a, b, m) => strictAssert.equal(JSON.stringify(a), JSON.stringify(b), m), equal: strictAssert.equal };
+
+const root = new URL("../shell/Services/", import.meta.url);
+function load(name) {
+    const src = readFileSync(new URL(name, root), "utf8").replace(/^\.pragma library\s*/, "");
+    const ctx = {};
+    vm.runInNewContext(src, ctx);
+    return ctx;
+}
+
+const niri = load("niri.js");
+const config = load("config.js");
+const text = load("text.js");
+let passed = 0;
+function test(name, fn) { fn(); passed++; }
+
+// --- niri reducer ---
+const wsEvent = { WorkspacesChanged: { workspaces: [
+    { id: 3, idx: 2, name: null, output: "DP-2", is_urgent: false, is_active: false, is_focused: false, active_window_id: null },
+    { id: 1, idx: 1, name: "Steam", output: "DP-2", is_urgent: false, is_active: true, is_focused: true, active_window_id: 10 },
+    { id: 7, idx: 1, name: null, output: "DP-1", is_urgent: false, is_active: true, is_focused: false, active_window_id: null },
+] } };
+const winEvent = { WindowsChanged: { windows: [
+    { id: 10, title: "a", app_id: "steam", pid: 1, workspace_id: 1, is_focused: true, is_floating: false, is_urgent: false, layout: {} },
+    { id: 11, title: null, app_id: null, pid: null, workspace_id: 3, is_focused: false, is_floating: true, is_urgent: false, layout: {} },
+] } };
+
+test("workspaces sorted by output then idx", () => {
+    const s = niri.reduce(niri.emptyState(), wsEvent);
+    assert.deepEqual(s.workspaces.map(w => w.id), [7, 1, 3]);
+    assert.equal(s.workspaces[1].name, "Steam");
+});
+
+test("windows + focus", () => {
+    let s = niri.reduce(niri.reduce(niri.emptyState(), wsEvent), winEvent);
+    assert.equal(s.focusedWindowId, 10);
+    assert.equal(s.windows[1].title, "");
+    s = niri.reduce(s, { WindowFocusChanged: { id: 11 } });
+    assert.equal(s.focusedWindowId, 11);
+    assert.deepEqual(s.windows.map(w => w.isFocused), [false, true]);
+    s = niri.reduce(s, { WindowFocusChanged: { id: null } });
+    assert.equal(s.focusedWindowId, null);
+});
+
+test("workspace activation stays per output", () => {
+    let s = niri.reduce(niri.emptyState(), wsEvent);
+    s = niri.reduce(s, { WorkspaceActivated: { id: 3, focused: true } });
+    const byId = Object.fromEntries(s.workspaces.map(w => [w.id, w]));
+    assert.equal(byId[3].isActive, true);
+    assert.equal(byId[1].isActive, false);
+    assert.equal(byId[7].isActive, true, "other monitor untouched");
+    assert.equal(byId[3].isFocused, true);
+    assert.equal(byId[1].isFocused, false);
+});
+
+test("open, change, close windows", () => {
+    let s = niri.reduce(niri.reduce(niri.emptyState(), wsEvent), winEvent);
+    s = niri.reduce(s, { WindowOpenedOrChanged: { window: { id: 12, title: "new", app_id: "kitty", workspace_id: 3, is_focused: true } } });
+    assert.equal(s.windows.length, 3);
+    assert.equal(s.focusedWindowId, 12);
+    assert.equal(s.windows.filter(w => w.isFocused).length, 1);
+    s = niri.reduce(s, { WindowOpenedOrChanged: { window: { id: 12, title: "renamed", app_id: "kitty", workspace_id: 3, is_focused: true } } });
+    assert.equal(s.windows.length, 3);
+    assert.equal(s.windows.find(w => w.id === 12).title, "renamed");
+    s = niri.reduce(s, { WindowClosed: { id: 12 } });
+    assert.equal(s.windows.length, 2);
+    assert.equal(s.focusedWindowId, null);
+});
+
+test("occupied workspaces per output", () => {
+    const s = niri.reduce(niri.reduce(niri.emptyState(), wsEvent), winEvent);
+    const dp2 = niri.workspacesFor(s, "DP-2");
+    assert.deepEqual(dp2.map(w => [w.id, w.isOccupied]), [[1, true], [3, true]]);
+    assert.deepEqual(niri.workspacesFor(s, "DP-1").map(w => w.isOccupied), [false]);
+});
+
+test("unknown events and junk are ignored", () => {
+    const s = niri.reduce(niri.emptyState(), wsEvent);
+    assert.equal(niri.reduce(s, { SomeFutureEvent: { x: 1 } }), s);
+    assert.equal(niri.reduce(s, null), s);
+    assert.equal(niri.reduce(s, { WorkspaceActivated: { id: 999, focused: true } }), s);
+    assert.equal(niri.parseLine("{not json"), null);
+    assert.equal(niri.parseLine("   "), null);
+    assert.equal(JSON.stringify(niri.parseLine('{"Ok":"Handled"}')), '{"Ok":"Handled"}');
+});
+
+test("overview + keyboard layouts", () => {
+    let s = niri.reduce(niri.emptyState(), { OverviewOpenedOrClosed: { is_open: true } });
+    assert.equal(s.overviewOpen, true);
+    s = niri.reduce(s, { KeyboardLayoutsChanged: { keyboard_layouts: { names: ["German", "English (US)"], current_idx: 1 } } });
+    assert.deepEqual(s.keyboardLayouts, ["German", "English (US)"]);
+    s = niri.reduce(s, { KeyboardLayoutSwitched: { idx: 0 } });
+    assert.equal(s.keyboardLayoutIdx, 0);
+});
+
+test("refresh rates from an Outputs reply", () => {
+    const reply = { Ok: { Outputs: {
+        "DP-2": { current_mode: 1, modes: [{ refresh_rate: 59951 }, { refresh_rate: 179998 }] },
+        "DP-9": { current_mode: null, modes: [{ refresh_rate: 60000 }] },
+    } } };
+    assert.deepEqual(niri.refreshRates(reply), { "DP-2": 179.998 });
+    assert.deepEqual(niri.refreshRates({ Err: "nope" }), {});
+    assert.deepEqual(niri.refreshRates(null), {});
+});
+
+// --- config ---
+test("config defaults and validation", () => {
+    assert.equal(config.parse("").config.channel, "LIME");
+    let r = config.parse('{"version":1,"channel":"RED","intensity":"calm","extra":true}');
+    assert.equal(r.config.channel, "RED");
+    assert.equal(r.config.intensity, "calm");
+    assert.equal(r.warnings.length, 0);
+    r = config.parse('{"channel":"PURPLE","intensity":42}');
+    assert.equal(r.config.channel, "LIME");
+    assert.equal(r.config.intensity, "full");
+    assert.equal(r.warnings.length, 2);
+    r = config.parse("{broken");
+    assert.equal(r.config.intensity, "full");
+    assert.equal(r.warnings.length, 1);
+    assert.equal(config.parse("[1,2]").warnings.length, 1);
+});
+
+// --- untrusted text ---
+test("text cleaning", () => {
+    assert.equal(text.clean(null), "");
+    assert.equal(text.clean("ok‮txt.exe"), "oktxt.exe");
+    assert.equal(text.clean("a\u0000b\nc"), "ab\nc");
+    assert.equal(text.clean("x".repeat(600)).length, 512);
+    assert.equal(text.clean("abcdef", 4), "abc…");
+});
+
+console.log(`ok ${passed} tests`);
