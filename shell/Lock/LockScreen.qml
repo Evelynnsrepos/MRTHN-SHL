@@ -267,7 +267,7 @@ Scope {
                     Rectangle {
                         width: 10; height: 16; color: Theme.main
                         SequentialAnimation on opacity {
-                            loops: Animation.Infinite; running: root.locked && Theme.motionOn
+                            loops: Animation.Infinite; running: root.locked && Theme.motionOn; alwaysRunToEnd: true   // stops visible when motion turns off
                             NumberAnimation { to: 0; duration: 0 } PauseAnimation { duration: 500 }
                             NumberAnimation { to: 1; duration: 0 } PauseAnimation { duration: 500 }
                         }

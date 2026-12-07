@@ -62,7 +62,8 @@ Singleton {
     readonly property string micro: departure.name
     readonly property string cjk: "Noto Sans CJK SC"
 
-    // Motion. `full` is the default; `calm` shortens motion and drops glitch/flood; `off` = reduced motion.
+    // Motion. `full` is the default; `calm` runs motion at 0.6x and never flashes or glitches (Cut, Glitch);
+    // `off` = reduced motion: everything snaps to its end state, nothing loops, the boot sequence is skipped.
     readonly property string intensity: Config.intensity
     readonly property bool glitchOn: intensity === "full"
     readonly property bool motionOn: intensity !== "off"

@@ -207,7 +207,7 @@ PanelWindow {
                     width: 22; color: root.ink
                     visible: input.cursorVisible
                     SequentialAnimation on opacity {
-                        loops: Animation.Infinite; running: root.open && Theme.motionOn
+                        loops: Animation.Infinite; running: root.open && Theme.motionOn; alwaysRunToEnd: true   // stops visible when motion turns off
                         NumberAnimation { to: 0; duration: 0 } PauseAnimation { duration: 500 }
                         NumberAnimation { to: 1; duration: 0 } PauseAnimation { duration: 500 }
                     }

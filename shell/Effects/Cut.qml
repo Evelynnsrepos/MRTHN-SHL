@@ -6,7 +6,7 @@ import qs.Theme
 Rectangle {
     id: root
     function cut(frames) {
-        if (!Theme.motionOn) return;
+        if (!Theme.glitchOn) return;        // a flash: full intensity only (calm and off never flash)
         visible = true;
         timer.interval = Math.round((frames || 2) * 1000 / 30);
         timer.restart();

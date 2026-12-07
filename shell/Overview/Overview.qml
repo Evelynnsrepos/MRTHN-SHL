@@ -181,7 +181,7 @@ PanelWindow {
                         border.color: Theme.palette.yellow
                         border.width: 1.5
                         ParallelAnimation {
-                            running: ping.visible && root.open
+                            running: ping.visible && root.open && Theme.motionOn
                             loops: Animation.Infinite
                             NumberAnimation { target: ping; property: "scale"; from: 1; to: 3.2; duration: 1100; easing.type: Easing.OutCubic }
                             NumberAnimation { target: ping; property: "opacity"; from: 0.9; to: 0; duration: 1100; easing.type: Easing.OutCubic }

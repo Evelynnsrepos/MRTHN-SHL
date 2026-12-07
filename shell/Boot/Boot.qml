@@ -119,23 +119,23 @@ Scope {
             Flood { id: flood; anchors.fill: parent; color: Theme.palette.blue }
 
             Timer {
-                interval: 120; repeat: true
+                interval: Math.max(1, Theme.dur(120)); repeat: true
                 running: root.run && win.step < win.checks.length
                 onTriggered: win.step++
             }
             Component.onCompleted: bar.play(1100)
             SequentialAnimation {
                 running: root.run
-                PauseAnimation { duration: 950 }
+                PauseAnimation { duration: Theme.dur(950) }
                 ScriptAction { script: { name.opacity = 1; cut.cut(2); glitch.hit(); } }
-                PauseAnimation { duration: 900 }
+                PauseAnimation { duration: Theme.dur(900) }
                 ScriptAction { script: win.finish() }
             }
             SequentialAnimation {
                 id: out
-                PauseAnimation { duration: 280 }
+                PauseAnimation { duration: Theme.dur(280) }
                 ScriptAction { script: stage.hide(300) }
-                NumberAnimation { target: flood; property: "opacity"; to: 0; duration: 320 }
+                NumberAnimation { target: flood; property: "opacity"; to: 0; duration: Theme.dur(320) }
             }
             Cut { id: cut }
         }
