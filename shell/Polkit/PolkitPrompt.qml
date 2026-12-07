@@ -112,14 +112,21 @@ Scope {
                         width: 130
                         font.family: Theme.micro; color: Theme.alarm
                     }
-                    // what was typed is never drawn: visible responses (rare) show it, passwords show blocks
+                    // what was typed is never drawn: visible responses (rare) show it, passwords show squares
                     MText {
+                        visible: !!root.flow && root.flow.responseVisible
                         x: 150; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 162
-                        raw: root.flow && root.flow.responseVisible ? root.secret : "■".repeat(Math.min(root.secret.length, 32))
+                        raw: root.secret
                         elide: Text.ElideLeft
                         font.pixelSize: 16
                         color: Theme.ink
+                    }
+                    Row {
+                        visible: !(root.flow && root.flow.responseVisible)
+                        x: 150; anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        Repeater { model: Math.min(root.secret.length, 32); Rectangle { width: 10; height: 10; color: Theme.ink } }
                     }
                 }
                 MText {

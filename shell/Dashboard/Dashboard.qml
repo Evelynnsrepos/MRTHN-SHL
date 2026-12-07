@@ -150,7 +150,7 @@ PanelWindow {
 
                 // ── media ──
                 ColumnLayout {
-                    Layout.preferredWidth: 300
+                    Layout.preferredWidth: 300; Layout.maximumWidth: 300
                     Layout.fillHeight: true
                     spacing: 6
                     MText { text: "MEDIA // " + (root.player ? (root.player.identity || "PLAYER").toUpperCase() : "NO SIGNAL"); raw: text; maxLength: 40; font.family: Theme.micro; color: Theme.main }
@@ -159,7 +159,21 @@ PanelWindow {
                         color: Qt.alpha(Theme.main, 0.08)
                         border.color: Qt.alpha(Theme.main, 0.4)
                         // album art, pixelated: decoded tiny, drawn big without smoothing. Local files only.
+                        // empty slot: a crossed frame and a label, like a missing film plate
+                        Item {
+                            anchors.fill: parent
+                            visible: art.status !== Image.Ready
+                            Rectangle { anchors.centerIn: parent; width: parent.width * 1.35; height: 1; rotation: 45; color: Qt.alpha(Theme.main, 0.25) }
+                            Rectangle { anchors.centerIn: parent; width: parent.width * 1.35; height: 1; rotation: -45; color: Qt.alpha(Theme.main, 0.25) }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: noArt.implicitWidth + 12; height: noArt.implicitHeight + 6
+                                color: Theme.bg
+                                MText { id: noArt; anchors.centerIn: parent; text: root.player ? "NO ART" : "NO CARRIER"; font.family: Theme.micro; color: Theme.main }
+                            }
+                        }
                         Image {
+                            id: art
                             anchors { fill: parent; margins: 1 }
                             source: root.player ? NotifsJs.safeImage(root.player.trackArtUrl) : ""
                             sourceSize: Qt.size(28, 28)
@@ -192,7 +206,7 @@ PanelWindow {
 
                 // ── audio ──
                 ColumnLayout {
-                    Layout.preferredWidth: 280
+                    Layout.preferredWidth: 280; Layout.maximumWidth: 300
                     Layout.fillHeight: true
                     spacing: 6
                     MText { text: "AUDIO // OUTPUT"; font.family: Theme.micro; color: Theme.main }
@@ -241,7 +255,7 @@ PanelWindow {
 
                 // ── links: network, Bluetooth, power ──
                 ColumnLayout {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; Layout.minimumWidth: 340
                     Layout.fillHeight: true
                     spacing: 6
                     MText { text: "LINK // NETWORK"; font.family: Theme.micro; color: Theme.main }
@@ -268,7 +282,13 @@ PanelWindow {
                             width: parent.width - 16
                             spacing: 4
                             MText { width: parent.width; raw: root.keyTarget ? "KEY FOR // " + root.keyTarget.name : ""; maxLength: 60; font.family: Theme.micro; color: Theme.main }
-                            MText { text: root.key ? "■".repeat(Math.min(root.key.length, 24)) : "TYPE THE NETWORK KEY"; color: root.key ? Theme.ink : Qt.alpha(Theme.ink, 0.5); font.family: Theme.micro }
+                            MText { visible: !root.key; text: "TYPE THE NETWORK KEY"; color: Qt.alpha(Theme.ink, 0.5); font.family: Theme.micro }
+                            // typed key as solid squares, never as text
+                            Row {
+                                visible: !!root.key
+                                height: 14; spacing: 3
+                                Repeater { model: Math.min(root.key.length, 24); Rectangle { width: 9; height: 9; y: 2; color: Theme.ink } }
+                            }
                             MText { visible: !!root.keyError; width: parent.width; wrapMode: Text.Wrap; raw: root.keyError; maxLength: 120; font.family: Theme.micro; color: Theme.alarm }
                             MText { width: parent.width; wrapMode: Text.Wrap; text: "ENTER // LINK   ESC // ABORT"; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.5) }
                         }
