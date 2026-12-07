@@ -13,6 +13,7 @@
   libnotify,
   wl-clipboard,
   grim,
+  cava,
   python3,
   evolution-data-server,
   libical,
@@ -69,7 +70,7 @@ stdenvNoCC.mkDerivation {
       --set-default MRTHN_CLI $out/bin/mrthn-shl \
       --set-default MRTHN_CALENDAR $out/libexec/mrthn-shl/mrthn-calendar \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
-      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib ]}
+      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib cava ]}
     runHook postInstall
   '';
 

@@ -14,8 +14,18 @@ Singleton {
     property real load: 0
     property int uptime: 0
     property var last: null
+    // network (bytes per second per interface, busiest first) and the hardware probe (-1 = unknown)
+    property var nets: []
+    property var lastNet: null
+    property int temp: -1
+    property int gpu: -1
+    property int disk: -1
     function sample() {
-        [stat, meminfo, loadavg, up].forEach(f => f.reload());
+        [stat, meminfo, loadavg, up, netdev].forEach(f => f.reload());
+        const n = SysJs.netDev(netdev.text());
+        nets = SysJs.netRates(lastNet, n, 2);
+        lastNet = n;
+        if (!hw.running) hw.running = true;
         const s = SysJs.cpuSample(stat.text());
         cpu = SysJs.cpuPercent(last, s);
         last = s;
@@ -27,5 +37,13 @@ Singleton {
     FileView { id: stat; path: "/proc/stat"; blockLoading: true; printErrors: false }
     FileView { id: meminfo; path: "/proc/meminfo"; blockLoading: true; printErrors: false }
     FileView { id: loadavg; path: "/proc/loadavg"; blockLoading: true; printErrors: false }
+    FileView { id: netdev; path: "/proc/net/dev"; blockLoading: true; printErrors: false }
+    // CPU temperature (first k10temp/coretemp/zenpower/cpu_thermal hwmon), AMD/Intel GPU busy %, and root
+    // disk use. A fixed script with no input; anything it can't find is left out.
+    Process {
+        id: hw
+        command: ["sh", "-c", 'for h in /sys/class/hwmon/hwmon*; do case "$(cat "$h/name" 2>/dev/null)" in k10temp|coretemp|zenpower|cpu_thermal) t=$(cat "$h/temp1_input" 2>/dev/null) && echo "temp=$((t/1000))" && break;; esac; done; for g in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r "$g" ] && echo "gpu=$(cat "$g")" && break; done; df -P / 2>/dev/null | awk \'NR==2{sub("%","",$5); print "disk="$5}\'']
+        stdout: StdioCollector { onStreamFinished: { const r = SysJs.hwProbe(text); root.temp = r.temp; root.gpu = r.gpu; root.disk = r.disk; } }
+    }
     FileView { id: up; path: "/proc/uptime"; blockLoading: true; printErrors: false }
 }

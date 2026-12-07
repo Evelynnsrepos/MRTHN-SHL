@@ -1,0 +1,229 @@
+.pragma library
+// Layout, timings and per-screen options from config.json. Like config.js: the file is user data,
+// never code; anything unknown or out of range is dropped with a warning and the default stays.
+
+var EDGES = ["top", "bottom", "left", "right"];
+var STYLES = ["none", "band", "bar", "floating", "islands"];
+var AUTOHIDE = ["off", "hover"];
+var SIDEBAR_MODES = ["off", "pinned", "slide"];
+var DOCK_MODES = ["off", "always", "autohide"];
+var SLOTS = ["start", "center", "end"];
+var PRESET_NAMES = ["frame", "bar", "dock", "sidebar", "vertical", "none"];
+// Every widget an edge slot can hold. Widgets/<File>.qml draws each one; the id is never used as a path directly.
+var WIDGETS = {
+    workspaces: "Workspaces", workspaceName: "WorkspaceName", windowTitle: "WindowTitle", taskbar: "Taskbar",
+    launcher: "LauncherButton", media: "Media", clock: "Clock", date: "DateText", tray: "Tray",
+    volume: "Volume", mic: "Mic", network: "Network", bluetooth: "BluetoothChip", battery: "Battery",
+    keyboard: "Keyboard", cpu: "Cpu", ram: "Ram", notifications: "NotifCount", dnd: "Dnd",
+    dashboard: "DashButton", settings: "SettingsButton", idleInhibit: "IdleInhibit", clipboard: "ClipButton",
+    screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
+    marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
+    target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider"
+};
+// The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
+var KIT = {
+    spectrum: "Spectrum", orbitClock: "OrbitClock", telemetryFan: "TelemetryFan", telemetryArcs: "TelemetryArcs",
+    harness: "Harness", sectorRules: "SectorRules", wordWall: "WordWall", target: "Target", lattice: "Lattice",
+    ticker: "Ticker", media: "MediaCard", notifications: "NotifList", toggles: "Toggles"
+};
+
+function edge(style, size, slots) {
+    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", start: [], center: [], end: [] };
+    for (var k in (slots || {})) e[k] = slots[k];
+    return e;
+}
+function none() { return edge("none", 0); }
+var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"] };
+var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true };
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function frameEdges() {
+    return {
+        top: edge("band", 30, { start: ["codes"], center: [{ id: "visualizer", style: "bars", width: 220 }], end: ["tray", "keyboard", "volume", "mic", "notifications", "dashboard", "power"] }),
+        bottom: edge("band", 30, { start: ["counts"], center: ["windowTitle"], end: ["clock"] }),
+        left: edge("band", 46, { start: ["workspaces"], end: ["workspaceName"] }),
+        right: edge("band", 30, { center: [{ id: "label", text: "SECURE LINE // 加密线路" }] })
+    };
+}
+// Each preset is a full profile. "frame" is exactly the look from before layouts existed.
+var PRESETS = {
+    frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
+    bar: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: edge("bar", 38, { start: ["workspaces", "workspaceName", "windowTitle"], center: ["media", "visualizer"], end: ["tray", "cpu", "ram", "volume", "mic", "network", "keyboard", "notifications", "clock"] }),
+        bottom: edge("bar", 34, { start: ["launcher", "taskbar"], end: ["dashboard", "power"] }),
+        left: none(), right: none() } },
+    dock: { corners: false, sidebar: SIDEBAR_OFF, edges: {
+        top: (function () { var e = edge("islands", 32, { start: ["workspaces"], center: ["clock"], end: ["volume", "network", "notifications", "power"] }); e.margin = 8; return e; })(),
+        bottom: none(), left: none(), right: none() },
+        dock: (function () { var d = clone(DOCK_OFF); d.mode = "always"; return d; })() },
+    sidebar: { corners: true, dock: DOCK_OFF, edges: (function () {
+        var e = frameEdges(); e.right = none(); e.top.end = ["tray", "keyboard", "mic", "dashboard", "power"]; return e; })(),
+        sidebar: (function () { var s = clone(SIDEBAR_OFF); s.mode = "pinned"; return s; })() },
+    vertical: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        left: edge("bar", 44, { start: ["launcher", "workspaces"], center: ["taskbar"], end: ["tray", "volume", "network", "notifications", "clock", "power"] }),
+        top: none(), bottom: none(), right: none() } },
+    none: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: { top: none(), bottom: none(), left: none(), right: none() } }
+};
+
+function layoutDefaults() { return { preset: "frame", monitors: {} }; }
+function timingDefaults() {
+    return { speed: 1, fast: 130, base: 240, slow: 380, stagger: 55, notification: 6000, osd: 1500, hud: 900,
+             breaking: 3200, autohide: 600, boot: "once", glitch: true };
+}
+function screenDefaults() {
+    return { notifications: { corner: "topRight", max: 5 }, osd: { position: "bottom" }, hud: true, breaking: true,
+             monitor: "focused" };
+}
+
+function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function str(v, max) { return typeof v === "string" && v.length > 0 && v.length <= (max || 200) && !/[\0\n]/.test(v); }
+function num(v, lo, hi) { return typeof v === "number" && isFinite(v) && v >= lo && v <= hi; }
+function short(v) { return String(v).slice(0, 32); }
+
+// A widget is "name" or { id: "name", ...plain options }. Options are text/number/bool only.
+function widget(w, where, warn, catalog) {
+    catalog = catalog || WIDGETS;
+    var id = typeof w === "string" ? w : (isObj(w) ? w.id : undefined);
+    if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(catalog, id)) { warn(where + ": unknown widget '" + short(id) + "'"); return null; }
+    if (typeof w === "string") return w;
+    var out = { id: id }, n = 0;
+    for (var k in w) {
+        if (k === "id") continue;
+        if (++n > 8) { warn(where + ": too many options on " + id); break; }
+        var v = w[k];
+        if (/^[A-Za-z]{1,24}$/.test(k) && (typeof v === "boolean" || num(v, -1e6, 1e6) || (typeof v === "string" && v.length <= 200 && !/[\0\n]/.test(v)))) out[k] = v;
+        else warn(where + ": option " + short(k) + " on " + id + " ignored");
+    }
+    return out;
+}
+function widgetList(list, where, warn, max, catalog) {
+    if (!Array.isArray(list)) { warn(where + " must be a list"); return null; }
+    var out = [];
+    for (var i = 0; i < list.length && out.length < (max || 24); i++) { var w = widget(list[i], where, warn, catalog); if (w !== null) out.push(w); }
+    return out;
+}
+
+// Partial edge: only valid keys are copied.
+function edgePatch(raw, where, warn) {
+    var e = {};
+    if (!isObj(raw)) { warn(where + " must be an object"); return e; }
+    if (raw.style !== undefined) { if (STYLES.indexOf(raw.style) >= 0) e.style = raw.style; else warn(where + ".style must be one of " + STYLES.join(", ")); }
+    if (raw.size !== undefined) { if (num(raw.size, 8, 160)) e.size = Math.round(raw.size); else warn(where + ".size must be 8-160"); }
+    if (raw.margin !== undefined) { if (num(raw.margin, 0, 200)) e.margin = Math.round(raw.margin); else warn(where + ".margin must be 0-200"); }
+    if (raw.opacity !== undefined) { if (num(raw.opacity, 0, 1)) e.opacity = raw.opacity; else warn(where + ".opacity must be 0-1"); }
+    if (raw.autohide !== undefined) { if (AUTOHIDE.indexOf(raw.autohide) >= 0) e.autohide = raw.autohide; else warn(where + ".autohide must be off or hover"); }
+    SLOTS.forEach(function (s) { if (raw[s] !== undefined) { var l = widgetList(raw[s], where + "." + s, warn); if (l) e[s] = l; } });
+    return e;
+}
+function sidebarPatch(raw, warn) {
+    var s = {};
+    if (!isObj(raw)) { warn("sidebar must be an object"); return s; }
+    if (raw.side !== undefined) { if (raw.side === "left" || raw.side === "right") s.side = raw.side; else warn("sidebar.side must be left or right"); }
+    if (raw.mode !== undefined) { if (SIDEBAR_MODES.indexOf(raw.mode) >= 0) s.mode = raw.mode; else warn("sidebar.mode must be one of " + SIDEBAR_MODES.join(", ")); }
+    if (raw.width !== undefined) { if (num(raw.width, 200, 900)) s.width = Math.round(raw.width); else warn("sidebar.width must be 200-900"); }
+    if (raw.widgets !== undefined) { var l = widgetList(raw.widgets, "sidebar.widgets", warn, 12, KIT); if (l) s.widgets = l; }
+    return s;
+}
+function dockPatch(raw, warn) {
+    var d = {};
+    if (!isObj(raw)) { warn("dock must be an object"); return d; }
+    if (raw.edge !== undefined) { if (EDGES.indexOf(raw.edge) >= 0) d.edge = raw.edge; else warn("dock.edge must be top, bottom, left or right"); }
+    if (raw.mode !== undefined) { if (DOCK_MODES.indexOf(raw.mode) >= 0) d.mode = raw.mode; else warn("dock.mode must be one of " + DOCK_MODES.join(", ")); }
+    if (raw.iconSize !== undefined) { if (num(raw.iconSize, 16, 128)) d.iconSize = Math.round(raw.iconSize); else warn("dock.iconSize must be 16-128"); }
+    if (raw.running !== undefined) { if (typeof raw.running === "boolean") d.running = raw.running; else warn("dock.running must be true or false"); }
+    if (raw.launcher !== undefined) { if (typeof raw.launcher === "boolean") d.launcher = raw.launcher; else warn("dock.launcher must be true or false"); }
+    if (raw.pinned !== undefined) {
+        if (!Array.isArray(raw.pinned)) warn("dock.pinned must be a list of app ids");
+        else d.pinned = raw.pinned.filter(function (a) { var ok = str(a, 200); if (!ok) warn("dock.pinned: '" + short(a) + "' is not an app id"); return ok; }).slice(0, 40);
+    }
+    return d;
+}
+function profilePatch(raw, where, warn) {
+    var p = {};
+    if (!isObj(raw)) { warn(where + " must be an object"); return p; }
+    if (raw.preset !== undefined) { if (PRESET_NAMES.indexOf(raw.preset) >= 0) p.preset = raw.preset; else warn(where + ".preset must be one of " + PRESET_NAMES.join(", ")); }
+    if (raw.corners !== undefined) { if (typeof raw.corners === "boolean") p.corners = raw.corners; else warn(where + ".corners must be true or false"); }
+    if (raw.edges !== undefined) {
+        if (!isObj(raw.edges)) warn(where + ".edges must be an object");
+        else { p.edges = {}; EDGES.forEach(function (e) { if (raw.edges[e] !== undefined) p.edges[e] = edgePatch(raw.edges[e], where + ".edges." + e, warn); }); }
+    }
+    if (raw.sidebar !== undefined) p.sidebar = sidebarPatch(raw.sidebar, function (m) { warn(where + "." + m); });
+    if (raw.dock !== undefined) p.dock = dockPatch(raw.dock, function (m) { warn(where + "." + m); });
+    // desktop layer: [{ id, x, y, size, ...options }], x/y as a share of the screen (0-1)
+    if (raw.desktop !== undefined) { var d = widgetList(raw.desktop, where + ".desktop", warn, 16, KIT); if (d) p.desktop = d; }
+    return p;
+}
+
+function validateLayout(raw, warn) {
+    var l = layoutDefaults();
+    if (raw === undefined) return l;
+    if (!isObj(raw)) { warn("layout must be an object, using the frame"); return l; }
+    if (raw.preset !== undefined) { if (PRESET_NAMES.indexOf(raw.preset) >= 0) l.preset = raw.preset; else warn("layout.preset must be one of " + PRESET_NAMES.join(", ")); }
+    if (raw.monitors !== undefined) {
+        if (!isObj(raw.monitors)) warn("layout.monitors must be an object keyed by monitor name (or *)");
+        else Object.keys(raw.monitors).slice(0, 16).forEach(function (name) {
+            if (!str(name, 64)) { warn("layout.monitors: bad monitor name"); return; }
+            l.monitors[name] = profilePatch(raw.monitors[name], "layout.monitors." + name, warn);
+        });
+    }
+    return l;
+}
+function validateTimings(raw, warn) {
+    var t = timingDefaults();
+    if (raw === undefined) return t;
+    if (!isObj(raw)) { warn("timings must be an object"); return t; }
+    var ranges = { speed: [0.25, 4], fast: [0, 3000], base: [0, 3000], slow: [0, 3000], stagger: [0, 1000],
+                   notification: [1000, 120000], osd: [300, 20000], hud: [100, 20000], breaking: [500, 20000], autohide: [0, 10000] };
+    Object.keys(ranges).forEach(function (k) {
+        if (raw[k] === undefined) return;
+        if (num(raw[k], ranges[k][0], ranges[k][1])) t[k] = k === "speed" ? raw[k] : Math.round(raw[k]);
+        else warn("timings." + k + " must be " + ranges[k][0] + "-" + ranges[k][1]);
+    });
+    if (raw.boot !== undefined) { if (["always", "once", "never"].indexOf(raw.boot) >= 0) t.boot = raw.boot; else warn("timings.boot must be always, once or never"); }
+    if (raw.glitch !== undefined) { if (typeof raw.glitch === "boolean") t.glitch = raw.glitch; else warn("timings.glitch must be true or false"); }
+    return t;
+}
+function validateScreens(raw, warn) {
+    var s = screenDefaults();
+    if (raw === undefined) return s;
+    if (!isObj(raw)) { warn("screens must be an object"); return s; }
+    var n = raw.notifications;
+    if (n !== undefined) {
+        if (!isObj(n)) warn("screens.notifications must be an object");
+        else {
+            if (n.corner !== undefined) { if (["topLeft", "topRight", "bottomLeft", "bottomRight"].indexOf(n.corner) >= 0) s.notifications.corner = n.corner; else warn("screens.notifications.corner must be topLeft, topRight, bottomLeft or bottomRight"); }
+            if (n.max !== undefined) { if (num(n.max, 1, 10)) s.notifications.max = Math.round(n.max); else warn("screens.notifications.max must be 1-10"); }
+        }
+    }
+    if (raw.osd !== undefined) {
+        if (isObj(raw.osd) && ["top", "bottom", "off"].indexOf(raw.osd.position) >= 0) s.osd.position = raw.osd.position;
+        else warn("screens.osd.position must be top, bottom or off");
+    }
+    ["hud", "breaking"].forEach(function (k) {
+        if (raw[k] === undefined) return;
+        if (typeof raw[k] === "boolean") s[k] = raw[k]; else warn("screens." + k + " must be true or false");
+    });
+    if (raw.monitor !== undefined) { if (str(raw.monitor, 64)) s.monitor = raw.monitor; else warn("screens.monitor must be focused, primary or a monitor name"); }
+    return s;
+}
+
+// The profile one monitor uses: its preset (own, else "*", else the global one), then "*"'s changes,
+// then its own. Edges, sidebar and dock merge key by key, so one changed slot keeps the rest of the preset.
+function profileFor(layout, output) {
+    layout = layout || layoutDefaults();
+    var all = (layout.monitors || {})["*"] || {}, own = (layout.monitors || {})[output] || {};
+    var p = clone(PRESETS[own.preset || all.preset || layout.preset] || PRESETS.frame);
+    [all, own].forEach(function (patch) {
+        if (patch.corners !== undefined) p.corners = patch.corners;
+        if (patch.edges) EDGES.forEach(function (e) { for (var k in (patch.edges[e] || {})) p.edges[e][k] = clone(patch.edges[e][k]); });
+        ["sidebar", "dock"].forEach(function (sec) { for (var k in (patch[sec] || {})) p[sec][k] = clone(patch[sec][k]); });
+        if (patch.desktop) p.desktop = clone(patch.desktop);
+    });
+    if (!p.desktop) p.desktop = [];
+    // an edge with style none takes no space, whatever its size says
+    EDGES.forEach(function (e) { if (p.edges[e].style === "none") p.edges[e].size = 0; });
+    return p;
+}
+function widgetId(w) { return typeof w === "string" ? w : w.id; }
+function widgetFile(w) { return WIDGETS[widgetId(w)] || ""; }
+function kitFile(w) { return KIT[widgetId(w)] || ""; }
+function clamp(v, lo, hi, d) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }

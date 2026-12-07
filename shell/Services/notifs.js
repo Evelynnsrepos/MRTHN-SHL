@@ -29,10 +29,11 @@ function allowPopup(burst, app, now, dnd, urgency) {
 }
 
 // Milliseconds before a popup closes itself; 0 = stays until dismissed.
-function timeoutFor(expireTimeoutSec, urgency) {
+// defaultMs: config "timings.notification", used when the app asks for no particular time.
+function timeoutFor(expireTimeoutSec, urgency, defaultMs) {
     if (urgency === CRITICAL) return 0;
-    var ms = expireTimeoutSec > 0 ? expireTimeoutSec * 1000 : DEFAULT_TIMEOUT_MS;
-    return Math.max(2000, Math.min(30000, ms));
+    var ms = expireTimeoutSec > 0 ? expireTimeoutSec * 1000 : (defaultMs || DEFAULT_TIMEOUT_MS);
+    return Math.max(1000, Math.min(120000, ms));
 }
 
 // Newest first; a notification that replaces an older one (same id) takes its place at the top.

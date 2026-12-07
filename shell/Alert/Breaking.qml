@@ -26,7 +26,7 @@ PanelWindow {
     Connections {
         target: Notifs
         function onBreaking(entry) {
-            if (!Theme.glitchOn || !entry) return;
+            if (!Theme.glitchOn || !Config.screens.breaking || !entry) return;
             root.text = (entry.summary || entry.app || "PRIORITY").toUpperCase().slice(0, 60);
             root.live = true;
             flood.flood(260);
@@ -34,7 +34,7 @@ PanelWindow {
             hold.restart();
         }
     }
-    Timer { id: hold; interval: 3200; onTriggered: { root.live = false; flood.drain(260); } }
+    Timer { id: hold; interval: Config.timings.breaking; onTriggered: { root.live = false; flood.drain(260); } }
 
     Flood { id: flood; anchors.fill: parent; color: "#FF4A10"; dir: "up"; opacity: 0.92 }
     MarkGrid { anchors.fill: parent; visible: flood.level > 0.9; color: Theme.palette.void; opacity: 0.25 }

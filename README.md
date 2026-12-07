@@ -53,6 +53,9 @@ Phase 4 (in progress): keys and choreography.
 - [x] Calendar events in the dashboard (opt-in, `calendar: true`): next four events and marked days, from GNOME Online Accounts (Google and others) through evolution-data-server
 - [ ] Calendar tested with your Google account
 - [ ] Keybinds tested on the real session
+- [x] Layouts: every monitor picks a preset (frame, bar, dock, sidebar, vertical, none) and can change every edge (band, bar, floating, islands or nothing; size, margin, opacity, autohide) and the widgets in its start/center/end slots; optional sidebar, dock and desktop widgets; all timings and per-screen options; settings pages for all of it
+- [x] Field kit: audio visualizer (cava: bars, ring around the album art, horizon seek line), orbit clock, telemetry fan and arcs, network harness, sector rules, word wall, target, lattice calendar, ticker; in the sidebar or on the desktop
+- [ ] Layouts, dock and visualizer tested on the real session
 
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
 the restarted shell locks again with its normal password prompt. The lock refuses to start when
@@ -107,7 +110,7 @@ they would swallow normal typing everywhere; F-keys, Print and media keys may go
 
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all` (slide-mode sidebar), `desktop edit|done` (drag desktop widgets), `layout frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -172,6 +175,39 @@ environment.systemPackages = [ pkgs.gnome-online-accounts-gtk ];   # the app you
 
 Then open "Online Accounts", add Google with Calendar switched on, and the events show up within ten minutes
 (or the next time the dashboard opens). The list refreshes every ten minutes while the setting is on.
+
+**Layout.** Each monitor's layout starts from a preset and changes only what you set:
+
+```json
+"layout": { "preset": "frame", "monitors": {
+  "*":    { "sidebar": { "mode": "slide" } },
+  "DP-3": { "preset": "vertical", "dock": { "mode": "autohide" } },
+  "DP-2": { "edges": { "top": { "style": "floating", "margin": 8, "end": ["media", "visualizer", "volume", "clock"] } },
+            "desktop": [ { "id": "orbitClock", "x": 0.05, "y": 0.08 }, { "id": "spectrum", "style": "ring", "x": 0.05, "y": 0.5 } ] } } }
+```
+
+- Presets: `frame` (the default: four bands, corner squares, no bar), `bar` (top bar + bottom taskbar), `dock` (floating islands + dock), `sidebar` (frame + pinned sidebar), `vertical` (one bar on the left), `none`.
+- `monitors["*"]` applies to every monitor, a monitor's own entry after it. Settings P-2 edits the same entries.
+- `edges.top|bottom|left|right`: `style` none | band | bar | floating | islands, `size`, `margin`, `opacity` (0–1), `autohide` off | hover, and `start` / `center` / `end` widget lists.
+- Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, spacer (`size`), divider.
+- `sidebar`: `mode` off | pinned | slide, `side` left | right, `width`, `widgets` (field kit below).
+- `dock`: `mode` off | always | autohide, `edge`, `iconSize`, `pinned` (desktop-file ids like `firefox`), `running`, `launcher`.
+- `desktop`: field-kit widgets on the wallpaper, under windows, each with `x`, `y` (share of the screen, 0–1), `size` (scale) and `width`. `mrthn-shl ipc desktop edit` lets you drag them; dropping saves.
+- Field kit: `spectrum` (`style` bars | ring | horizon), `orbitClock`, `telemetryFan`, `telemetryArcs` (`show`: "cpu,ram,gpu,temp,disk"), `harness`, `sectorRules`, `wordWall` (`text`), `target` (`source` battery | cpu | ram | volume), `lattice`, `ticker` (`text`), `media`, `notifications` (`count`), `toggles`.
+
+The visualizer reads PipeWire through cava (bundled), which runs only while a visualizer is on screen.
+
+**Timings and screens.**
+
+```json
+"timings": { "speed": 1, "fast": 130, "base": 240, "slow": 380, "stagger": 55, "glitch": true, "boot": "once",
+             "notification": 6000, "osd": 1500, "hud": 900, "breaking": 3200, "autohide": 600 },
+"screens": { "notifications": { "corner": "topRight", "max": 5 }, "osd": { "position": "bottom" }, "hud": true, "breaking": true }
+```
+
+`speed` scales every animation (2 = twice as fast); fast/base/slow/stagger are the panel motion grammar in ms;
+`boot` is always | once (per login) | never; the rest are how long each thing stays (ms). `osd.position` is top |
+bottom | off. Settings P-5 and P-6 edit these.
 
 `clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
 entries a password manager marks as secret are skipped.

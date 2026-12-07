@@ -1,4 +1,5 @@
 .pragma library
+.import "layout.js" as LayoutJs
 // Config validation: the file is user data, never code. Anything unknown or wrong falls back to defaults.
 
 var VERSION = 1;
@@ -13,7 +14,8 @@ function validPath(p) { return typeof p === "string" && p.length > 0 && p.length
 function defaults() {
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
              background: false, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
-             colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" } };
+             colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" },
+             layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults() };
 }
 
 // Returns { config, warnings }. Never throws.
@@ -83,6 +85,11 @@ function validate(raw) {
             });
         }
     }
+    // Layout (edges, widgets, sidebar, dock), timings and per-screen options: layout.js
+    var warn = function (m) { warnings.push(m); };
+    c.layout = LayoutJs.validateLayout(raw.layout, warn);
+    c.timings = LayoutJs.validateTimings(raw.timings, warn);
+    c.screens = LayoutJs.validateScreens(raw.screens, warn);
     return { config: c, warnings: warnings };
 }
 

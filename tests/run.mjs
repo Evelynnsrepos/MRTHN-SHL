@@ -6,8 +6,10 @@ const assert = { ...strictAssert, deepEqual: (a, b, m) => strictAssert.equal(JSO
 
 const root = new URL("../shell/Services/", import.meta.url);
 function load(name) {
-    const src = readFileSync(new URL(name, root), "utf8").replace(/^\.pragma library\s*/, "");
+    let src = readFileSync(new URL(name, root), "utf8").replace(/^\.pragma library\s*/, "");
     const ctx = {};
+    // `.import "x.js" as X` (QML JS libraries) -> X is that file's context
+    src = src.replace(/^\.import "([\w.]+\.js)" as (\w+)\s*$/gm, (_, file, as) => { ctx[as] = load(file); return ""; });
     vm.runInNewContext(src, ctx);
     return ctx;
 }
@@ -23,6 +25,8 @@ const app = load("apptheme.js");
 const cal = load("calendar.js");
 const lines = load("lines.js");
 const sys = load("sys.js");
+const layout = load("layout.js");
+const cava = load("cava.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -160,9 +164,10 @@ test("do not disturb", () => {
 test("timeouts", () => {
     assert.equal(notifs.timeoutFor(-1, 1), 6000);
     assert.equal(notifs.timeoutFor(0, 1), 6000);
-    assert.equal(notifs.timeoutFor(1, 1), 2000);
+    assert.equal(notifs.timeoutFor(1, 1), 1000);
+    assert.equal(notifs.timeoutFor(0, 1, 9000), 9000);
     assert.equal(notifs.timeoutFor(5, 1), 5000);
-    assert.equal(notifs.timeoutFor(999, 1), 30000);
+    assert.equal(notifs.timeoutFor(999, 1), 120000);
     assert.equal(notifs.timeoutFor(5, 2), 0);
 });
 
@@ -450,6 +455,93 @@ test("proc telemetry parsing", () => {
     assert.equal(sys.memPercent(""), 0);
     assert.equal(sys.load1("0.52 0.40 0.30 1/200 999\n"), 0.52);
     assert.equal(sys.uptimeHours("7300.5 100.0\n"), 2);
+});
+
+// --- layout ---
+test("frame preset is the default and matches the old frame", () => {
+    const c = config.parse("{}").config;
+    assert.equal(c.layout.preset, "frame");
+    const p = layout.profileFor(c.layout, "DP-2");
+    assert.equal(p.edges.left.size, 46);
+    assert.equal(p.edges.top.style, "band");
+    assert.deepEqual(p.edges.bottom.center, ["windowTitle"]);
+    assert.equal(p.dock.mode, "off");
+    assert.equal(p.sidebar.mode, "off");
+});
+test("every preset only uses known widgets", () => {
+    layout.PRESET_NAMES.forEach(n => {
+        const p = layout.profileFor({ preset: n, monitors: {} }, "X");
+        layout.EDGES.forEach(e => layout.SLOTS.forEach(s => p.edges[e][s].forEach(w => assert.ok(layout.widgetFile(w), n + " " + w))));
+        if (p.edges.left.style === "none") assert.equal(p.edges.left.size, 0);
+        p.sidebar.widgets.forEach(w => assert.ok(layout.kitFile(w), n + " sidebar " + w));
+        assert.deepEqual(p.desktop, []);
+    });
+});
+test("monitor overrides merge over presets key by key", () => {
+    const r = config.parse(JSON.stringify({ layout: { preset: "bar", monitors: {
+        "*": { edges: { top: { size: 50 } } },
+        "DP-3": { preset: "vertical", dock: { mode: "autohide" } } } } }));
+    assert.deepEqual(r.warnings, []);
+    const a = layout.profileFor(r.config.layout, "DP-2"), b = layout.profileFor(r.config.layout, "DP-3");
+    assert.equal(a.edges.top.size, 50);
+    assert.equal(a.edges.top.style, "bar");
+    assert.ok(a.edges.top.end.length > 3);
+    assert.equal(b.edges.left.style, "bar");
+    assert.equal(b.edges.top.style, "none");
+    assert.equal(b.edges.top.size, 0);
+    assert.equal(b.dock.mode, "autohide");
+    // presets are not mutated by a merge
+    assert.equal(layout.profileFor(r.config.layout, "HDMI-A-1").dock.mode, "off");
+    assert.equal(layout.PRESETS.bar.edges.top.size, 38);
+});
+test("bad layout values fall back with warnings", () => {
+    const r = config.parse(JSON.stringify({ layout: { preset: "nope", monitors: { "*": {
+        edges: { top: { style: "wavy", size: 9999, start: ["clock", "rm -rf", { id: "label", text: "HI", evil: { x: 1 } }] } },
+        sidebar: { mode: "pinned", widgets: ["media", "weather2"] }, dock: { pinned: ["firefox", 5] },
+        desktop: [{ id: "orbitClock", x: 0.1, y: 0.2 }, "clock"] } } },
+        timings: { speed: 10, fast: 50, boot: "maybe" }, screens: { notifications: { corner: "middle", max: 3 }, hud: false } }));
+    const t = r.config.layout.monitors["*"].edges.top;
+    assert.equal(r.config.layout.preset, "frame");
+    assert.equal(t.style, undefined);
+    assert.equal(t.size, undefined);
+    assert.deepEqual(t.start, ["clock", { id: "label", text: "HI" }]);
+    assert.deepEqual(r.config.layout.monitors["*"].sidebar.widgets, ["media"]);
+    assert.deepEqual(r.config.layout.monitors["*"].dock.pinned, ["firefox"]);
+    assert.deepEqual(r.config.layout.monitors["*"].desktop, [{ id: "orbitClock", x: 0.1, y: 0.2 }]);
+    assert.equal(layout.profileFor(r.config.layout, "Z").desktop.length, 1);
+    assert.equal(r.config.timings.speed, 1);
+    assert.equal(r.config.timings.fast, 50);
+    assert.equal(r.config.timings.boot, "once");
+    assert.equal(r.config.screens.notifications.corner, "topRight");
+    assert.equal(r.config.screens.notifications.max, 3);
+    assert.equal(r.config.screens.hud, false);
+    assert.ok(r.warnings.length >= 9, r.warnings.join("|"));
+});
+test("settings round trip keeps layout", () => {
+    const c = config.parse("{}").config;
+    const r = config.withChanges(c, { layout: { preset: "dock", monitors: { "DP-2": { preset: "none" } } } });
+    assert.deepEqual(r.warnings, []);
+    const back = config.parse(config.serialize(r.config)).config;
+    assert.equal(back.layout.preset, "dock");
+    assert.equal(back.layout.monitors["DP-2"].preset, "none");
+});
+
+test("net rates and hardware probe", () => {
+    const a = sys.netDev("h1\nh2\n    lo: 5 0 0 0 0 0 0 0 5 0\n  eth0: 1000 1 0 0 0 0 0 0 500 2\n");
+    const b = sys.netDev("h1\nh2\n  eth0: 5000 1 0 0 0 0 0 0 700 2\n wlan0: 10 0 0 0 0 0 0 0 10 0\n");
+    assert.deepEqual(Object.keys(a), ["eth0"]);
+    const r = sys.netRates(a, b, 2);
+    assert.equal(r[0].name, "eth0"); assert.equal(r[0].rx, 2000); assert.equal(r[0].tx, 100);
+    assert.equal(r[1].rx, 0);
+    assert.equal(sys.human(4200000), "4.2M");
+    assert.deepEqual(sys.hwProbe("temp=61\ngpu=34\nnoise\ndisk=999\n"), { temp: 61, gpu: 34, disk: 100 });
+    assert.deepEqual(sys.hwProbe(""), { temp: -1, gpu: -1, disk: -1 });
+});
+test("cava frames parse and clamp", () => {
+    assert.deepEqual(cava.parseFrame("0;500;1000;2000;x;\n".trim(), 1000), [0, 0.5, 1, 1, 0]);
+    assert.deepEqual(cava.parseFrame("", 1000), []);
+    assert.ok(cava.config(9999, 0).includes("bars = 128"));
+    assert.ok(cava.config(9999, 1).includes("framerate = 10"));
 });
 
 console.log(`ok ${passed} tests`);

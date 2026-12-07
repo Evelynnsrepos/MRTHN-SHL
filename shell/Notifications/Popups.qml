@@ -14,8 +14,10 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
     property bool held: false           // hidden while a panel uses the same corner (the dashboard)
     visible: !held && Notifs.popups.length > 0
-    anchors { top: true; right: true }
-    margins { top: 14; right: 0 }
+    // corner from config "screens.notifications.corner"; layer-shell keeps it inside the bars' reserved space
+    readonly property string corner: Config.screens.notifications.corner
+    anchors { top: corner.startsWith("top"); bottom: corner.startsWith("bottom"); left: corner.endsWith("Left"); right: corner.endsWith("Right") }
+    margins { top: 14; bottom: 14; left: 0; right: 0 }
     implicitWidth: 440
     implicitHeight: Math.max(1, stack.implicitHeight)
     color: "transparent"
@@ -29,7 +31,7 @@ PanelWindow {
         spacing: 8
 
         Repeater {
-            model: ScriptModel { values: Notifs.popups }
+            model: ScriptModel { values: Notifs.popups.slice(0, Config.screens.notifications.max) }
             Item {
               id: slot
               required property var modelData
@@ -83,7 +85,7 @@ PanelWindow {
                 }
 
                 // time left, drawn as a line that burns down along the bottom edge; hovering holds it
-                readonly property int timeout: NotifsJs.timeoutFor(card.n.expireTimeout, card.n.urgency)
+                readonly property int timeout: NotifsJs.timeoutFor(card.n.expireTimeout, card.n.urgency, Config.timings.notification)
                 Rectangle {
                     id: fuse
                     visible: card.timeout > 0

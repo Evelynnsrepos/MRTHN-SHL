@@ -14,9 +14,11 @@ PanelWindow {
     property string kind: "volume"
     readonly property color tone: (kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.alarm : Theme.main
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-    visible: dissolve.progress > 0
-    anchors.bottom: true
+    visible: dissolve.progress > 0 && Config.screens.osd.position !== "off"
+    anchors.bottom: Config.screens.osd.position === "bottom"
+    anchors.top: Config.screens.osd.position === "top"
     margins.bottom: 110
+    margins.top: 110
     implicitWidth: 340
     implicitHeight: 150
     color: "transparent"
@@ -37,7 +39,7 @@ PanelWindow {
         function onChanged(what) { root.show(what); }
     }
 
-    Timer { id: hideTimer; interval: 1500; onTriggered: dissolve.hide() }
+    Timer { id: hideTimer; interval: Config.timings.osd; onTriggered: dissolve.hide() }
 
     Glitch {
         id: glitch

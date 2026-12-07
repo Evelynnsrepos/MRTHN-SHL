@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "config.js" as ConfigJs
+import "layout.js" as LayoutJs
 
 // ~/.config/mrthn-shl/config.json, validated by config.js. A missing or broken file means defaults.
 // IPC overrides (channel/intensity/colors/wallpaper) last until the file changes or the shell restarts.
@@ -32,6 +33,12 @@ Singleton {
         const p = fileConfig.wallpaperDir || "~/Pictures/Wallpapers";
         return p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
     }
+    readonly property var layout: fileConfig.layout || LayoutJs.layoutDefaults()
+    readonly property var timings: fileConfig.timings || LayoutJs.timingDefaults()
+    readonly property var screens: fileConfig.screens || LayoutJs.screenDefaults()
+    readonly property var presets: LayoutJs.PRESET_NAMES
+    // the full profile (edges, sidebar, dock) one monitor uses
+    function profileFor(output) { return LayoutJs.profileFor(layout, output); }
     readonly property var colors: fileConfig.colors || ConfigJs.defaults().colors
     readonly property string colorSource: sourceOverride || colors.source
     // ~ means the home folder; the path only ever becomes an image source, never a command

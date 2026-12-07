@@ -21,8 +21,12 @@ Scope {
         id: markFile
         path: root.mark
         printErrors: false
-        // only a missing file means a fresh login
-        onLoadFailed: if (Theme.motionOn && !Perf.running) { root.run = true; markFile.setText("1"); }
+        // "once" (default): only a missing file means a fresh login. "always": every start. "never": skip.
+        onLoadFailed: if (Config.timings.boot === "once") root.start()
+        onLoaded: if (Config.timings.boot === "always") root.start()
+    }
+    function start() {
+        if (Theme.motionOn && !Perf.running && Config.timings.boot !== "never") { run = true; markFile.setText("1"); }
     }
 
     Variants {

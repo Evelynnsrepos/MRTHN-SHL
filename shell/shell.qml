@@ -20,16 +20,29 @@ import qs.Settings
 import qs.AppTheme
 import qs.Alert
 
-// MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
+// MRTHN-SHL: the layout from config.json on every monitor (edges, sidebar, dock, desktop widgets), notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
     id: root
     property bool labOpen: false
     readonly property string appTheme: AppTheme.status   // starts the app-theming service
 
     Backdrop {}
+    // what edge and desktop widgets can open
+    QtObject {
+        id: panels
+        property var history: historyPanel
+        property var power: powerMenu
+        property var dashboard: dashboardPanel
+        property var launcher: launcherPanel
+        property var clipboard: clipPanel
+        property var picker: picker
+        property var settings: settingsPanel
+        property bool desktopEdit: false
+    }
     Variants {
+        id: frames
         model: Quickshell.screens
-        EdgeFrame { history: historyPanel; power: powerMenu; dashboard: dashboardPanel }
+        Frame { panels: panels }
     }
 
     Popups { held: dashboardPanel.open }
@@ -44,7 +57,7 @@ ShellRoot {
     ClipPanel { id: clipPanel }
     PolkitPrompt {}
     KeybindPanel { id: keybindPanel }
-    SettingsPanel { id: settingsPanel }
+    SettingsPanel { id: settingsPanel; panels: panels }
     Boot {}
     Breaking {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
@@ -69,6 +82,25 @@ ShellRoot {
         function clipboard(): void { clipPanel.toggle(); }
         function keybinds(): void { keybindPanel.toggle(); }
         function settings(): void { settingsPanel.toggle(); }
+        // the sidebar (slide mode) on the focused monitor, or on all with "all"
+        function sidebar(which: string): void {
+            for (const f of frames.instances) if (which === "all" || f.output === (Compositor.focusedOutput || f.output)) f.toggleSidebar();
+        }
+        function desktop(action: string): string {
+            if (action === "edit") panels.desktopEdit = !panels.desktopEdit;
+            else if (action === "done") panels.desktopEdit = false;
+            else return "usage: desktop edit|done";
+            return panels.desktopEdit ? "editing: drag widgets, then `desktop done`" : "ok";
+        }
+        // switch every monitor to a layout preset (saved to config.json)
+        function layout(preset: string): string {
+            if (Config.presets.indexOf(preset) < 0) return "unknown preset; one of " + Config.presets.join(", ");
+            const l = JSON.parse(JSON.stringify(Config.fileConfig.layout));
+            l.preset = preset;
+            Object.keys(l.monitors).forEach(m => delete l.monitors[m].preset);
+            Config.save({ layout: l });
+            return "ok";
+        }
         function lock(): string { return lockScreen.lock() ? "ok" : "refused: PAM service /etc/pam.d/" + lockScreen.pamService + " not found"; }
         function notifications(action: string): string {
             if (action === "toggle") historyPanel.open = !historyPanel.open;
