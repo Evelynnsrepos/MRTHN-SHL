@@ -26,6 +26,8 @@ chmod +x "$tmp/demo.sh"
 printf '#!/bin/sh\n[ "$1" = ipc ] && shift\nexec quickshell ipc -p "%s" call mrthn "$@"\n' "$dir" > "$tmp/ipc"
 chmod +x "$tmp/ipc"
 # its own config too: the settings screen in here never edits your real config.json
+# read-only: the calendar reader talks to your real session bus, where evolution-data-server runs
+export MRTHN_CALENDAR_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 export MRTHN_CLI="$tmp/ipc" MRTHN_BINDS_DIR="$tmp" MRTHN_CONFIG_DIR="$tmp" MRTHN_APPTHEME_HOME="$tmp/apphome"
 
 {

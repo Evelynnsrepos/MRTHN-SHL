@@ -20,6 +20,7 @@ const launcher = load("launcher.js");
 const binds = load("binds.js");
 const pal = load("palette.js");
 const app = load("apptheme.js");
+const cal = load("calendar.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -376,6 +377,40 @@ test("apptheme: INI merge sets keys in place, adds what is missing, leaves the r
     const scheme = app.iniParse(app.render(templates[3], app.tokens({ bg: "#050507", main: "#7FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens));
     assert.equal(scheme.General.ColorScheme, "MRTHN");
     assert.equal(scheme["Colors:Button"].DecorationFocus, "127,212,0");
+});
+
+// --- calendar ---
+test("calendar: reader output is checked and trimmed", () => {
+    assert.equal(cal.parse("nope").error, "calendar reader gave no answer");
+    assert.equal(cal.parse('{"ok":false,"error":"evolution-data-server is not running"}').error, "evolution-data-server is not running");
+    const r = cal.parse(JSON.stringify({ ok: true, events: [
+        { calendar: "Work", color: "#7fd400", summary: "B\nlate", start: 200, end: 300, allDay: false },
+        { calendar: "W", color: "red", summary: "x".repeat(500), start: 100, end: 50, allDay: true },
+        { summary: "no times" }, null
+    ] }));
+    assert.equal(r.events.length, 2);
+    assert.equal(r.events[0].summary.length, 120);           // sorted by start, long text cut
+    assert.equal(r.events[0].color, "");                     // not a hex color
+    assert.equal(r.events[0].end, r.events[0].start);        // end before start clamped
+    assert.equal(r.events[1].summary, "B late");             // newlines flattened
+    assert.equal(r.events[1].start, 200000);                 // seconds -> ms
+});
+test("calendar: busy days, upcoming and labels", () => {
+    const D = (y, m, d, h = 0) => new Date(y, m, d, h).getTime();
+    const ev = [
+        { start: D(2026, 11, 7, 17), end: D(2026, 11, 7, 18), allDay: false },
+        { start: D(2026, 11, 8), end: D(2026, 11, 9), allDay: true },              // one all-day: only the 8th
+        { start: D(2026, 10, 30, 22), end: D(2026, 11, 2, 1), allDay: false },      // from last month into the 2nd
+        { start: D(2027, 0, 1), end: D(2027, 0, 2), allDay: true }
+    ];
+    assert.deepEqual(Object.keys(cal.busyDays(ev, 2026, 11)).map(Number).sort((a, b) => a - b), [1, 2, 7, 8]);
+    const now = D(2026, 11, 7, 12);
+    assert.equal(cal.upcoming(ev, now, 2).length, 2);
+    assert.equal(cal.when(ev[0], now), "TODAY 17:00");
+    assert.equal(cal.when(ev[1], now), "TMRW ALL DAY");
+    assert.equal(cal.when(ev[0], D(2026, 11, 7, 17, 30)), "NOW");
+    assert.equal(cal.when(ev[3], now), "01.01 ALL DAY");
+    assert.equal(cal.when({ start: D(2026, 11, 10, 9), end: D(2026, 11, 10, 10), allDay: false }, now), "THU 09:00");
 });
 
 console.log(`ok ${passed} tests`);

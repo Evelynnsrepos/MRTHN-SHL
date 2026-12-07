@@ -13,10 +13,21 @@
   libnotify,
   wl-clipboard,
   grim,
+  python3,
+  evolution-data-server,
+  libical,
+  gobject-introspection,
+  libsoup_3,
+  json-glib,
   version ? "0.0.0-phase0",
 }:
 let
   fonts = callPackage ./fonts.nix { };
+  # calendar reader: talks to the evolution-data-server already running in your session
+  calendarPython = python3.withPackages (ps: [ ps.pygobject3 ]);
+  calendarTypelibs = lib.makeSearchPath "lib/girepository-1.0" [
+    evolution-data-server libical glib.out gobject-introspection libsoup_3 json-glib
+  ];
 in
 stdenvNoCC.mkDerivation {
   pname = "mrthn-shl";
@@ -48,11 +59,15 @@ stdenvNoCC.mkDerivation {
     install -Dm755 scripts/mrthn-shl $out/bin/mrthn-shl
     install -Dm755 scripts/perf-test.sh $out/libexec/mrthn-shl/perf-test.sh
     install -Dm755 scripts/preview.sh $out/libexec/mrthn-shl/preview.sh
+    install -Dm755 scripts/mrthn-calendar $out/libexec/mrthn-shl/mrthn-calendar
+    substituteInPlace $out/libexec/mrthn-shl/mrthn-calendar --replace-fail "#!/usr/bin/env python3" "#!${calendarPython}/bin/python3"
+    wrapProgram $out/libexec/mrthn-shl/mrthn-calendar --set GI_TYPELIB_PATH ${calendarTypelibs}
     wrapProgram $out/bin/mrthn-shl \
       --set-default MRTHN_SHELL_DIR $out/share/mrthn-shl \
       --set MRTHN_PERF_TEST $out/libexec/mrthn-shl/perf-test.sh \
       --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
       --set-default MRTHN_CLI $out/bin/mrthn-shl \
+      --set-default MRTHN_CALENDAR $out/libexec/mrthn-shl/mrthn-calendar \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
       --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib ]}
     runHook postInstall

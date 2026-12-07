@@ -12,7 +12,7 @@ function validPath(p) { return typeof p === "string" && p.length > 0 && p.length
 
 function defaults() {
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
-             background: false, appTheme: false, wallpaperDir: "~/Pictures/Wallpapers",
+             background: false, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" } };
 }
 
@@ -53,6 +53,11 @@ function validate(raw) {
     if (raw.appTheme !== undefined) {
         if (typeof raw.appTheme === "boolean") c.appTheme = raw.appTheme;
         else warnings.push("appTheme must be true or false, leaving it off");
+    }
+    // Calendar events (read from evolution-data-server) are opt-in.
+    if (raw.calendar !== undefined) {
+        if (typeof raw.calendar === "boolean") c.calendar = raw.calendar;
+        else warnings.push("calendar must be true or false, leaving it off");
     }
     if (raw.wallpaperDir !== undefined && raw.wallpaperDir !== "") {
         if (validPath(raw.wallpaperDir)) c.wallpaperDir = raw.wallpaperDir.trim();

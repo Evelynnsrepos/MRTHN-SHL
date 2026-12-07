@@ -96,7 +96,7 @@ ShellRoot {
         function wallpaper(path: string): string { return Config.setWallpaper(path) ? "ok" : "usage: wallpaper /absolute/path/to/image"; }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off", appTheme: AppTheme.status, appThemeByHand: AppTheme.manual });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off", appTheme: AppTheme.status, appThemeByHand: AppTheme.manual, calendar: Calendar.enabled ? (Calendar.error || Calendar.events.length) : "off" });
         }
     }
 }

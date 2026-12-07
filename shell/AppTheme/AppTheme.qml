@@ -88,8 +88,8 @@ Singleton {
 
     Process {
         id: probe
-        stdout: StdioCollector { id: probeOut }
-        onExited: root.apply(probeOut.text)
+        // the whole report, not onExited (which can fire before the last lines arrive)
+        stdout: StdioCollector { onStreamFinished: root.apply(text) }
     }
 
     function apply(report) {

@@ -9,6 +9,7 @@ import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.Theme
 import qs.Services
+import "../Services/calendar.js" as CalJs
 import qs.Components
 import qs.Effects
 import "../Services/notifs.js" as NotifsJs
@@ -63,6 +64,7 @@ PanelWindow {
     onOpenChanged: {
         closeKey();
         if (open) {
+            Calendar.refreshIfStale();
             collapse.reset();
             panel.show(Theme.tSlow); head.play(); keys.forceActiveFocus();
             for (let i = 0; i < blocks.count; i++) blocks.itemAt(i).play();
@@ -77,7 +79,7 @@ PanelWindow {
         id: panel
         anchors { top: parent.top; right: parent.right; rightMargin: 0 }
         width: Math.min(root.width - 40, 1240)
-        height: 380
+        height: Config.calendar ? 560 : 380        // room for the next four events
         dir: "down"
         progress: 0
 
@@ -126,6 +128,7 @@ PanelWindow {
                         readonly property date first: new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
                         readonly property int offset: (first.getDay() + 6) % 7          // weeks start on Monday
                         readonly property int days: new Date(clock.date.getFullYear(), clock.date.getMonth() + 1, 0).getDate()
+                        readonly property var busy: CalJs.busyDays(Calendar.events, clock.date.getFullYear(), clock.date.getMonth())
                         Repeater {
                             model: ["M", "T", "W", "T", "F", "S", "S"]
                             MText { required property string modelData; width: 32; text: modelData; font.family: Theme.micro; horizontalAlignment: Text.AlignHCenter; color: Qt.alpha(Theme.ink, 0.5) }
@@ -137,6 +140,7 @@ PanelWindow {
                                 readonly property int day: index - cal.offset + 1
                                 readonly property bool inMonth: day >= 1 && day <= cal.days
                                 readonly property bool today: day === clock.date.getDate()
+                                readonly property bool busy: inMonth && !!cal.busy[day]
                                 width: 32; height: 22
                                 visible: index < Math.ceil((cal.offset + cal.days) / 7) * 7
                                 color: today ? Theme.main : "transparent"
@@ -147,6 +151,36 @@ PanelWindow {
                                     font.family: Theme.micro
                                     color: parent.today ? Theme.bg : Theme.ink
                                 }
+                                // a day with events: a notch in the corner
+                                Rectangle { visible: parent.busy; anchors { right: parent.right; bottom: parent.bottom; margins: 2 } width: 5; height: 5; color: parent.today ? Theme.bg : Theme.accent }
+                            }
+                        }
+                    }
+                    // ── next events ──
+                    Item { Layout.preferredHeight: 6; visible: Config.calendar }
+                    MText {
+                        visible: Config.calendar
+                        text: "NEXT // " + (Calendar.error ? "NO SIGNAL" : Calendar.updated === 0 ? "SCANNING" : Calendar.events.length ? "CALENDAR" : "CLEAR")
+                        font.family: Theme.micro; color: Calendar.error ? Theme.alarm : Theme.main
+                    }
+                    MText {
+                        visible: Config.calendar && Calendar.error !== ""
+                        Layout.preferredWidth: 240
+                        raw: Calendar.error.toUpperCase(); maxLength: 120
+                        wrapMode: Text.Wrap; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.6)
+                    }
+                    Repeater {
+                        model: Config.calendar ? CalJs.upcoming(Calendar.events, clock.date.getTime(), 4) : []
+                        RowLayout {
+                            required property var modelData
+                            Layout.preferredWidth: 240
+                            spacing: 6
+                            Rectangle { Layout.preferredWidth: 3; Layout.fillHeight: true; color: modelData.color || Theme.accent }
+                            ColumnLayout {
+                                spacing: 0
+                                Layout.fillWidth: true
+                                MText { text: CalJs.when(modelData, clock.date.getTime()); font.family: Theme.micro; color: Theme.main }
+                                MText { Layout.fillWidth: true; raw: modelData.summary; maxLength: 120; color: Theme.ink }
                             }
                         }
                     }

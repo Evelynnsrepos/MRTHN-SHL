@@ -49,6 +49,8 @@ Phase 4 (in progress): keys and choreography.
 - [x] Optional wallpaper drawn by the shell (`background: true`), new images wipe in
 - [x] Other apps follow the shell's colors (opt-in, `appTheme: true`): GTK 3/4 (Nautilus and other libadwaita apps), Qt via qt5ct/qt6ct and KDE color schemes (Dolphin, Kate), Steam (Millennium's Material-Theme), foot, kitty, ghostty, niri borders
 - [ ] App theming tested on the real session
+- [x] Calendar events in the dashboard (opt-in, `calendar: true`): next four events and marked days, from GNOME Online Accounts (Google and others) through evolution-data-server
+- [ ] Calendar tested with your Google account
 - [ ] Keybinds tested on the real session
 
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
@@ -114,7 +116,7 @@ There is intentionally no IPC function that runs arbitrary commands.
 
 ```json
 { "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "",
-  "background": false, "appTheme": false, "wallpaperDir": "~/Pictures/Wallpapers",
+  "background": false, "appTheme": false, "calendar": false, "wallpaperDir": "~/Pictures/Wallpapers",
   "colors": { "source": "channel", "wallpaper": "", "bg": "", "main": "", "accent": "", "ink": "", "alarm": "" } }
 ```
 
@@ -150,6 +152,20 @@ yourself under `appThemeByHand`. Terminal color numbers keep their meaning (red 
 GTK and Qt apps pick the new colors up when reopened, Steam after a restart. Noctalia writes some of the same
 apps' colors; while both run, whichever wrote last wins. Turning `appTheme` off stops the updates and leaves the
 last colors in place; to undo the hook-ups, put the `.mrthn-bak` copies back.
+
+**Calendar.** `calendar: true` (settings screen: "Calendar events") shows your next four events under the
+dashboard's month, and marks the days that have events. The events come from evolution-data-server, which
+syncs the calendars of the accounts you add in GNOME Online Accounts (Google, Nextcloud, Microsoft and others).
+The shell only reads them: signing in and tokens stay with GNOME and its keyring. On NixOS, without GNOME:
+
+```nix
+services.gnome.evolution-data-server.enable = true;
+services.gnome.gnome-online-accounts.enable = true;
+environment.systemPackages = [ pkgs.gnome-online-accounts-gtk ];   # the app you sign in with
+```
+
+Then open "Online Accounts", add Google with Calendar switched on, and the events show up within ten minutes
+(or the next time the dashboard opens). The list refreshes every ten minutes while the setting is on.
 
 `clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
 entries a password manager marks as secret are skipped.

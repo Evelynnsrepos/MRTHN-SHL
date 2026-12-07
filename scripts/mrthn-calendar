@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# Prints the events between two unix times as JSON, read from evolution-data-server: the calendars you
+# added in GNOME Online Accounts (Google and others) or Evolution. Read-only; the shell never sees a
+# password or token, GNOME keeps those. Usage: mrthn-calendar START END
+# Output: {"ok": true, "events": [{calendar, color, summary, location, start, end, allDay}]}
+# or {"ok": false, "error": "..."}; never a traceback on stdout.
+import json
+import sys
+from datetime import datetime, timezone
+
+MAX_EVENTS = 300
+MAX_TEXT = 200
+
+
+def fail(msg):
+    print(json.dumps({"ok": False, "error": msg}))
+    sys.exit(0)
+
+
+try:
+    import gi
+    gi.require_version("EDataServer", "1.2")
+    gi.require_version("ECal", "2.0")
+    gi.require_version("ICalGLib", "3.0")
+    from gi.repository import ECal, EDataServer, ICalGLib
+except Exception as e:  # noqa: BLE001
+    fail("evolution-data-server libraries not found: %s" % e)
+
+
+def text(v):
+    v = v or ""
+    if not isinstance(v, str):
+        v = str(v)
+    return " ".join(v.split())[:MAX_TEXT]
+
+
+def stamp(t):
+    """ICalGLib.Time -> (unix seconds, all_day). Floating times and dates are local time."""
+    if t is None or t.is_null_time():
+        return None, False
+    if t.is_date():
+        return int(datetime(t.get_year(), t.get_month(), t.get_day()).timestamp()), True
+    if t.is_utc():
+        tz = timezone.utc
+        return int(datetime(t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute(), t.get_second(), tzinfo=tz).timestamp()), False
+    zone = t.get_timezone()
+    if zone is not None:
+        return int(t.as_timet_with_zone(zone)), False
+    return int(datetime(t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute(), t.get_second()).timestamp()), False
+
+
+def main():
+    try:
+        start, end = int(sys.argv[1]), int(sys.argv[2])
+    except (IndexError, ValueError):
+        fail("usage: mrthn-calendar START END (unix seconds)")
+    if end <= start or end - start > 400 * 86400:
+        fail("range must be positive and at most 400 days")
+
+    try:
+        registry = EDataServer.SourceRegistry.new_sync(None)
+    except Exception as e:  # noqa: BLE001
+        fail("evolution-data-server is not running: %s" % e)
+
+    events = []
+    sources = registry.list_enabled(EDataServer.SOURCE_EXTENSION_CALENDAR)
+    failed = 0
+    for source in sources:
+        name = text(source.get_display_name())
+        ext = source.get_extension(EDataServer.SOURCE_EXTENSION_CALENDAR)
+        color = ext.get_color() or ""
+        try:
+            client = ECal.Client.connect_sync(source, ECal.ClientSourceType.EVENTS, 10, None)
+        except Exception as e:  # noqa: BLE001
+            print("calendar %s: %s" % (name, e), file=sys.stderr)
+            failed += 1
+            continue
+
+        def add(comp, inst_start, inst_end, *rest):
+            s, all_day = stamp(inst_start)
+            e, _ = stamp(inst_end)
+            if s is None:
+                return True
+            if e is None or e < s:
+                e = s + (86400 if all_day else 3600)
+            ical = comp.get_icalcomponent() if hasattr(comp, "get_icalcomponent") else comp
+            events.append({
+                "calendar": name, "color": color,
+                "summary": text(ical.get_summary()) or "(no title)",
+                "location": text(ical.get_location()),
+                "start": s, "end": e, "allDay": all_day,
+            })
+            return len(events) < MAX_EVENTS
+
+        try:
+            # expands repeating events and applies exceptions, the same way Evolution shows them
+            client.generate_instances_sync(start, end, None, add)
+        except Exception as e:  # noqa: BLE001
+            print("calendar %s: %s" % (name, e), file=sys.stderr)
+        if len(events) >= MAX_EVENTS:
+            break
+
+    if not sources:
+        fail("no calendars: add your Google account in GNOME Online Accounts")
+    if failed == len(sources):
+        fail("could not open any calendar (is evolution-data-server's calendar service installed?)")
+    events.sort(key=lambda ev: (ev["start"], ev["summary"]))
+    print(json.dumps({"ok": True, "events": events}))
+
+
+main()

@@ -27,6 +27,7 @@ Singleton {
     readonly property string terminal: typeof fileConfig.terminal === "string" ? fileConfig.terminal : ""
     readonly property bool background: fileConfig.background === true
     readonly property bool appTheme: fileConfig.appTheme === true
+    readonly property bool calendar: fileConfig.calendar === true
     readonly property string wallpaperDir: {
         const p = fileConfig.wallpaperDir || "~/Pictures/Wallpapers";
         return p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;

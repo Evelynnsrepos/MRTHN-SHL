@@ -38,6 +38,7 @@ PanelWindow {
         { key: "background", label: "Draw wallpaper",   kind: "bool" },
         { key: "clipboard",  label: "Clipboard history", kind: "bool" },
         { key: "appTheme",   label: "Theme other apps", kind: "bool" },
+        { key: "calendar",   label: "Calendar events",  kind: "bool" },
         { key: "terminal",   label: "Terminal",         kind: "text" }
     ]
 
