@@ -342,13 +342,14 @@ const CHANNELS = {   // copy of Theme.qml's channels, alarm = palette red
 const tplDir = new URL("../shell/AppTheme/templates/", import.meta.url);
 // every template the shell ships, so a new one with an unknown color name fails here, not on a desktop
 const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
-    "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
+    "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
 test("apptheme: every channel renders every template, readable", () => {
     Object.entries(CHANNELS).forEach(([name, [bg, main, accent, ink]]) => {
         const { dark, tokens: t } = app.tokens({ bg, main, accent, ink, alarm: "#FF2A1F" });
         assert.equal(dark, ink === "#F2F2EE", name);
         Object.values(t).forEach(v => assert.match(v, /^#[0-9A-F]{6}$/, name));
         templates.forEach(tpl => assert.doesNotMatch(app.render(tpl, t), /\{\{/, name));
+        JSON.parse(app.render(templates[templates.length - 1], t));   // kate.theme must stay valid JSON
         ["primary", "secondary", "tertiary", "error", "terminal_normal_red", "terminal_normal_green", "terminal_normal_blue"]
             .forEach(k => assert.ok(app.contrast(t[k], t.surface) >= 3, name + " " + k));
         ["primary", "secondary", "error"].forEach(k => assert.ok(app.contrast(t[k], t["on_" + k]) >= 4.5, name + " on_" + k));

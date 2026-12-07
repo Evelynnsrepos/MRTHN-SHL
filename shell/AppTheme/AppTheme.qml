@@ -59,10 +59,12 @@ Singleton {
             { id: "discord", path: t + "/discord.css",                  when: c + "/Vencord",     any: true, tpl: "discord-midnight.css" },
             { id: "spotify", path: t + "/spicetify/MRTHN/color.ini",    when: c + "/spicetify",   any: true, gen: "spicetifyIni" },
             { id: "spotify2", path: t + "/spicetify/MRTHN/user.css",    when: c + "/spicetify",   any: true, tpl: "spicetify.css" },
-            { id: "vivaldi", path: t + "/vivaldi/mrthn.css",            when: c + "/vivaldi",     any: true, tpl: "vivaldi.css" }
+            { id: "vivaldi", path: t + "/vivaldi/mrthn.css",            when: c + "/vivaldi",     any: true, tpl: "vivaldi.css" },
+            // Kate / KWrite editor colors (the window itself follows the KDE scheme)
+            { id: "kate",   path: data + "/org.kde.syntax-highlighting/themes/MRTHN.theme", when: data + "/org.kde.syntax-highlighting/themes", tpl: "kate.theme" }
         ].concat(zenProfiles.reduce((a, z) => a.concat([
-            { id: "zen",    path: z + "/chrome/mrthn-userChrome.css",  when: "",                 tpl: "zen-userChrome.css" },
-            { id: "zen2",   path: z + "/chrome/mrthn-userContent.css", when: "",                 tpl: "zen-userContent.css" }
+            { id: browser(z),       path: z + "/chrome/mrthn-userChrome.css",  when: "",       tpl: "zen-userChrome.css" },
+            { id: browser(z) + "2", path: z + "/chrome/mrthn-userContent.css", when: "",       tpl: "zen-userContent.css" }
         ]), []));
     }
     // Edits to your config files. `create`: may create the file when it is missing.
@@ -90,12 +92,13 @@ Singleton {
             { id: "spotify", path: c + "/spicetify/config-xpui.ini", kind: "hint", needle: "MRTHN",
               line: "ln -sfn " + t + "/spicetify/MRTHN " + c + "/spicetify/Themes/MRTHN && spicetify config current_theme MRTHN color_scheme mrthn && spicetify apply" },
             { id: "vivaldi", path: c + "/vivaldi/Default/Preferences", kind: "hint", needle: t + "/vivaldi",
-              line: "vivaldi://experiments: allow CSS modifications, then Settings > Appearance > Custom UI Modifications: " + t + "/vivaldi (restart Vivaldi)" }
+              line: "vivaldi://experiments: allow CSS modifications, then Settings > Appearance > Custom UI Modifications: " + t + "/vivaldi (restart Vivaldi)" },
+            { id: "kate",    path: c + "/katerc",            create: false, kind: "ini", line: "[KTextEditor Renderer] Color Theme=MRTHN", sets: { "KTextEditor Renderer": { "Auto Color Theme Selection": "false", "Color Theme": "MRTHN" } } }
         ].concat(zenProfiles.reduce((a, z) => a.concat([
             // Firefox reads userChrome/userContent only with this pref, and only at startup
-            { id: "zen",    path: z + "/user.js",                  create: true,  kind: "line", line: 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' },
-            { id: "zen2",   path: z + "/chrome/userChrome.css",    create: true,  kind: "css",  line: '@import url("mrthn-userChrome.css");' },
-            { id: "zen3",   path: z + "/chrome/userContent.css",   create: true,  kind: "css",  line: '@import url("mrthn-userContent.css");' }
+            { id: browser(z),       path: z + "/user.js",                  create: true,  kind: "line", line: 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' },
+            { id: browser(z) + "2", path: z + "/chrome/userChrome.css",    create: true,  kind: "css",  line: '@import url("mrthn-userChrome.css");' },
+            { id: browser(z) + "3", path: z + "/chrome/userContent.css",   create: true,  kind: "css",  line: '@import url("mrthn-userContent.css");' }
         ]), []));
     }
 
@@ -104,9 +107,12 @@ Singleton {
     onEnabledChanged: if (!enabled) status = "OFF"
     Timer { id: debounce; interval: 600; onTriggered: root.run() }
 
-    // Zen (native or Flatpak) profiles: every folder with a prefs.js
+    // Zen and Firefox (native or Flatpak) profiles: every folder with a prefs.js. Both read the same
+    // userChrome/userContent files; the Zen-only variables in them do nothing in Firefox.
     property var zenProfiles: []
-    readonly property var zenRoots: [home + "/.zen", home + "/.var/app/app.zen_browser.zen/.zen"]
+    readonly property var zenRoots: [home + "/.zen", home + "/.var/app/app.zen_browser.zen/.zen",
+        home + "/.mozilla/firefox", cfg + "/mozilla/firefox", home + "/.var/app/org.mozilla.firefox/.mozilla/firefox"]
+    function browser(profile) { return profile.indexOf("/.zen/") >= 0 ? "zen" : "firefox"; }
     Process {
         id: zenScan
         command: ["sh", "-c", 'for r; do for f in "$r"/*/prefs.js; do [ -f "$f" ] && dirname -- "$f"; done; done; true', "zen"].concat(root.zenRoots)
@@ -200,6 +206,7 @@ Singleton {
             if (h.kind === "line") next = AppJs.ensureLine(old, h.line);
             else if (h.kind === "foot") next = AppJs.ensureFootInclude(old, h.line);
             else if (h.kind === "css") next = AppJs.ensureFootInclude(old, h.line, /^\s*@import\b/);   // @import only works before other rules
+            else if (h.kind === "ini") next = AppJs.iniMerge(old, h.sets);
             else if (h.kind === "qt") next = AppJs.iniMerge(old, { Appearance: { color_scheme_path: h.scheme, custom_palette: "true" } });
             else if (h.kind === "kde") next = AppJs.iniMerge(old, AppJs.iniParse(kdeText));
             if (next !== null) fv.setText(next);
@@ -233,7 +240,7 @@ Singleton {
     Process { id: notify }
 
     readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
-                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css"]
+                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme"]
     Instantiator {
         id: templates
         model: root.tplNames
