@@ -7,8 +7,10 @@ import qs.Services
 import qs.Components
 import qs.Effects
 
-// Cold-start sequence, once per login: system checks decode line by line, a load bar draws,
-// the name slams in, then a color flood wipes it all away. Click skips it.
+// Cold-start sequence, once per login. It opens the way the video does: one dot in the middle,
+// registration squares around it, a hairline through the dot that opens into rings. Then system checks
+// decode line by line, a load bar draws, the name slams in, a pattern frame cuts, and a color flood
+// wipes it all away. Click skips it.
 // Skipped when motion is off, during perf runs, or when the shell restarts in the same session.
 Scope {
     id: root
@@ -37,6 +39,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
             property int step: 0
+            property bool started: false            // the opening is done, checks may run
             readonly property var checks: [
                 ["COMPOSITOR LINK", Compositor.connected ? Compositor.kind.toUpperCase() : "SEARCHING"],
                 ["OUTPUT " + (modelData.name || "?"), modelData.width + "×" + modelData.height],
@@ -46,6 +49,8 @@ Scope {
                 ["CHANNEL", Config.channel]
             ]
 
+            property bool squaresOuter: false
+            property bool squaresInner: false
             function finish() { if (stage.progress > 0 && !stage.hiding) { flood.flood(260); out.start(); } }
 
             Wipe {
@@ -59,7 +64,33 @@ Scope {
                 Rectangle { anchors.fill: parent; color: Theme.bg }
                 Scanlines { anchors.fill: parent; strength: 0.14 }
 
+                // the opening: rings out of one point, framed by registration squares
+                Orbit {
+                    id: orbit
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, parent.height) * 0.62; height: width
+                    rings: 7
+                    progress: 0
+                    opacity: win.started ? 0.3 : 1
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(Theme.tSlow) } }
+                }
+                Repeater {
+                    // outer four, then the inner four closer in
+                    model: [[0.09, 0.22, 0], [0.91, 0.22, 0], [0.09, 0.8, 0], [0.91, 0.8, 0],
+                            [0.37, 0.37, 1], [0.63, 0.37, 1], [0.37, 0.63, 1], [0.63, 0.63, 1]]
+                    Rectangle {
+                        required property var modelData
+                        readonly property real sz: modelData[2] ? win.width * 0.016 : win.width * 0.05
+                        x: win.width * modelData[0] - sz / 2; y: win.height * modelData[1] - sz / 2
+                        width: sz; height: sz
+                        color: "transparent"; border.color: Theme.alarm; border.width: 2
+                        visible: modelData[2] ? win.squaresInner : win.squaresOuter
+                        Rectangle { anchors.centerIn: parent; width: 2; height: 2; color: Theme.alarm }
+                    }
+                }
+
                 Column {
+                    visible: win.started
                     x: parent.width * 0.12; y: parent.height * 0.22
                     width: parent.width * 0.6
                     spacing: 6
@@ -120,16 +151,22 @@ Scope {
 
             Timer {
                 interval: Math.max(1, Theme.dur(120)); repeat: true
-                running: root.run && win.step < win.checks.length
+                running: root.run && win.started && win.step < win.checks.length
                 onTriggered: win.step++
             }
-            Component.onCompleted: bar.play(1100)
             SequentialAnimation {
                 running: root.run
+                ScriptAction { script: orbit.play(180, 1000) }
+                PauseAnimation { duration: Theme.dur(260) }
+                PropertyAction { target: win; property: "squaresOuter"; value: true }
+                PauseAnimation { duration: Theme.dur(180) }
+                PropertyAction { target: win; property: "squaresInner"; value: true }
+                PauseAnimation { duration: Theme.dur(820) }
+                ScriptAction { script: { win.started = true; bar.play(1100); } }
                 PauseAnimation { duration: Theme.dur(950) }
                 ScriptAction { script: { name.opacity = 1; cut.cut(2); glitch.hit(); } }
                 PauseAnimation { duration: Theme.dur(900) }
-                ScriptAction { script: win.finish() }
+                ScriptAction { script: { flash.flash("dots", 3); win.finish(); } }
             }
             SequentialAnimation {
                 id: out
@@ -138,6 +175,7 @@ Scope {
                 NumberAnimation { target: flood; property: "opacity"; to: 0; duration: Theme.dur(320) }
             }
             Cut { id: cut }
+            Interstitial { id: flash; color: Theme.alarm }
         }
     }
 }

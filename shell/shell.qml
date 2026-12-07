@@ -18,6 +18,7 @@ import qs.Boot
 import qs.Keybinds
 import qs.Settings
 import qs.AppTheme
+import qs.Alert
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -45,6 +46,7 @@ ShellRoot {
     KeybindPanel { id: keybindPanel }
     SettingsPanel { id: settingsPanel }
     Boot {}
+    Breaking {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
     LazyLoader {

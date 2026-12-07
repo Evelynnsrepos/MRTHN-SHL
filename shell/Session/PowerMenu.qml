@@ -78,6 +78,25 @@ PanelWindow {
         }
     }
 
+    // texture: lattice and hairline banks either side
+    MarkGrid { anchors.fill: parent; color: Theme.palette.blue; opacity: 0.3 * root.draw }
+    RuleBank { id: bankA; x: 0; y: root.height * 0.18; width: root.width * 0.28; rows: 10; seed: 21; color: Qt.alpha(Theme.palette.blue, 0.7) }
+    RuleBank { id: bankB; x: root.width * 0.72; y: root.height * 0.62; width: root.width * 0.28; rows: 10; seed: 4; from: "right"; color: Qt.alpha(Theme.main, 0.45) }
+    Connections { target: root; function onOpenChanged() { if (root.open) { bankA.play(80, 600); bankB.play(160, 600); } } }
+
+    // the defrag ring turns behind the menu; arming an action resolves it into one solid donut
+    DefragRing {
+        anchors.centerIn: parent
+        width: Math.min(root.width, root.height) * 0.3 * 2 * 1.62; height: width
+        opacity: root.draw * 0.55
+        color: Qt.alpha(Theme.ink, 0.6)
+        lit: root.asserting ? Theme.alarm : Theme.main
+        lit2: Theme.palette.blue
+        inner: 0.78
+        solid: root.asserting ? 1 : 0
+        Behavior on solid { NumberAnimation { duration: Theme.dur(Theme.tSlow); easing.type: Easing.OutQuart } }
+    }
+
     Glitch {
         id: glitch
         readonly property real r: Math.min(root.width, root.height) * 0.3
@@ -215,4 +234,6 @@ PanelWindow {
     }
 
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

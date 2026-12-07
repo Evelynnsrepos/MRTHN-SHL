@@ -146,4 +146,6 @@ PanelWindow {
     }
     Collapse { id: collapse; target: panel; onFinished: if (!root.open) { panel.progress = 0; reset(); } }
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

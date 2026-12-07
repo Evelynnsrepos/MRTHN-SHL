@@ -21,6 +21,8 @@ const binds = load("binds.js");
 const pal = load("palette.js");
 const app = load("apptheme.js");
 const cal = load("calendar.js");
+const lines = load("lines.js");
+const sys = load("sys.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -333,7 +335,8 @@ const CHANNELS = {   // copy of Theme.qml's channels, alarm = palette red
     VOX:    ["#FF2E9A", "#F2EA10", "#050507", "#050507"], NEURO:  ["#050507", "#7A2BFF", "#36E6D4", "#F2F2EE"]
 };
 const tplDir = new URL("../shell/AppTheme/templates/", import.meta.url);
-const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
+// every template the shell ships, so a new one with an unknown color name fails here, not on a desktop
+const templates = ["gtk3.css", "gtk4.css", "qtct.conf", "kcolorscheme.colors", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css"].map(f => readFileSync(new URL(f, tplDir), "utf8"));
 test("apptheme: every channel renders every template, readable", () => {
     Object.entries(CHANNELS).forEach(([name, [bg, main, accent, ink]]) => {
         const { dark, tokens: t } = app.tokens({ bg, main, accent, ink, alarm: "#FF2A1F" });
@@ -411,6 +414,42 @@ test("calendar: busy days, upcoming and labels", () => {
     assert.equal(cal.when(ev[0], D(2026, 11, 7, 17, 30)), "NOW");
     assert.equal(cal.when(ev[3], now), "01.01 ALL DAY");
     assert.equal(cal.when({ start: D(2026, 11, 10, 9), end: D(2026, 11, 10, 10), allDay: false }, now), "THU 09:00");
+});
+
+test("line kit geometry", () => {
+    const near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, a + " vs " + b));
+    assert.deepEqual(lines.cable(0, 0, 10, 100, 0.5, true), [0, 0, 0, 50, 10, 50, 10, 100]);
+    const c = lines.cable(0, 0, 100, 50);
+    near(lines.subCubic(c, 0, 1), c);
+    const whole = lines.subCubic(c, 0, 0.5), rest = lines.subCubic(c, 0.5, 1);
+    near([whole[6], whole[7]], [rest[0], rest[1]]);                 // halves meet
+    near([whole[6], whole[7]], [50, 25]);                            // symmetric cable: midpoint in the middle
+    near(lines.subCubic(c, 0.25, 0.75).slice(0, 2), lines.subCubic(c, 0, 0.25).slice(6));
+    const r = lines.ragged(8, 7);
+    assert.equal(r.length, 8);
+    assert.deepEqual(r, lines.ragged(8, 7));
+    assert.ok(r.every(v => v >= 0.25 && v <= 1));
+    assert.equal(lines.stagger(0, 0, 5), 0);
+    assert.equal(lines.stagger(1, 4, 5), 1);
+    assert.ok(lines.stagger(0.3, 0, 5) > lines.stagger(0.3, 2, 5));
+    assert.equal(lines.stepDigits(2472, 0.3), "24");
+    assert.equal(lines.stepDigits(2472, 1), "2472");
+    assert.equal(lines.stepDigits(85, 0.01, 3), "0");
+    assert.equal(lines.stepDigits(85, 1, 6), "000085");
+    assert.equal(lines.stepDigits("0.52", 0.5), "0.");
+});
+
+test("proc telemetry parsing", () => {
+    const a = sys.cpuSample("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3");
+    const b = sys.cpuSample("cpu  200 0 200 800 100 0 0 0 0 0\n");
+    assert.deepEqual(a, { busy: 200, total: 1000 });
+    assert.equal(sys.cpuPercent(a, b), 67);                         // 200 busy of 300
+    assert.equal(sys.cpuPercent(null, b), 0);
+    assert.equal(sys.cpuSample("garbage"), null);
+    assert.equal(sys.memPercent("MemTotal:  1000 kB\nMemFree: 1 kB\nMemAvailable:   250 kB\n"), 75);
+    assert.equal(sys.memPercent(""), 0);
+    assert.equal(sys.load1("0.52 0.40 0.30 1/200 999\n"), 0.52);
+    assert.equal(sys.uptimeHours("7300.5 100.0\n"), 2);
 });
 
 console.log(`ok ${passed} tests`);

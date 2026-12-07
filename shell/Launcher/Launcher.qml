@@ -74,6 +74,20 @@ PanelWindow {
 
     Flood { id: flood; anchors.fill: parent; color: Theme.palette.blue; dir: "up" }
 
+    // what you type fills the flood as a tilted wall of repeats; the row for the picked result lights up
+    WordWall {
+        anchors.fill: parent
+        visible: flood.level > 0.6
+        opacity: content.progress * 0.45
+        word: (root.query.trim() || (root.calcMode ? "COMPUTE" : "RUNNER")).toUpperCase().slice(0, 24)
+        rows: 6
+        lit: 1 + root.current % 5
+        size: Math.min(150, root.height * 0.13)
+        color: Qt.darker(Theme.palette.blue, 1.6)
+        litColor: Theme.palette.cyan
+    }
+    MarkGrid { anchors.fill: parent; visible: flood.level > 0.6; color: root.ink; opacity: 0.16 }
+
     Wipe {
         id: content
         anchors.fill: parent
@@ -318,4 +332,6 @@ PanelWindow {
     }
 
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

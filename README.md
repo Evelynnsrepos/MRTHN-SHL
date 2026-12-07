@@ -49,6 +49,7 @@ Phase 4 (in progress): keys and choreography.
 - [x] Optional wallpaper drawn by the shell (`background: true`), new images wipe in
 - [x] Other apps follow the shell's colors (opt-in, `appTheme: true`): GTK 3/4 (Nautilus and other libadwaita apps), Qt via qt5ct/qt6ct and KDE color schemes (Dolphin, Kate), Steam (Millennium's Material-Theme), foot, kitty, ghostty, niri borders
 - [ ] App theming tested on the real session
+- [x] Marathon line layer: the boot opens from one point into rings; the dashboard grows a telemetry field (live CPU, memory, load, uptime, held messages on a fan of leader lines, read from /proc only while it is open); the overview draws a solid-then-dotted trajectory to the picked sector; the launcher's flood fills with a tilted wall of what you type; the power menu turns a defrag ring that resolves into a solid donut when you arm an action; the lock frames its key ring; panels open with a one-frame pattern cut; a critical message that gets through runs as a breaking-news band (clicks pass through). Flashes, floods and the band are full intensity only.
 - [x] Calendar events in the dashboard (opt-in, `calendar: true`): next four events and marked days, from GNOME Online Accounts (Google and others) through evolution-data-server
 - [ ] Calendar tested with your Google account
 - [ ] Keybinds tested on the real session
@@ -144,6 +145,9 @@ and hooks each app up once, with a line that points there:
 | Qt apps via qt5ct/qt6ct | `color_scheme_path` and `custom_palette=true` set in `qt{5,6}ct.conf` (only if you use qt5ct/qt6ct) |
 | Steam (Millennium, Material-Theme set to its Matugen colors) | writes `steamui/skins/Material-Theme/css/main/colors/matugen.css` (only if Material-Theme is installed) |
 | foot, kitty, ghostty | an include line in `foot.ini`, `kitty.conf`, `config` (only if that file exists); kitty and ghostty reload live |
+| Alacritty, btop | theme file in `theme/`; the line to add is listed under `appThemeByHand` (both apps rewrite or own their config, so the shell never edits it) |
+| fuzzel | an include line in `fuzzel.ini` (only if that file exists) |
+| Discord (Vencord or Vesktop) | writes `themes/mrthn.css` in its folder; turn it on once in its Themes settings. The theme builds on refact0r's Midnight, which Discord loads from that project's website |
 | niri borders and focus ring | writes `~/.config/mrthn-shl/colors.kdl`; add `include optional=true "~/.config/mrthn-shl/colors.kdl"` to your niri config yourself |
 
 Safety: the first time the shell edits one of your files it keeps a copy next to it as `<file>.mrthn-bak`; the

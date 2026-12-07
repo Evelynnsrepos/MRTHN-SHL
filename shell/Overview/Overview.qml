@@ -71,6 +71,12 @@ PanelWindow {
         Keys.onEnterPressed: root.jump()
     }
 
+    // texture behind everything: mark lattice and two banks of hairlines, one per colour
+    MarkGrid { anchors.fill: parent; color: Theme.main; opacity: 0.14 * root.draw }
+    RuleBank { id: bankA; x: 0; y: root.height * 0.7; width: root.width * 0.34; rows: 8; seed: 5; color: Qt.alpha(Theme.main, 0.3) }
+    RuleBank { id: bankB; x: root.width * 0.6; y: root.height * 0.74; width: root.width * 0.4; rows: 6; seed: 9; from: "right"; color: Qt.alpha(Theme.palette.yellow, 0.25) }
+    Connections { target: root; function onOpenChanged() { if (root.open) { bankA.play(120, 700); bankB.play(220, 700); info.replay(); } } }
+
     // the orbit map
     Item {
         id: map
@@ -106,29 +112,19 @@ PanelWindow {
             }
             Rectangle { width: sweep.reach; height: 2; color: Qt.alpha(Theme.main, 0.7 * root.draw) }
         }
-        // link from the star to the selected sector, redrawn on every pick
-        Shape {
+        // trajectory from where you are (the active sector, or the star) to the pick: solid for the
+        // part travelled, dotted for what is ahead, redrawn on every pick
+        Cable {
             id: link
-            anchors.fill: parent
-            property real grow: 0
-            readonly property var target: sectors.itemAt(root.wsIndex)
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: Theme.palette.yellow
-                strokeWidth: 1.5
-                strokeStyle: ShapePath.DashLine
-                dashPattern: [4, 3]
-                fillColor: "transparent"
-                startX: map.cx; startY: map.cy
-                PathLine {
-                    x: link.target ? map.cx + (link.target.px - map.cx) * link.grow : map.cx
-                    y: link.target ? map.cy + (link.target.py - map.cy) * link.grow : map.cy
-                }
-            }
-            NumberAnimation { id: linkAnim; target: link; property: "grow"; from: 0; to: 1; duration: Theme.dur(260); easing.type: Easing.OutCubic }
-            Connections { target: root; function onWsIndexChanged() { linkAnim.restart(); } function onOpenChanged() { if (root.open) linkAnim.restart(); } }
+            readonly property var target: sectors.count > 0 ? sectors.itemAt(root.wsIndex) : null
+            readonly property var from: sectors.count > 0 ? sectors.itemAt(root.workspaces.findIndex(w => w.isActive)) : null
+            readonly property bool home: !from || from === target
+            x1: home ? map.cx : from.px; y1: home ? map.cy : from.py
+            x2: target ? target.px : map.cx; y2: target ? target.py : map.cy
+            split: 0.45
+            color: Theme.palette.yellow
+            Connections { target: root; function onWsIndexChanged() { link.play(0, 420); } function onOpenChanged() { if (root.open) link.play(260, 520); } }
         }
-
         Rectangle {
             readonly property real r: map.step * 0.45
             x: map.cx - r; y: map.cy - r; width: r * 2; height: r * 2; radius: r
@@ -224,6 +220,19 @@ PanelWindow {
         }
     }
 
+    // leader from the sector name over to its planet (label to object)
+    Leader {
+        id: info
+        readonly property var target: sectors.count > 0 ? sectors.itemAt(root.wsIndex) : null    // count: re-read once the sectors exist
+        visible: target !== null
+        function replay() { info.play(320, 380); }
+        x1: root.width * 0.62 - 14; y1: root.height * 0.16 + 52
+        x2: target ? target.px : 0; y2: target ? target.py : 0
+        color: Theme.palette.yellow
+        lineWidth: 1
+        opacity: root.draw
+        Connections { target: root; function onWsIndexChanged() { info.replay(); } }
+    }
     // the selected workspace and its windows
     Column {
         x: root.width * 0.62; y: root.height * 0.16
@@ -308,4 +317,6 @@ PanelWindow {
     }
 
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

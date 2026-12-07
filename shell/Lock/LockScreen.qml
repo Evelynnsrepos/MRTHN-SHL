@@ -154,6 +154,25 @@ Scope {
                 }
                 Rectangle { x: surface.width / 2 - 4; width: 8; height: surface.height * surface.doors; color: Theme.ink }
 
+                // lattice over the doors, hairline banks on both halves, and a targeting frame that
+                // closes in on the key ring once the doors meet
+                MarkGrid { anchors.fill: parent; color: Theme.palette.paper; opacity: 0.14 * surface.doors }
+                RuleBank { id: lockBankA; x: 0; y: surface.height * 0.72; width: surface.width * 0.42; rows: 8; seed: 13; color: Qt.alpha(Theme.palette.paper, 0.3) }
+                RuleBank { id: lockBankB; x: surface.width * 0.58; y: surface.height * 0.08; width: surface.width * 0.42; rows: 8; seed: 2; from: "right"; color: Qt.alpha(Theme.palette.paper, 0.3) }
+                Reticle {
+                    id: lockReticle
+                    x: glitch.x; y: glitch.y; width: glitch.width; height: glitch.height
+                    rings: 3; gap: 22; progress: 0
+                    color: root.status === "failed" || root.status === "error" ? Theme.alarm : Theme.palette.paper
+                }
+                Connections {
+                    target: surface
+                    function onDoorsChanged() {
+                        if (surface.doors < 1 || lockReticle.progress > 0) return;
+                        lockReticle.play(0, 420); lockBankA.play(60, 600); lockBankB.play(140, 600);
+                    }
+                }
+
                 // ── key ring with the clock ──
                 Glitch {
                     id: glitch

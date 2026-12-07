@@ -31,6 +31,8 @@ Singleton {
         };
     }
 
+    signal breaking(var entry)      // a critical message got through: the breaking-news band shows it
+
     function receive(n) {
         n.tracked = true;
         history = NotifsJs.pushHistory(history, entryFor(n));
@@ -45,6 +47,7 @@ Singleton {
                 others.splice(others.indexOf(victim), 1);
             }
             popups = [n].concat(others);
+            if (n.urgency === NotificationUrgency.Critical) breaking(history[0]);
         }
         n.closed.connect(() => root.popups = root.popups.filter(p => p !== n));
     }

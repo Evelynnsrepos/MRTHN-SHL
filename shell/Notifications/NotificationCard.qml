@@ -66,12 +66,12 @@ Rectangle {
                     visible: root.showTime
                     text: Qt.formatDateTime(new Date(root.time), "hh:mm")
                     font.family: Theme.micro; font.pixelSize: 10
-                    color: Qt.alpha("#F2F2EE", 0.5)
+                    color: Qt.alpha(Theme.ink, 0.5)
                 }
                 MText {
                     text: "✕"
                     font.pixelSize: 12
-                    color: "#F2F2EE"
+                    color: Theme.ink
                     MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: root.closeRequested() }
                 }
             }
@@ -110,14 +110,14 @@ Rectangle {
                     Headline {
                         text: root.summary
                         font.pixelSize: 22
-                        color: "#F2F2EE"
+                        color: Theme.ink
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         visible: text.length > 0
                     }
                     MText {
                         text: root.body ? "—" + root.body + "—" : ""
-                        color: Qt.alpha("#F2F2EE", 0.85)
+                        color: Qt.alpha(Theme.ink, 0.85)
                         wrapMode: Text.Wrap
                         maximumLineCount: 4
                         Layout.fillWidth: true

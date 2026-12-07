@@ -288,4 +288,6 @@ PanelWindow {
     Collapse { id: collapse; target: stage; onFinished: if (!root.open) { stage.progress = 0; reset(); } }
     SequentialAnimation { id: capFlash; ScriptAction { script: { cut.cut(1); title.play(); } } }
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

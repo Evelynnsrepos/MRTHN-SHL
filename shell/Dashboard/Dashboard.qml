@@ -75,6 +75,8 @@ PanelWindow {
 
     MouseArea { anchors.fill: parent; enabled: root.open; onClicked: root.open = false }
 
+    Telemetry { anchors.fill: parent; open: root.open; fieldTop: panel.height; panelLeft: panel.x }
+
     Wipe {
         id: panel
         anchors { top: parent.top; right: parent.right; rightMargin: 0 }
@@ -434,4 +436,6 @@ PanelWindow {
 
     SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.open }
     Cut { id: cut }
+    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
+    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

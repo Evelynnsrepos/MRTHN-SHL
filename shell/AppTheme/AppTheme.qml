@@ -47,7 +47,13 @@ Singleton {
             { id: "steam2", path: home + "/.steam/steam" + steam + "/matugen.css", when: home + "/.steam/steam" + steam, gen: "steamCss" },
             { id: "foot",   path: t + "/foot.ini",                      when: c + "/foot",        gen: "foot" },
             { id: "kitty",  path: t + "/kitty.conf",                    when: c + "/kitty",       gen: "kitty" },
-            { id: "ghostty", path: t + "/ghostty",                      when: c + "/ghostty",     gen: "ghostty" }
+            { id: "ghostty", path: t + "/ghostty",                      when: c + "/ghostty",     gen: "ghostty" },
+            { id: "alacritty", path: t + "/alacritty.toml",             when: c + "/alacritty",   tpl: "alacritty.toml" },
+            { id: "btop",   path: t + "/btop.theme",                    when: c + "/btop",        tpl: "btop.theme" },
+            { id: "fuzzel", path: t + "/fuzzel.ini",                    when: c + "/fuzzel",      tpl: "fuzzel.conf" },
+            // Discord mods only load themes from their own folder, so this one file goes there
+            { id: "vencord", path: c + "/Vencord/themes/mrthn.css",     when: c + "/Vencord/themes", tpl: "discord-midnight.css" },
+            { id: "vesktop", path: c + "/vesktop/themes/mrthn.css",     when: c + "/vesktop/themes", tpl: "discord-midnight.css" }
         ];
     }
     // Edits to your config files. `create`: may create the file when it is missing.
@@ -62,7 +68,15 @@ Singleton {
             { id: "foot",    path: c + "/foot/foot.ini",     create: false, kind: "foot", line: "include=" + t + "/foot.ini" },
             { id: "kitty",   path: c + "/kitty/kitty.conf",  create: false, kind: "line", line: "include " + t + "/kitty.conf" },
             { id: "ghostty", path: c + "/ghostty/config",    create: false, kind: "line", line: "config-file = ?" + t + "/ghostty" },
-            { id: "ghostty2", path: c + "/ghostty/config.ghostty", create: false, kind: "line", line: "config-file = ?" + t + "/ghostty" }
+            { id: "ghostty2", path: c + "/ghostty/config.ghostty", create: false, kind: "line", line: "config-file = ?" + t + "/ghostty" },
+            { id: "fuzzel",  path: c + "/fuzzel/fuzzel.ini", create: false, kind: "foot", line: "include=" + t + "/fuzzel.ini" },
+            // hints: never edited (the app rewrites the file itself, or it is TOML/JSON); listed under
+            // appThemeByHand until the file mentions our theme
+            { id: "alacritty", path: c + "/alacritty/alacritty.toml", kind: "hint", needle: t + "/alacritty.toml",
+              line: '[general] import = ["' + t + '/alacritty.toml"]' },
+            { id: "btop",    path: c + "/btop/btop.conf",    kind: "hint", needle: t + "/btop.theme", line: 'color_theme = "' + t + '/btop.theme"' },
+            { id: "vencord", path: c + "/Vencord/settings/settings.json", kind: "hint", needle: "mrthn.css", line: "turn on the MRTHN theme in Vencord settings > Themes" },
+            { id: "vesktop", path: c + "/vesktop/settings/settings.json", kind: "hint", needle: "mrthn.css", line: "turn on the MRTHN theme in Vesktop settings > Themes" }
         ];
     }
 
@@ -76,7 +90,7 @@ Singleton {
         status = "WORKING";
         const args = ["sh", "-c", probeScript, "probe", home];
         outputs.forEach(o => args.push(o.when ? "d:" + o.when : "mk:" + o.path.replace(/\/[^/]*$/, "")));
-        hooks.forEach(h => args.push("f:" + h.path));
+        hooks.forEach(h => args.push((h.kind === "hint" ? "r:" : "f:") + h.path));
         probe.command = args;
         probe.running = true;
     }
@@ -89,7 +103,8 @@ Singleton {
         'own() { case "$1" in "$h"/*) [ "$(readlink -f -- "$1")" = "$hr${1#"$h"}" ];; *) [ "$(readlink -f -- "$1")" = "$1" ];; esac; }; ' +
         'for a; do p="${a#*:}"; case "$a" in ' +
         'mk:*) mkdir -p -- "$p" && own "$p" && echo "dir $p";; ' +
-        'd:*) [ -d "$p" ] && echo "dir $p";; ' +
+        'd:*) [ -d "$p" ] && own "$p" && echo "dir $p";; ' +
+        'r:*) [ -f "$p" ] && echo "hint $p";; ' +
         'f:*) if [ -L "$p" ] || ! own "$p"; then [ -d "$(dirname -- "$p")" ] && echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
         'elif [ -f "$p" ]; then [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; echo "file:$(wc -c < "$p") $p"; ' +
         'elif [ -d "$(dirname -- "$p")" ]; then echo "none $p"; fi;; esac; done'
@@ -129,6 +144,13 @@ Singleton {
         hooks.forEach((h, i) => {
             const state = files[h.path];
             if (!state || (state === "none" && !h.create)) return;          // app not set up here: leave it alone
+            if (h.kind === "hint") {
+                if (state !== "hint") return;
+                const hv = hookFile.createObject(root, { path: h.path });
+                live.push(hv);
+                if (hv.text().indexOf(h.needle) < 0) miss.push(h.path + ": " + h.line);
+                return;
+            }
             const want = h.kind === "kde" ? "MRTHN color scheme" : h.kind === "qt" ? "[Appearance] color_scheme_path=" + h.scheme + " custom_palette=true" : h.line;
             if (state === "link" || state === "ro") { miss.push(h.path + ": " + want); return; }
             if (h.kind === "kde" && !kdeText) return;
@@ -169,7 +191,7 @@ Singleton {
     Timer { id: notifyDelay; interval: 300; onTriggered: notify.running = true }
     Process { id: notify }
 
-    readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl"]
+    readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css"]
     Instantiator {
         id: templates
         model: root.tplNames
