@@ -134,21 +134,23 @@ wins over both the channel and the wallpaper. Changes apply live and fade over.
 A wallpaper tool can switch it on the fly: `mrthn-shl ipc wallpaper /path/to/image` (and `mrthn-shl ipc colors channel` to go back).
 
 **Other apps.** `appTheme: true` (settings screen: "Theme other apps") makes other apps follow the shell's
-colors, live, every time they change. The shell writes its own theme files and hooks each app up once:
+colors, live, every time they change. The shell writes its own theme files into `~/.config/mrthn-shl/theme/`
+and hooks each app up once, with a line that points there:
 
-| App | Theme file | Hook-up |
-| --- | --- | --- |
-| GTK 3/4 (Nautilus, libadwaita apps) | `~/.config/gtk-{3.0,4.0}/mrthn.css` | `@import url("mrthn.css");` added to `gtk.css`; light/dark sent with `gsettings` |
-| KDE apps (Dolphin, Kate, ...) | `~/.local/share/color-schemes/MRTHN.colors` | its colors merged into `~/.config/kdeglobals`, running KDE apps told to reload |
-| Qt apps via qt5ct/qt6ct | `~/.config/qt{5,6}ct/colors/mrthn.conf` | `color_scheme_path` and `custom_palette=true` set in `qt{5,6}ct.conf` (only if you use qt5ct/qt6ct) |
-| Steam (Millennium, Material-Theme set to its Matugen colors) | `steamui/skins/Material-Theme/css/main/colors/matugen.css` | none (only if Material-Theme is installed) |
-| foot, kitty, ghostty | `themes/mrthn` in each app's config folder | an include line in `foot.ini`, `kitty.conf`, `config` (only if that file exists); kitty and ghostty reload live |
-| niri borders and focus ring | `~/.config/mrthn-shl/colors.kdl` | add `include optional=true "~/.config/mrthn-shl/colors.kdl"` to your niri config yourself |
+| App | Hook-up |
+| --- | --- |
+| GTK 3/4 (Nautilus, libadwaita apps) | `@import url("file://…/theme/gtk4.css");` added to `~/.config/gtk-{3.0,4.0}/gtk.css`; light/dark sent with `gsettings` |
+| KDE apps (Dolphin, Kate, ...) | `~/.local/share/color-schemes/MRTHN.colors`, its colors merged into `~/.config/kdeglobals`, running KDE apps told to reload |
+| Qt apps via qt5ct/qt6ct | `color_scheme_path` and `custom_palette=true` set in `qt{5,6}ct.conf` (only if you use qt5ct/qt6ct) |
+| Steam (Millennium, Material-Theme set to its Matugen colors) | writes `steamui/skins/Material-Theme/css/main/colors/matugen.css` (only if Material-Theme is installed) |
+| foot, kitty, ghostty | an include line in `foot.ini`, `kitty.conf`, `config` (only if that file exists); kitty and ghostty reload live |
+| niri borders and focus ring | writes `~/.config/mrthn-shl/colors.kdl`; add `include optional=true "~/.config/mrthn-shl/colors.kdl"` to your niri config yourself |
 
 Safety: the first time the shell edits one of your files it keeps a copy next to it as `<file>.mrthn-bak`; the
-edits only add an import or include line or set those keys, and leave everything else as it was. Files that
-are symlinks (home-manager) or read-only are never touched: `mrthn-shl ipc status` lists the line to add
-yourself under `appThemeByHand`. Terminal color numbers keep their meaning (red stays red) whatever the channel.
+edits only add an import or include line or set those keys, and leave everything else as it was. A file that is
+a symlink, or sits in a symlinked folder (home-manager, a dotfiles repo), or is read-only is never touched, so
+the shell never writes into your dotfiles: `mrthn-shl ipc status` lists the line to add there yourself under
+`appThemeByHand`. Terminal color numbers keep their meaning (red stays red) whatever the channel.
 GTK and Qt apps pick the new colors up when reopened, Steam after a restart. Noctalia writes some of the same
 apps' colors; while both run, whichever wrote last wins. Turning `appTheme` off stops the updates and leaves the
 last colors in place; to undo the hook-ups, put the `.mrthn-bak` copies back.

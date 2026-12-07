@@ -7,10 +7,11 @@ import qs.Theme
 import "../Services/apptheme.js" as AppJs
 
 // Other apps follow the shell's colors when config.json says "appTheme": true.
-// Each change writes the shell's own theme files (mrthn.css, mrthn.conf, MRTHN.colors, ...), then hooks
-// the apps up with small edits to their config files: an @import, an include line, a few INI keys.
-// Those edits only add or set what they need, are skipped for files that are symlinks (home-manager)
-// or read-only, and the first time a file is touched a copy is kept next to it as <file>.mrthn-bak.
+// Each change writes the shell's own theme files into <config dir>/theme (plus MRTHN.colors, colors.kdl
+// and Steam's matugen.css), then hooks the apps up with small edits to their config files: an @import, an
+// include line, a few INI keys. Those edits only add or set what they need, are skipped for files that are
+// symlinks, sit in a symlinked folder (home-manager, a dotfiles repo) or are read-only, and the first time
+// a file is touched a copy is kept next to it as <file>.mrthn-bak.
 // MRTHN_APPTHEME_HOME (the preview sets it) moves all of this into a scratch folder and sends no
 // reload signals, so trying it never touches your real apps.
 Singleton {
@@ -30,35 +31,38 @@ Singleton {
     property bool modeSent: false
 
     // Own files: always rewritten. `when`: the folder that must already exist (the app is installed), or "" for always.
+    // Theme files live in the shell's own folder (theme/), so nothing lands in an app's config folder,
+    // which may be a dotfiles repo; only the one-line hook-ups below go into your files.
+    readonly property string themeDir: (sandboxed ? cfg + "/mrthn-shl" : Config.dir) + "/theme"
     readonly property var outputs: {
-        const c = cfg, steam = "/steamui/skins/Material-Theme/css/main/colors";
+        const c = cfg, t = themeDir, steam = "/steamui/skins/Material-Theme/css/main/colors";
         return [
-            { id: "gtk3",   path: c + "/gtk-3.0/mrthn.css",             when: "",                 tpl: "gtk3.css" },
-            { id: "gtk4",   path: c + "/gtk-4.0/mrthn.css",             when: "",                 tpl: "gtk4.css" },
+            { id: "gtk3",   path: t + "/gtk3.css",                      when: "",                 tpl: "gtk3.css" },
+            { id: "gtk4",   path: t + "/gtk4.css",                      when: "",                 tpl: "gtk4.css" },
             { id: "kde",    path: data + "/color-schemes/MRTHN.colors", when: "",                 tpl: "kcolorscheme.colors" },
-            { id: "qt5ct",  path: c + "/qt5ct/colors/mrthn.conf",       when: c + "/qt5ct",       tpl: "qtct.conf" },
-            { id: "qt6ct",  path: c + "/qt6ct/colors/mrthn.conf",       when: c + "/qt6ct",       tpl: "qtct.conf" },
+            { id: "qt5ct",  path: t + "/qt5ct.conf",                    when: c + "/qt5ct",       tpl: "qtct.conf" },
+            { id: "qt6ct",  path: t + "/qt6ct.conf",                    when: c + "/qt6ct",       tpl: "qtct.conf" },
             { id: "niri",   path: Config.dir + "/colors.kdl",           when: "",                 tpl: "niri.kdl" },
             { id: "steam",  path: data + "/Steam" + steam + "/matugen.css", when: data + "/Steam" + steam, gen: "steamCss" },
             { id: "steam2", path: home + "/.steam/steam" + steam + "/matugen.css", when: home + "/.steam/steam" + steam, gen: "steamCss" },
-            { id: "foot",   path: c + "/foot/themes/mrthn",             when: c + "/foot",        gen: "foot" },
-            { id: "kitty",  path: c + "/kitty/themes/mrthn.conf",       when: c + "/kitty",       gen: "kitty" },
-            { id: "ghostty", path: c + "/ghostty/themes/mrthn",         when: c + "/ghostty",     gen: "ghostty" }
+            { id: "foot",   path: t + "/foot.ini",                      when: c + "/foot",        gen: "foot" },
+            { id: "kitty",  path: t + "/kitty.conf",                    when: c + "/kitty",       gen: "kitty" },
+            { id: "ghostty", path: t + "/ghostty",                      when: c + "/ghostty",     gen: "ghostty" }
         ];
     }
     // Edits to your config files. `create`: may create the file when it is missing.
     readonly property var hooks: {
-        const c = cfg;
+        const c = cfg, t = themeDir;
         return [
-            { id: "gtk3",    path: c + "/gtk-3.0/gtk.css",   create: true,  kind: "line", line: '@import url("mrthn.css");' },
-            { id: "gtk4",    path: c + "/gtk-4.0/gtk.css",   create: true,  kind: "line", line: '@import url("mrthn.css");' },
+            { id: "gtk3",    path: c + "/gtk-3.0/gtk.css",   create: true,  kind: "line", line: '@import url("file://' + t + '/gtk3.css");' },
+            { id: "gtk4",    path: c + "/gtk-4.0/gtk.css",   create: true,  kind: "line", line: '@import url("file://' + t + '/gtk4.css");' },
             { id: "kde",     path: c + "/kdeglobals",        create: true,  kind: "kde" },
-            { id: "qt5ct",   path: c + "/qt5ct/qt5ct.conf",  create: false, kind: "qt", scheme: c + "/qt5ct/colors/mrthn.conf" },
-            { id: "qt6ct",   path: c + "/qt6ct/qt6ct.conf",  create: false, kind: "qt", scheme: c + "/qt6ct/colors/mrthn.conf" },
-            { id: "foot",    path: c + "/foot/foot.ini",     create: false, kind: "foot", line: "include=" + c + "/foot/themes/mrthn" },
-            { id: "kitty",   path: c + "/kitty/kitty.conf",  create: false, kind: "line", line: "include themes/mrthn.conf" },
-            { id: "ghostty", path: c + "/ghostty/config",    create: false, kind: "line", line: "config-file = ?themes/mrthn" },
-            { id: "ghostty2", path: c + "/ghostty/config.ghostty", create: false, kind: "line", line: "config-file = ?themes/mrthn" }
+            { id: "qt5ct",   path: c + "/qt5ct/qt5ct.conf",  create: false, kind: "qt", scheme: t + "/qt5ct.conf" },
+            { id: "qt6ct",   path: c + "/qt6ct/qt6ct.conf",  create: false, kind: "qt", scheme: t + "/qt6ct.conf" },
+            { id: "foot",    path: c + "/foot/foot.ini",     create: false, kind: "foot", line: "include=" + t + "/foot.ini" },
+            { id: "kitty",   path: c + "/kitty/kitty.conf",  create: false, kind: "line", line: "include " + t + "/kitty.conf" },
+            { id: "ghostty", path: c + "/ghostty/config",    create: false, kind: "line", line: "config-file = ?" + t + "/ghostty" },
+            { id: "ghostty2", path: c + "/ghostty/config.ghostty", create: false, kind: "line", line: "config-file = ?" + t + "/ghostty" }
         ];
     }
 
@@ -70,7 +74,7 @@ Singleton {
     function run() {
         if (!enabled || probe.running) { if (enabled) debounce.restart(); return; }
         status = "WORKING";
-        const args = ["sh", "-c", probeScript, "probe"];
+        const args = ["sh", "-c", probeScript, "probe", home];
         outputs.forEach(o => args.push(o.when ? "d:" + o.when : "mk:" + o.path.replace(/\/[^/]*$/, "")));
         hooks.forEach(h => args.push("f:" + h.path));
         probe.command = args;
@@ -79,10 +83,14 @@ Singleton {
 
     // Reports which folders exist and what state each config file is in; backs a file up once before
     // its first edit. Paths arrive as arguments, never inside the script text.
-    readonly property string probeScript: 'for a; do p="${a#*:}"; case "$a" in ' +
-        'mk:*) mkdir -p -- "$p" && echo "dir $p";; ' +
+    // A file counts as managed ("link") when it, or a folder on its way, is a symlink: home-manager or a
+    // dotfiles repo owns it, so it is reported instead of edited.
+    readonly property string probeScript: 'h="$1"; shift; hr="$(readlink -f -- "$h")"; ' +
+        'own() { case "$1" in "$h"/*) [ "$(readlink -f -- "$1")" = "$hr${1#"$h"}" ];; *) [ "$(readlink -f -- "$1")" = "$1" ];; esac; }; ' +
+        'for a; do p="${a#*:}"; case "$a" in ' +
+        'mk:*) mkdir -p -- "$p" && own "$p" && echo "dir $p";; ' +
         'd:*) [ -d "$p" ] && echo "dir $p";; ' +
-        'f:*) if [ -L "$p" ]; then echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
+        'f:*) if [ -L "$p" ] || ! own "$p"; then [ -d "$(dirname -- "$p")" ] && echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
         'elif [ -f "$p" ]; then [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; echo "file:$(wc -c < "$p") $p"; ' +
         'elif [ -d "$(dirname -- "$p")" ]; then echo "none $p"; fi;; esac; done'
 
@@ -121,7 +129,7 @@ Singleton {
         hooks.forEach((h, i) => {
             const state = files[h.path];
             if (!state || (state === "none" && !h.create)) return;          // app not set up here: leave it alone
-            const want = h.kind === "kde" ? "MRTHN color scheme" : h.kind === "qt" ? "color_scheme_path=" + h.scheme : h.line;
+            const want = h.kind === "kde" ? "MRTHN color scheme" : h.kind === "qt" ? "[Appearance] color_scheme_path=" + h.scheme + " custom_palette=true" : h.line;
             if (state === "link" || state === "ro") { miss.push(h.path + ": " + want); return; }
             if (h.kind === "kde" && !kdeText) return;
             const fv = hookFile.createObject(root, { path: h.path });
