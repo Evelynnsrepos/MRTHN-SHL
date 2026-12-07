@@ -41,6 +41,12 @@ Phase 2 (in progress): input, security and the video-based layout.
 - [x] Motion pass: cold-start sequence once per login (click skips), rolling clock digits, hazard-band warning screen for password prompts, doors that open on unlock, overview radar sweep with sonar ping, notifications that burn down a timer line and slide out
 - [ ] Lock tested with your real password in the preview, then on the real session
 
+Phase 4 (in progress): keys and choreography.
+
+- [x] Keybind editor (Mod+F2): pick an action, press the new keys, saved at once and picked up live by niri
+- [x] One timing grammar for every panel; panels build block by block (placeholder first, then content) and close by squeezing to a line; the workspace strip rolls the sector number
+- [ ] Keybinds tested on the real session
+
 **Lock safety.** The compositor keeps the session locked if the shell crashes (niri shows a red screen);
 the restarted shell locks again with its normal password prompt. The lock refuses to start when
 `/etc/pam.d/$MRTHN_PAM_SERVICE` (default `login`) is missing. If you are ever stuck, switch to a TTY
@@ -61,7 +67,7 @@ The shell registers itself as your polkit agent (the password prompt for `pkexec
 If the launcher's desktop card crashes the shell on your compositor (needs linux-dmabuf v4), set `MRTHN_NO_SCREENCOPY=1`.
 
 The preview runs its own niri and its own D-Bus session, so its notifications and tray never touch your real desktop.
-Inside it (Mod is Alt, because niri runs as a window): Mod+Shift+N sends demo notifications, Mod+D opens the launcher, Mod+O the overview, Mod+S the dashboard, Mod+Shift+S a screenshot, Mod+V the clipboard history, Mod+Shift+P the power menu (power actions are only simulated there), Mod+Shift+L locks, Mod+N the history, Mod+L the style lab, Mod+Shift+E quits.
+Inside it (Mod is Alt, because niri runs as a window) the shell keys are the keybind editor's defaults (see Keybinds); the preview keeps its own file, so changes there never touch your real binds. Mod+F11 sends demo notifications, Mod+F12 opens the style lab, Mod+Shift+E quits. Power actions are only simulated in the preview.
 
 Quit your current bar/notification shell first if they overlap. Stop it with `pkill -f mrthn-shl` or Ctrl+C.
 
@@ -72,9 +78,29 @@ nix develop
 scripts/dev.sh
 ```
 
+## Keybinds
+
+Shell keys live in niri, not in the shell. Open the editor with Mod+F2 (or `mrthn-shl ipc keybinds`): ↑↓ pick an
+action, Enter and then the new keys rebind it, Del unbinds, R restores the default, Esc steps back. Keys niri
+already uses never reach the editor, so the SUPER/CTRL/ALT/SHIFT chips can be toggled and combined with a plain key.
+
+Every change is written at once to `~/.config/mrthn-shl/binds.json` (your choices) and `binds.kdl` (a niri
+fragment). Add this line once at the end of your niri config; niri reloads the fragment live on every save:
+
+```kdl
+include optional=true "~/.config/mrthn-shl/binds.kdl"
+```
+
+Defaults: Mod+D launcher, Mod+A overview, Mod+S dashboard, Mod+N history, Mod+Shift+N do not disturb,
+Mod+Ctrl+V clipboard, Mod+Ctrl+S screenshot, Mod+X power menu, Mod+Alt+L lock, Mod+F2 the editor,
+Mod+Shift+M mute microphone; volume keys are left free (most configs already bind them).
+Binds in the fragment override niri binds with the same keys. Two shell actions on the same keys are shown as
+CONFLICT and nothing is saved until you fix it. Bare letters (or Shift plus a letter) are refused, since
+they would swallow normal typing everywhere; F-keys, Print and media keys may go alone.
+
 ## Commands
 
-`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `intensity full|calm|off`, `status`.
+`mrthn-shl ipc <function>`: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -83,8 +109,17 @@ There is intentionally no IPC function that runs arbitrary commands.
 `~/.config/mrthn-shl/config.json` (or `programs.mrthn-shl.settings` in home-manager):
 
 ```json
-{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "" }
+{ "version": 1, "channel": "LIME", "intensity": "full", "clipboard": false, "terminal": "",
+  "colors": { "source": "channel", "wallpaper": "", "bg": "", "main": "", "accent": "", "ink": "", "alarm": "" } }
 ```
+
+**Colors.** By default the colors come from the channel (RED, LIME, UPLINK, SIGNAL, VOX, NEURO). Set
+`colors.source` to `"wallpaper"` and `colors.wallpaper` to an image path (`~/` works) to take them from your
+wallpaper instead: the loudest color becomes the main color, a clearly different one the accent, and the
+background a near-black tinted toward the main color. If the image has no usable color, the channel is used.
+Any of `bg`, `main`, `accent`, `ink` and `alarm` can be pinned with `#RRGGBB` (or `#AARRGGBB`); a pinned color
+wins over both the channel and the wallpaper. Changes apply live and fade over.
+A wallpaper tool can switch it on the fly: `mrthn-shl ipc wallpaper /path/to/image` (and `mrthn-shl ipc colors channel` to go back).
 
 `clipboard: true` turns on the clipboard history: text only, kept in memory (never on disk), 50 entries, and
 entries a password manager marks as secret are skipped.

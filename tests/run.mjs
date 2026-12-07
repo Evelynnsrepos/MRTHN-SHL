@@ -17,6 +17,8 @@ const config = load("config.js");
 const text = load("text.js");
 const notifs = load("notifs.js");
 const launcher = load("launcher.js");
+const binds = load("binds.js");
+const pal = load("palette.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -180,6 +182,50 @@ test("only local images", () => {
     assert.equal(notifs.safeImage("file:///tmp/a.png"), "file:///tmp/a.png");
 });
 
+test("binds: chords normalize, injection is refused", () => {
+    assert.equal(binds.normalize("Shift+mod+d"), null);                 // modifier names are case-sensitive
+    assert.equal(binds.normalize("Shift+Mod+d"), "Mod+Shift+D");
+    assert.equal(binds.normalize("Control+Alt+Page_Up"), "Ctrl+Alt+Page_Up");
+    assert.equal(binds.normalize(""), "");
+    assert.equal(binds.normalize('Mod+D { spawn "sh"; }'), null);
+    assert.equal(binds.normalize("Mod+Mod+D"), null);
+    assert.equal(binds.normalize(42), null);
+    assert.equal(binds.normalize("D"), null);                          // bare letters would eat typing
+    assert.equal(binds.normalize("Shift+D"), null);
+    assert.equal(binds.normalize("F9"), "F9");
+    assert.equal(binds.normalize("XF86AudioMute"), "XF86AudioMute");
+});
+
+test("binds: file parse keeps good chords, defaults the rest", () => {
+    const r = binds.parse('{"version":1,"binds":{"launcher":"Mod+Space","overview":"Mod+;rm","nope":"Mod+Z"}}');
+    assert.equal(r.binds.launcher, "Mod+Space".replace("Space", "Space"));
+    assert.equal(r.binds.overview, "Mod+A");
+    assert.equal(r.warnings.length, 2);
+    assert.equal(binds.parse("{bad").binds.launcher, "Mod+D");
+    const round = binds.parse(binds.serialize(r.binds));
+    assert.equal(round.binds.launcher, r.binds.launcher);
+    assert.equal(round.warnings.length, 0);
+});
+
+test("binds: conflicts and KDL output", () => {
+    const b = binds.defaults();
+    b.overview = "Mod+D";
+    const c = binds.conflicts(b);
+    assert.equal(!!c.launcher && !!c.overview, true);
+    assert.equal(!!c.dashboard, false);
+    const k = binds.toKdl(binds.defaults(), '/nix/store/x"y/bin/mrthn-shl');
+    assert.equal(k.includes('Mod+D hotkey-overlay-title="MRTHN: Launcher" { spawn "/nix/store/x\\"y/bin/mrthn-shl" "ipc" "launcher"; }'), true);
+    assert.equal(k.includes(`"volume" "up"`), false);                     // unbound actions are left out
+});
+
+test("binds: Qt key events map to niri key names", () => {
+    assert.equal(binds.keyName(68, "d"), "D");
+    assert.equal(binds.keyName(16777265, ""), "F2");
+    assert.equal(binds.keyName(33, "!"), "1");
+    assert.equal(binds.keyName(16777249, ""), "");
+    assert.deepEqual(binds.modsFrom(0x10000000 | 0x02000000), ["Mod", "Shift"]);
+});
+
 test("terminal setting is a plain string or nothing", () => {
     assert.equal(config.parse("").config.terminal, "");
     assert.equal(config.parse('{"terminal": " foot "}').config.terminal, "foot");
@@ -227,6 +273,43 @@ test("calculator evaluates arithmetic and rejects anything else", () => {
     assert.equal(launcher.calc("alert(1)"), null);
     assert.equal(launcher.calc("constructor"), null);
     assert.equal(launcher.calc(""), null);
+});
+
+// --- wallpaper colors ---
+test("palette: vivid swatches give a loud main, distinct accent, dark tinted bg", () => {
+    const p = pal.fromSwatches([
+        { r: 0.5, g: 0.5, b: 0.5 },          // grey: ignored
+        { r: 0.05, g: 0.05, b: 0.06 },       // near black: ignored
+        { r: 0.1, g: 0.3, b: 0.8 },          // blue, the most vivid
+        { r: 0.15, g: 0.35, b: 0.75 },       // another blue: too close for the accent
+        { r: 0.7, g: 0.55, b: 0.3 },         // muted orange
+    ]);
+    assert.equal(pal.isColor(p.main) && pal.isColor(p.accent) && pal.isColor(p.bg), true);
+    const h = c => pal.hsl({ r: parseInt(c.slice(1, 3), 16) / 255, g: parseInt(c.slice(3, 5), 16) / 255, b: parseInt(c.slice(5, 7), 16) / 255 });
+    assert.equal(Math.abs(h(p.main).h - 224) < 6, true, "main stays blue: " + p.main);
+    assert.equal(Math.abs(h(p.accent).h - 36) < 6, true, "accent is the orange: " + p.accent);
+    assert.equal(h(p.bg).l < 0.06, true);
+    assert.equal(p.ink, "#F2F2EE");
+});
+test("palette: grey or broken input falls back (null)", () => {
+    assert.equal(pal.fromSwatches([{ r: 0.4, g: 0.4, b: 0.4 }]), null);
+    assert.equal(pal.fromSwatches([]), null);
+    assert.equal(pal.fromSwatches([null, { r: "x" }]), null);
+    const one = pal.fromSwatches([{ r: 0.8, g: 0.1, b: 0.1 }]);
+    assert.equal(one.accent, "#F2F2EE");                       // no second hue: paper accent
+});
+test("config: colors validated, bad values warned and dropped", () => {
+    const r = config.validate({ colors: { source: "wallpaper", wallpaper: "~/Pictures/w.png", main: "#FF00AA", accent: "red", bg: "#12345678", alarm: "#zzzzzz" } });
+    assert.equal(r.config.colors.source, "wallpaper");
+    assert.equal(r.config.colors.wallpaper, "~/Pictures/w.png");
+    assert.equal(r.config.colors.main, "#FF00AA");
+    assert.equal(r.config.colors.bg, "#12345678");
+    assert.equal(r.config.colors.accent, "");
+    assert.equal(r.config.colors.alarm, "");
+    assert.equal(r.warnings.length, 2);
+    assert.equal(config.validate({ colors: { source: "rainbow" } }).config.colors.source, "channel");
+    assert.equal(config.validate({ colors: { wallpaper: "a\nb" } }).config.colors.wallpaper, "");
+    assert.equal(config.validate({}).config.colors.source, "channel");
 });
 
 console.log(`ok ${passed} tests`);

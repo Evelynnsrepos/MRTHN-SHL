@@ -39,8 +39,8 @@ PanelWindow {
         open = false;
     }
     onOpenChanged: {
-        if (open) { query = ""; input.text = ""; current = 0; panel.show(260); head.play(); input.forceActiveFocus(); }
-        else panel.hide(160);
+        if (open) { collapse.reset(); query = ""; input.text = ""; current = 0; panel.show(260); head.play(); input.forceActiveFocus(); }
+        else collapse.run();
     }
     onQueryChanged: current = 0
 
@@ -144,5 +144,6 @@ PanelWindow {
             Scanlines { anchors.fill: parent; strength: 0.08 }
         }
     }
+    Collapse { id: collapse; target: panel; onFinished: if (!root.open) { panel.progress = 0; reset(); } }
     Cut { id: cut }
 }

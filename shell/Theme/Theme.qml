@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.Services
+import "../Services/palette.js" as PaletteJs
 
 // Design tokens from docs/PLAN.md section 1. Hex values are first guesses sampled from the
 // reference video; tune them in the style lab.
@@ -23,12 +24,29 @@ Singleton {
         NEURO:  { bg: palette.void,   main: palette.violet, accent: palette.cyan,   ink: palette.paper }
     })
 
-    readonly property var current: channels[Config.channel] || channels.LIME
-    readonly property color bg: current.bg
-    readonly property color main: current.main
-    readonly property color accent: current.accent
-    readonly property color ink: current.ink
-    readonly property color alarm: palette.red   // urgent states ignore the channel
+    // Where colors come from, in order: a color pinned in config.json, then the wallpaper (when
+    // colors.source is "wallpaper" and the image gave usable colors), then the channel.
+    readonly property var channelColors: channels[Config.channel] || channels.LIME
+    readonly property ColorQuantizer quantizer: ColorQuantizer {
+        source: Config.colorSource === "wallpaper" && Config.wallpaper ? "file://" + Config.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
+        depth: 4            // 16 swatches
+        rescaleSize: 128
+    }
+    readonly property var wallColors: Config.colorSource === "wallpaper" ? PaletteJs.fromSwatches(quantizer.colors) : null
+    readonly property var current: {
+        const pin = Config.colors, w = wallColors, c = channelColors;
+        const pick = k => PaletteJs.isColor(pin[k]) ? pin[k] : (w ? w[k] : c[k]);
+        return { bg: pick("bg"), main: pick("main"), accent: pick("accent"), ink: pick("ink") };
+    }
+    property color bg: current.bg            // not readonly, so the Behaviors below can fade a palette change
+    property color main: current.main
+    property color accent: current.accent
+    property color ink: current.ink
+    readonly property color alarm: PaletteJs.isColor(Config.colors.alarm) ? Config.colors.alarm : palette.red   // urgent states ignore the channel
+    Behavior on bg { ColorAnimation { duration: root.dur(400) } }
+    Behavior on main { ColorAnimation { duration: root.dur(400) } }
+    Behavior on accent { ColorAnimation { duration: root.dur(400) } }
+    Behavior on ink { ColorAnimation { duration: root.dur(400) } }
 
     // Fonts are bundled (nix/fonts.nix) and loaded here so system fontconfig doesn't matter.
     readonly property FontLoader archivo: FontLoader { source: Qt.resolvedUrl("../fonts/Archivo.ttf") }
@@ -48,5 +66,11 @@ Singleton {
     readonly property string intensity: Config.intensity
     readonly property bool glitchOn: intensity === "full"
     readonly property bool motionOn: intensity !== "off"
+    // One timing grammar for every panel: fast = a cut or a squeeze, base = a block arriving,
+    // slow = a panel arriving, stagger = the gap between blocks. Pass through dur().
+    readonly property int tFast: 130
+    readonly property int tBase: 240
+    readonly property int tSlow: 380
+    readonly property int stagger: 55
     function dur(ms) { return intensity === "off" ? 0 : intensity === "calm" ? Math.round(ms * 0.6) : ms; }
 }

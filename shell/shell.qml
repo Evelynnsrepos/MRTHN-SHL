@@ -15,6 +15,7 @@ import qs.Capture
 import qs.Clipboard
 import qs.Polkit
 import qs.Boot
+import qs.Keybinds
 
 // MRTHN-SHL: bar on every monitor, notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -37,6 +38,7 @@ ShellRoot {
     AreaPicker { id: picker }
     ClipPanel { id: clipPanel }
     PolkitPrompt {}
+    KeybindPanel { id: keybindPanel }
     Boot {}
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
 
@@ -58,6 +60,7 @@ ShellRoot {
         function dashboard(): void { dashboardPanel.toggle(); }
         function screenshot(): void { picker.start(); }
         function clipboard(): void { clipPanel.toggle(); }
+        function keybinds(): void { keybindPanel.toggle(); }
         function lock(): string { return lockScreen.lock() ? "ok" : "refused: PAM service /etc/pam.d/" + lockScreen.pamService + " not found"; }
         function notifications(action: string): string {
             if (action === "toggle") historyPanel.open = !historyPanel.open;
@@ -83,9 +86,11 @@ ShellRoot {
         }
         function perfReport(): string { return Perf.report(); }
         function channel(name: string): string { return Config.setChannel(name) ? "ok" : "unknown channel; one of " + Config.channels.join(", "); }
+        function colors(source: string): string { return Config.setColorSource(source) ? "ok" : "usage: colors channel|wallpaper"; }
+        function wallpaper(path: string): string { return Config.setWallpaper(path) ? "ok" : "usage: wallpaper /absolute/path/to/image"; }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off" });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off" });
         }
     }
 }

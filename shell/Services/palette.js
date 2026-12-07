@@ -1,0 +1,58 @@
+.pragma library
+// Wallpaper colors -> a Marathon-style channel: one loud main color, one accent, a near-black
+// background tinted toward the main hue, paper ink. Input: swatches from Quickshell's ColorQuantizer
+// ({r, g, b} in 0..1). Pure, so it is unit-tested; the shell falls back to the chosen channel
+// when nothing usable comes out.
+
+var PAPER = "#F2F2EE";
+
+function hsl(c) {
+    var r = c.r, g = c.g, b = c.b;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (d === 0) return { h: 0, s: 0, l: l };
+    var s = d / (1 - Math.abs(2 * l - 1));
+    var h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+    return { h: h, s: s, l: l };
+}
+
+function hex(h, s, l) {
+    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    var rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + rgb.map(function (v) { var n = Math.round((v + m) * 255); return (n < 16 ? "0" : "") + n.toString(16).toUpperCase(); }).join("");
+}
+
+function hueGap(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+
+// vivid, mid-light colors score highest; greys and near-black/white score 0
+function score(x) { return x.s < 0.2 || x.l < 0.12 || x.l > 0.9 ? 0 : x.s * (1 - Math.abs(x.l - 0.5) * 1.4); }
+
+// Pushed toward the flat, loud look: saturated, mid lightness.
+function loud(x) { return hex(x.h, Math.max(x.s, 0.75), Math.min(0.62, Math.max(0.5, x.l))); }
+
+// swatches -> { bg, main, accent, ink } or null when the image has no usable color
+function fromSwatches(swatches) {
+    if (!swatches || !swatches.length) return null;
+    var c = [];
+    for (var i = 0; i < swatches.length; i++) {
+        var s = swatches[i];
+        if (!s || typeof s.r !== "number" || typeof s.g !== "number" || typeof s.b !== "number") continue;
+        var x = hsl(s);
+        x.score = score(x);
+        if (x.score > 0) c.push(x);
+    }
+    if (!c.length) return null;
+    c.sort(function (a, b) { return b.score - a.score; });
+    var main = c[0];
+    var acc = null;
+    for (var j = 1; j < c.length; j++) if (hueGap(c[j].h, main.h) >= 40) { acc = c[j]; break; }
+    return {
+        bg: hex(main.h, 0.35, 0.04),
+        main: loud(main),
+        accent: acc ? loud(acc) : PAPER,
+        ink: PAPER
+    };
+}
+
+var HEX_RE = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
+function isColor(v) { return typeof v === "string" && HEX_RE.test(v); }
