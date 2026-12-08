@@ -20,6 +20,9 @@
   gobject-introspection,
   libsoup_3,
   json-glib,
+  curl,
+  wlsunset,
+  ddcutil,
   version ? "0.0.0-phase0",
 }:
 let
@@ -70,7 +73,8 @@ stdenvNoCC.mkDerivation {
       --set-default MRTHN_CLI $out/bin/mrthn-shl \
       --set-default MRTHN_CALENDAR $out/libexec/mrthn-shl/mrthn-calendar \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
-      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib cava ]}
+      --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib cava ]} \
+      --suffix PATH : ${lib.makeBinPath [ curl wlsunset ddcutil ]}
     runHook postInstall
   '';
 

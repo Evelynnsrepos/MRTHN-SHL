@@ -12,7 +12,9 @@ import qs.Effects
 PanelWindow {
     id: root
     property string kind: "volume"
-    readonly property color tone: (kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.alarm : Theme.main
+    readonly property bool bright: kind === "brightness"
+    readonly property color tone: bright ? Theme.accent : (kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.alarm : Theme.main
+    readonly property real level: bright ? Display.osdValue : Audio.volume
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
     visible: dissolve.progress > 0 && Config.screens.osd.position !== "off"
     anchors.bottom: Config.screens.osd.position === "bottom"
@@ -38,6 +40,10 @@ PanelWindow {
         target: Audio
         function onChanged(what) { root.show(what); }
     }
+    Connections {
+        target: Display
+        function onChanged(output, value) { root.show("brightness"); }
+    }
 
     Timer { id: hideTimer; interval: Config.timings.osd; onTriggered: dissolve.hide() }
 
@@ -61,8 +67,8 @@ PanelWindow {
                 RingMeter {
                     anchors { fill: parent; margins: 10 }
                     color: root.tone
-                    value: root.kind === "mic" ? (Audio.micMuted ? 0 : 1) : Audio.volume
-                    label: root.kind === "mic" ? "INPUT" : "OUTPUT"
+                    value: root.kind === "mic" ? (Audio.micMuted ? 0 : 1) : root.level
+                    label: root.kind === "mic" ? "INPUT" : root.bright ? "OPTICS" : "OUTPUT"
                 }
             }
             Item {
@@ -72,7 +78,7 @@ PanelWindow {
                     id: side
                     anchors.centerIn: parent
                     rotation: -90
-                    text: root.kind === "mic" ? (Audio.micMuted ? "Mic off" : "Mic live") : (Audio.muted ? "Muted" : "Audio")
+                    text: root.bright ? "Light" : root.kind === "mic" ? (Audio.micMuted ? "Mic off" : "Mic live") : (Audio.muted ? "Muted" : "Audio")
                     font.pixelSize: 26
                     color: root.tone
                 }
@@ -81,7 +87,7 @@ PanelWindow {
                 anchors { left: disc.right; leftMargin: 14; right: parent.right; verticalCenter: disc.verticalCenter }
                 spacing: 6
                 MText {
-                    raw: root.kind === "mic" ? "INPUT // 输入" : Audio.deviceName.toUpperCase()
+                    raw: root.bright ? "BRIGHTNESS // " + Display.osdOutput + " // " + Math.round(Display.osdValue * 100) + "%" : root.kind === "mic" ? "INPUT // 输入" : Audio.deviceName.toUpperCase()
                     maxLength: 40
                     width: parent.width
                     font.family: Theme.micro; font.pixelSize: 10
@@ -89,13 +95,13 @@ PanelWindow {
                 }
                 Column {
                     spacing: 2
-                    visible: root.kind === "volume"
+                    visible: root.kind !== "mic"
                     Repeater {
                         model: 10
                         Rectangle {
                             required property int index
                             width: 30 + (9 - index) * 6; height: 5
-                            color: (9 - index) < Math.round(Audio.volume * 10) ? root.tone : Qt.alpha(Theme.ink, 0.15)
+                            color: (9 - index) < Math.round(root.level * 10) ? root.tone : Qt.alpha(Theme.ink, 0.15)
                         }
                     }
                 }

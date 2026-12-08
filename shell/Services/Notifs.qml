@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import Quickshell.Wayland
 import "notifs.js" as NotifsJs
 import "text.js" as TextJs
 
@@ -17,6 +18,11 @@ Singleton {
     property var burst: ({})
 
     readonly property int maxPopups: NotifsJs.MAX_POPUPS
+    // game mode: a fullscreen window (a game, a video) holds popups; they still land in history
+    readonly property var gameCfg: Config.fileConfig.gameMode
+    readonly property bool gameQuiet: gameCfg.quietFullscreen && !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+    property int heldDuringGame: 0
+    onGameQuietChanged: if (!gameQuiet) heldDuringGame = 0
 
     function entryFor(n) {
         return {
@@ -39,7 +45,9 @@ Singleton {
         unread++;
         const r = NotifsJs.allowPopup(burst, n.appName, Date.now(), dnd, n.urgency);
         burst = r.burst;
-        if (r.allow) {
+        const held = gameQuiet && !(gameCfg.allowCritical && n.urgency === NotificationUrgency.Critical);
+        if (held && r.allow) heldDuringGame++;
+        if (r.allow && !held) {
             const others = popups.filter(p => p !== n);
             // Oldest non-critical popup gives way when the stack is full.
             while (others.length >= maxPopups) {

@@ -158,6 +158,38 @@ PanelWindow {
                             }
                         }
                     }
+                    // ── weather (open-meteo, opt-in) ──
+                    Item { Layout.preferredHeight: 6; visible: Weather.enabled }
+                    MText {
+                        visible: Weather.enabled
+                        raw: "ATMOS // " + (Weather.error || (Weather.now ? Weather.placeName.toUpperCase() : "SCANNING"))
+                        maxLength: 60
+                        font.family: Theme.micro; color: Weather.error ? Theme.alarm : Theme.main
+                    }
+                    RowLayout {
+                        visible: Weather.enabled && !!Weather.now
+                        spacing: 10
+                        Headline { text: Weather.now ? Weather.now.temp + Weather.unit : ""; font.pixelSize: 34; color: Theme.ink }
+                        ColumnLayout {
+                            spacing: 0
+                            MText { text: Weather.now ? Weather.now.word : ""; font.family: Theme.micro; color: Theme.main }
+                            MText { text: Weather.now ? "FEELS " + Weather.now.feels + "° // WIND " + Weather.now.wind + (Weather.cfg.units === "imperial" ? "MPH" : "KM/H") + " // RH " + Weather.now.humidity + "%" : ""; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
+                        }
+                    }
+                    RowLayout {
+                        visible: Weather.enabled && !!Weather.now
+                        spacing: 4
+                        Repeater {
+                            model: Weather.now ? Weather.now.days.slice(1, 4) : []
+                            Rectangle {
+                                required property var modelData
+                                implicitWidth: 76; implicitHeight: 40
+                                color: "transparent"; border.color: Qt.alpha(Theme.main, 0.4)
+                                MText { x: 6; y: 4; text: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][new Date(parent.modelData.date + "T12:00").getDay()] + " " + parent.modelData.max + "/" + parent.modelData.min; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+                                MText { x: 6; y: 20; width: parent.width - 12; text: parent.modelData.word; font.family: Theme.micro; font.pixelSize: 9; color: Qt.alpha(Theme.ink, 0.7) }
+                            }
+                        }
+                    }
                     // ── next events ──
                     Item { Layout.preferredHeight: 6; visible: Config.calendar }
                     MText {

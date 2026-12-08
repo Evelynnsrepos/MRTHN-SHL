@@ -27,6 +27,7 @@ const lines = load("lines.js");
 const sys = load("sys.js");
 const layout = load("layout.js");
 const cava = load("cava.js");
+const feat = load("features.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -572,6 +573,78 @@ test("cava frames parse and clamp", () => {
     assert.deepEqual(cava.parseFrame("", 1000), []);
     assert.ok(cava.config(9999, 0).includes("bars = 128"));
     assert.ok(cava.config(9999, 1).includes("framerate = 10"));
+});
+
+// --- features: idle, night light, DDC, capture, weather, ONI, launcher modes, grouping ---
+test("feature defaults + validation", () => {
+    const r = config.validate({ idle: { lockAfter: 5, suspendAfter: -1, bogus: 1 }, nightLight: { mode: "on", from: "25:00" }, oni: "x" });
+    assert.equal(r.config.idle.lockAfter, 5);
+    assert.equal(r.config.idle.suspendAfter, 0);
+    assert.equal(r.config.nightLight.mode, "on");
+    assert.equal(r.config.nightLight.from, "21:00");
+    assert.equal(r.config.oni.provider, "ollama");
+    assert.equal(r.warnings.length, 4);
+    const w = config.withChanges(r.config, { idle: { screensOffAfter: 3 } });
+    assert.equal(w.config.idle.screensOffAfter, 3);
+    assert.equal(w.config.idle.lockAfter, 5);
+});
+test("idle stages", () => {
+    assert.deepEqual(feat.idleStages({ enabled: true, lockAfter: 10, screensOffAfter: 0, suspendAfter: 30 }).map(s => s.action), ["lock", "suspend"]);
+    assert.equal(feat.idleStages({ enabled: false, lockAfter: 10 }).length, 0);
+});
+test("night light argv", () => {
+    assert.equal(feat.nightArgs({ mode: "off" }), null);
+    assert.deepEqual(feat.nightArgs({ mode: "schedule", temperature: 3500, from: "22:00", to: "06:30" }),
+        ["wlsunset", "-t", "3500", "-T", "6500", "-S", "06:30", "-s", "22:00", "-d", "900"]);
+    assert.equal(feat.nightArgs({ mode: "on", temperature: 4000 })[0], "wlsunset");
+});
+test("ddcutil parsing", () => {
+    const det = "Display 1\n   I2C bus:  /dev/i2c-5\n   DRM_connector:           card1-DP-2\n   Monitor:   DEL:U2720Q:ABC\n\nDisplay 2\n   I2C bus:  /dev/i2c-7\n   DRM_connector:           card1-HDMI-A-1\n";
+    assert.deepEqual(feat.parseDdcDetect(det), { "DP-2": 5, "HDMI-A-1": 7 });
+    assert.deepEqual(feat.parseVcp("VCP 10 C 42 100"), { value: 42, max: 100 });
+    assert.equal(feat.parseVcp("garbage"), null);
+});
+test("recorder argv", () => {
+    const r = { fps: 60, quality: "high", cursor: true, audio: "system+mic", replaySeconds: 30 };
+    const a = feat.recordArgs(r, "DP-2", "/v/x.mp4", "");
+    assert.equal(a[a.indexOf("-w") + 1], "DP-2");
+    assert.equal(a[a.indexOf("-a") + 1], "default_output|default_input");
+    assert.equal(a[a.length - 1], "/v/x.mp4");
+    const b = feat.recordArgs(r, "DP-2", "", "/v");
+    assert.equal(b[b.indexOf("-r") + 1], "30");
+});
+test("weather parsing", () => {
+    const w = feat.parseWeather(JSON.stringify({ current: { temperature_2m: 3.6, apparent_temperature: 1.2, weather_code: 61, wind_speed_10m: 12, relative_humidity_2m: 80 },
+        daily: { time: ["2026-12-08"], temperature_2m_max: [5.4], temperature_2m_min: [-1.2], weather_code: [3] } }));
+    assert.equal(w.temp, 4); assert.equal(w.word, "RAIN"); assert.equal(w.days[0].word, "OVERCAST");
+    assert.equal(feat.parseWeather("nope"), null);
+    assert.equal(feat.parseGeocode(JSON.stringify({ results: [{ latitude: 52.5, longitude: 13.4, name: "Berlin" }] })).name, "Berlin");
+    assert.ok(feat.geocodeUrl("a&b=c").indexOf("a%26b%3Dc") > 0);
+});
+test("ONI requests keep the key out of the body and quote curl config", () => {
+    const o = { provider: "anthropic", model: "", endpoint: "", voice: "terse" };
+    const req = feat.oniRequest(o, [{ role: "user", content: "hi \"there\"" }]);
+    assert.equal(req.url, "https://api.anthropic.com/v1/messages");
+    const cfgText = feat.oniCurlConfig(o, req, "sk-SECRET");
+    assert.ok(cfgText.indexOf('header = "x-api-key: sk-SECRET"') >= 0);
+    assert.ok(req.body.indexOf("SECRET") < 0);
+    assert.ok(cfgText.split("\n").every(l => !l || /^[a-z-]+( = (".*"|[0-9]+))?$/.test(l)));
+    assert.equal(feat.oniChunk("anthropic", 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}').text, "Hi");
+    assert.equal(feat.oniChunk("openai", "data: [DONE]").done, true);
+    assert.equal(feat.oniChunk("ollama", '{"message":{"content":"x"},"done":false}').text, "x");
+    assert.equal(feat.oniChunk("anthropic", '{"type":"error","error":{"message":"bad key"}}').error, "bad key");
+});
+test("launcher modes", () => {
+    assert.equal(launcher.mode("=1+1"), "calc");
+    assert.equal(launcher.mode(":party"), "emoji");
+    assert.equal(launcher.mode(":party", { emoji: false, windows: true }), "apps");
+    assert.equal(launcher.mode(">fire"), "windows");
+    assert.ok(launcher.emoji("party", 6).some(e => e.char === "🎉"));
+    assert.equal(launcher.windows([{ id: 4, title: "Steam", appId: "steam" }, { id: 5, title: "Zen", appId: "zen" }], "ste", 6)[0].id, 4);
+});
+test("history grouping", () => {
+    const g = feat.groupHistory([{ id: 3, app: "Discord" }, { id: 2, app: "Steam" }, { id: 1, app: "Discord" }]);
+    assert.deepEqual(g.map(x => x.app + x.items.length), ["Discord2", "Steam1"]);
 });
 
 console.log(`ok ${passed} tests`);

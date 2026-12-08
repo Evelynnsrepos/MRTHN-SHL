@@ -1,8 +1,37 @@
 .pragma library
+.import "emoji.js" as EmojiJs
 // Launcher logic, kept pure so tests/run.mjs can cover it: app matching and a calculator
 // that parses arithmetic itself (never eval / Function, so typed text can't run code).
 
 var MAX_RESULTS = 8;
+
+// The prompt's first character picks a mode: "=" calculator, ":" emoji, ">" open windows, else apps.
+function mode(query, opts) {
+    var c = String(query || "").trim().charAt(0);
+    if (c === "=") return "calc";
+    if (c === ":" && (!opts || opts.emoji)) return "emoji";
+    if (c === ">" && (!opts || opts.windows)) return "windows";
+    return "apps";
+}
+// emoji matching "party" etc. -> entries shaped like apps, so the same cards show them
+function emoji(query, limit) {
+    var q = String(query || "").trim().toLowerCase();
+    var out = [];
+    var L = EmojiJs.LIST;
+    for (var i = 0; i < L.length && out.length < 200; i++) {
+        var w = L[i][1];
+        if (!q || w.indexOf(q) >= 0) out.push({ kind: "emoji", icon: "", char: L[i][0], name: L[i][0] + "  " + w.split(" ")[0], genericName: w.slice(0, 60), rank: w.indexOf(q) === 0 ? 0 : (" " + w).indexOf(" " + q) >= 0 ? 1 : 2 });
+    }
+    out.sort(function (a, b) { return a.rank - b.rank; });
+    return out.slice(0, limit || MAX_RESULTS);
+}
+// windows: [{ id, title, appId, workspaceId }] -> app-shaped entries, scored like apps
+function windows(list, query, limit) {
+    var entries = (list || []).map(function (w) {
+        return { kind: "window", id: w.id, name: w.title || w.appId || "WINDOW", genericName: w.appId || "", icon: w.appId || "", keywords: [w.appId || ""] };
+    });
+    return filter(entries, query, limit);
+}
 
 // Higher is better; -1 = no match. Name prefix > word prefix > substring > in-order letters.
 function score(query, entry) {

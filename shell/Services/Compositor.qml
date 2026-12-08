@@ -47,6 +47,14 @@ Singleton {
         else if (kind === "hyprland") Hyprland.dispatch("exit");
     }
 
+    // Idle: screens off (any input wakes them again).
+    function powerOffMonitors() {
+        if (kind === "niri") niriRequest({ Action: { PowerOffMonitors: {} } });
+        else if (kind === "hyprland") Hyprland.dispatch("dpms off");
+    }
+    // every window (launcher's window mode): niri only; titles are untrusted text
+    readonly property var allWindows: kind === "niri" ? niriState.windows : []
+
     function nextKeyboardLayout() {
         if (kind === "niri") niriRequest({ Action: { SwitchLayout: { layout: "Next" } } });
     }

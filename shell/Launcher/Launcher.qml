@@ -18,10 +18,13 @@ PanelWindow {
     property string query: ""
     property int current: 0
 
-    readonly property bool calcMode: query.trim().charAt(0) === "="
+    readonly property string mode: LauncherJs.mode(query, Config.fileConfig.launcher)
+    readonly property bool calcMode: mode === "calc"
     readonly property string calcResult: calcMode ? (LauncherJs.calc(query.trim().slice(1)) || "") : ""
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
-    readonly property var results: calcMode ? [] : LauncherJs.filter(apps, query, 6)
+    readonly property string term: mode === "apps" ? query : query.trim().slice(1)
+    readonly property var results: calcMode ? [] : mode === "emoji" ? LauncherJs.emoji(term, 6)
+        : mode === "windows" ? LauncherJs.windows(Compositor.allWindows, term, 6) : LauncherJs.filter(apps, query, 6)
     readonly property var selected: results[current] || null
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
@@ -43,7 +46,9 @@ PanelWindow {
         } else {
             const app = selected;
             if (!app) { cut.cut(2); return; }
-            if (app.runInTerminal && app.command.length) {
+            if (app.kind === "emoji") Quickshell.execDetached(["wl-copy", "--", app.char]);
+            else if (app.kind === "window") Compositor.focusWindow(app.id);
+            else if (app.runInTerminal && app.command.length) {
                 // Terminal apps: the configured terminal, else the first one found. Values arrive as
                 // positional args; the script is fixed. foot takes the command directly, the rest use -e.
                 Quickshell.execDetached(["sh", "-c",
@@ -161,7 +166,7 @@ PanelWindow {
             Headline { text: "System"; font.pixelSize: 24; color: root.ink }
             ScrambleText {
                 id: status
-                target: root.calcMode ? "ARITHMETIC" : "APPS (" + root.apps.length + ")"
+                target: root.calcMode ? "ARITHMETIC" : root.mode === "emoji" ? "GLYPHS" : root.mode === "windows" ? "WINDOWS (" + Compositor.allWindows.length + ")" : "APPS (" + root.apps.length + ")"
                 font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 52
                 font.variableAxes: ({ "wdth": 125 })
                 color: root.hot
@@ -234,7 +239,7 @@ PanelWindow {
                 Keys.onUpPressed: root.current = Math.max(root.current - 1, 0)
                 Keys.onTabPressed: root.current = (root.current + 1) % Math.max(1, root.results.length)
             }
-            MText { id: hints; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "= CALC   ↑↓ SELECT   ⏎ DEPLOY"; font.family: Theme.micro; color: root.ink }
+            MText { id: hints; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "= CALC   : EMOJI   > WINDOWS   ↑↓ SELECT   ⏎ DEPLOY"; font.family: Theme.micro; color: root.ink }
             Draw { id: promptLine; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 3; color: root.ink; from: "left" }
             Connections { target: root; function onOpenChanged() { if (root.open) promptLine.play(420); } }
         }
@@ -303,7 +308,7 @@ PanelWindow {
                     MText {
                         visible: row.active
                         anchors { right: parent.right; rightMargin: 80; top: parent.top; topMargin: 12 }
-                        text: "ENTER // DEPLOY"
+                        text: root.mode === "emoji" ? "ENTER // COPY" : root.mode === "windows" ? "ENTER // FOCUS" : "ENTER // DEPLOY"
                         font.family: Theme.micro
                         color: Theme.palette.blue
                     }
@@ -317,7 +322,7 @@ PanelWindow {
             }
             MText {
                 visible: root.results.length === 0
-                text: "NO MATCH // TRY = FOR ARITHMETIC"
+                text: "NO MATCH // = ARITHMETIC  : EMOJI  > WINDOWS"
                 font.family: Theme.micro
                 color: root.ink
             }
@@ -325,7 +330,7 @@ PanelWindow {
 
         MText {
             anchors { bottom: parent.bottom; bottomMargin: 14; horizontalCenter: parent.horizontalCenter }
-            raw: root.calcMode ? "—Arithmetic module online.—" : "—" + root.apps.length + " applications indexed. Ready.—"
+            raw: root.calcMode ? "—Arithmetic module online.—" : root.mode === "emoji" ? "—Glyph archive online. Enter copies.—" : root.mode === "windows" ? "—Tracking " + Compositor.allWindows.length + " windows.—" : "—" + root.apps.length + " applications indexed. Ready.—"
             font.pixelSize: 12
             color: root.ink
         }

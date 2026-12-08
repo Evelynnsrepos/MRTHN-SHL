@@ -1,5 +1,6 @@
 .pragma library
 .import "layout.js" as LayoutJs
+.import "features.js" as FeaturesJs
 // Config validation: the file is user data, never code. Anything unknown or wrong falls back to defaults.
 
 var VERSION = 1;
@@ -12,10 +13,13 @@ var HEX_RE = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
 function validPath(p) { return typeof p === "string" && p.length > 0 && p.length <= 4096 && !/[\0\n]/.test(p); }
 
 function defaults() {
+    var f = FeaturesJs.defaults();
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
              background: false, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" },
-             layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults() };
+             layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults(),
+             idle: f.idle, nightLight: f.nightLight, brightness: f.brightness, gameMode: f.gameMode, audio: f.audio,
+             bluetooth: f.bluetooth, record: f.record, weather: f.weather, oni: f.oni, launcher: f.launcher, notifs: f.notifs };
 }
 
 // Returns { config, warnings }. Never throws.
@@ -90,6 +94,8 @@ function validate(raw) {
     c.layout = LayoutJs.validateLayout(raw.layout, warn);
     c.timings = LayoutJs.validateTimings(raw.timings, warn);
     c.screens = LayoutJs.validateScreens(raw.screens, warn);
+    // idle, night light, brightness, game mode, audio, Bluetooth, capture, weather, ONI, launcher, notifications
+    FeaturesJs.validateInto(c, raw, warn);
     return { config: c, warnings: warnings };
 }
 
@@ -99,6 +105,7 @@ function withChanges(config, changes) {
     var raw = JSON.parse(JSON.stringify(config || defaults()));
     Object.keys(changes || {}).forEach(function (k) {
         if (k === "colors") Object.keys(changes.colors).forEach(function (ck) { raw.colors[ck] = changes.colors[ck]; });
+        else if (FeaturesJs.SCHEMA[k]) Object.keys(changes[k]).forEach(function (fk) { raw[k][fk] = changes[k][fk]; });
         else raw[k] = changes[k];
     });
     return validate(raw);

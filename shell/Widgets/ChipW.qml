@@ -11,6 +11,7 @@ WidgetBase {
     property bool selected: false
     property color tone: Theme.main
     signal clicked()
+    signal secondary()
     signal wheel(int dir)
     implicitWidth: chip.implicitWidth; implicitHeight: chip.implicitHeight
     Chip {
@@ -19,6 +20,7 @@ WidgetBase {
         selected: root.selected
         tone: root.tone
         onClicked: root.clicked()
+        onSecondary: root.secondary()
         WheelHandler { onWheel: e => root.wheel(e.angleDelta.y > 0 ? 1 : -1) }
     }
 }

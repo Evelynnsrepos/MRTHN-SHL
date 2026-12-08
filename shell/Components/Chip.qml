@@ -8,6 +8,7 @@ Rectangle {
     property bool selected: false
     property color tone: Theme.main
     signal clicked()
+    signal secondary()      // right click (opens the matching panel where there is one)
 
     implicitWidth: txt.implicitWidth + 18
     implicitHeight: 24
@@ -26,6 +27,7 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: e => e.button === Qt.RightButton ? root.secondary() : root.clicked()
     }
 }

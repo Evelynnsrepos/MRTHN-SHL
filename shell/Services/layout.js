@@ -18,7 +18,8 @@ var WIDGETS = {
     dashboard: "DashButton", settings: "SettingsButton", idleInhibit: "IdleInhibit", clipboard: "ClipButton",
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
-    target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider"
+    target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
+    record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton"
 };
 // The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
 var KIT = {

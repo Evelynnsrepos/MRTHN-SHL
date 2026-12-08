@@ -10,6 +10,7 @@ import qs.Components
 import qs.Effects
 import "../Services/palette.js" as PaletteJs
 import "../Services/layout.js" as LayoutJs
+import "../Services/features.js" as FeaturesJs
 
 // Settings screen. Tab / Shift+Tab (or click) switch pages: look, layout, sidebar & dock, desktop,
 // timings, screens. ↑↓ pick a line, ←→ or Enter change it, Del puts a value back to automatic,
@@ -32,8 +33,29 @@ PanelWindow {
     property var panels                     // shell.qml's panels (desktop edit mode)
     signal rowHit()
 
-    readonly property var pages: ["LOOK", "LAYOUT", "SIDEBAR + DOCK", "DESKTOP", "TIMINGS", "SCREENS"]
-    readonly property var rows: [lookRows, layoutRows, sideRows, deskRows, timingRows, screenRows][page]
+    readonly property var pages: ["LOOK", "LAYOUT", "SIDEBAR + DOCK", "DESKTOP", "TIMINGS", "SCREENS", "SYSTEM", "SERVICES", "CAPTURE", "ONI"]
+    readonly property var rows: [lookRows, layoutRows, sideRows, deskRows, timingRows, screenRows, systemRows, serviceRows, captureRows, oniRows][page]
+    // feature pages come straight from features.js's schema: one row per setting
+    function fRow(sec, key, show) {
+        const f = FeaturesJs.SCHEMA[sec][key];
+        const r = { label: f.label, kind: f.kind === "int" ? "number" : f.kind === "time" ? "text" : f.kind, choices: f.choices, min: f.min, max: f.max, step: f.step,
+                    get: () => Config.fileConfig[sec][key],
+                    set: v => { const o = {}; o[sec] = {}; o[sec][key] = f.kind === "time" ? String(v) : v; return Config.save(o); } };
+        if (show) r.show = show;
+        else if (f.kind === "text") r.show = v => v || "—";
+        return r;
+    }
+    function fRows(sec, keys) { return (keys || Object.keys(FeaturesJs.SCHEMA[sec])).map(k => fRow(sec, k)); }
+    readonly property var systemRows: fRows("idle").concat(fRows("nightLight"), fRows("brightness"), fRows("gameMode"))
+    readonly property var serviceRows: fRows("audio").concat(fRows("bluetooth"), fRows("launcher"), fRows("notifs"), fRows("weather"))
+    readonly property var captureRows: fRows("record")
+    readonly property var oniRows: {
+        const dflt = () => FeaturesJs.oniDefaults(Config.fileConfig.oni.provider);
+        return [fRow("oni", "enabled"), fRow("oni", "provider"),
+                fRow("oni", "model", v => v || dflt().model + " (DEFAULT)"),
+                fRow("oni", "endpoint", v => v || dflt().endpoint + " (DEFAULT)"),
+                fRow("oni", "keyFile"), fRow("oni", "voice")];
+    }
     onPageChanged: { current = 0; mode = ""; flash = ""; }
 
     // ── layout pages: rows read and write layout.monitors[target] ──

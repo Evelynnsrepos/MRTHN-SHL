@@ -88,6 +88,20 @@ A keybind editor (Mod+F2) that writes a niri fragment niri reloads live, and a s
 </td>
 <td width="50%"><img src="docs/media/keymap.jpg" alt="Keybind editor"></td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**▍CONSOLES**<br>
+Side consoles that wipe in from the edge. **MIX** (Mod+F4): every app's own volume, output and input routing. **LINKS** (Mod+F5): Bluetooth scan, pair, trust, forget, plus VPN/WireGuard tunnels. **OPTICS** (Mod+F6): monitor brightness over DDC/CI, night light, the idle chain and game mode. **ONI** (Mod+F1): the shell's assistant, on Ollama (local), Anthropic or any OpenAI-style endpoint.
+
+</td>
+<td width="50%" valign="top">
+
+**▍DAILY DRIVER**<br>
+No swayidle needed: lock, screens off and suspend after idle, paused by media and fullscreen apps, and the screen always locks before any sleep. Popups hold while a game is fullscreen. Screen recording and an instant replay buffer (gpu-screen-recorder), weather (open-meteo), emoji (`:`) and window (`>`) search in the launcher, history grouped by app. Every piece has its own settings page.
+
+</td>
+</tr>
 </table>
 
 <details>
@@ -274,6 +288,11 @@ Shell keys live in niri, not in the shell. Open the editor with Mod+F2 (or `mrth
 | Mod+N | notification history | Mod+Ctrl+V | clipboard |
 | Mod+Shift+N | do not disturb | Mod+Shift+M | mute microphone |
 | Mod+F2 | keybind editor | Mod+F3 | settings |
+| Mod+F1 | ONI | Mod+F4 | audio mixer |
+| Mod+F5 | Bluetooth + VPN | Mod+F6 | display + idle |
+| Mod+Ctrl+R | record screen | Mod+Ctrl+Shift+R | save replay |
+
+Night light, keep awake and brightness up/down have actions without default keys; bind them in the editor. Right click opens the matching console on the volume (MIX), Bluetooth (LINKS) and WAKE / NIGHT chips (OPTICS); right click on REC saves the replay.
 
 Volume keys are left free (most configs already bind them). Binds in the fragment override niri binds on the same keys; two shell actions on the same keys show as CONFLICT and nothing is saved until you fix it. Bare letters (or Shift plus a letter) are refused, since they would swallow normal typing; F-keys, Print and media keys may go alone.
 
@@ -281,7 +300,7 @@ Volume keys are left free (most configs already bind them). Binds in the fragmen
 
 `mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]`
 
-`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `status`.
+`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -370,6 +389,8 @@ Each monitor's layout starts from a preset and changes only what you set:
 
 `terminal` runs terminal apps from the launcher (for example `"kitty"` or `"foot"`). Left empty, the first one found of kitty, foot, alacritty, ghostty, konsole and xterm is used.
 
+System features each have a section (`idle`, `nightLight`, `brightness`, `gameMode`, `audio`, `bluetooth`, `record`, `weather`, `oni`, `launcher`, `notifs`), all editable on the SYSTEM, SERVICES, CAPTURE and ONI settings pages. On NixOS, recording needs `programs.gpu-screen-recorder.enable = true;` and DDC brightness needs `hardware.i2c.enable = true;` with your user in the `i2c` group. Weather is opt-in because it sends the place name to open-meteo.com. ONI's API key goes in its own file (default `~/.config/mrthn-shl/oni.key`, one line, `chmod 600`); it is passed to curl on stdin, never on the command line or in config.json. Ollama needs no key.
+
 `calendar: true` shows your next four events under the dashboard's month and marks days with events. They come from evolution-data-server, which syncs the accounts you add in GNOME Online Accounts (Google, Nextcloud, Microsoft and others); sign-in and tokens stay with GNOME and its keyring. Open "Online Accounts", add an account with Calendar switched on, and events show up within ten minutes.
 
 </details>
@@ -385,6 +406,7 @@ Each monitor's layout starts from a preset and changes only what you set:
 | Keybind editor, settings, wallpaper, colors, app theming, calendar | ✅ built, tested in the preview |
 | Layouts, field kit, dock, visualizer | ✅ built, tested in the preview |
 | Boot theme | ✅ built, tested in a VM |
+| Idle chain, consoles (MIX, LINKS, OPTICS, ONI), recording, weather, emoji/window search | ✅ built, tested in the preview (audio, Bluetooth, DDC and recording need real hardware) |
 | Lock with a real password, keybinds, app theming, layouts on a real session | ⬜ not yet |
 | Hyprland backend | ⬜ basic only |
 

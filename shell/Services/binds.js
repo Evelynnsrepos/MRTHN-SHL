@@ -23,7 +23,17 @@ var ACTIONS = [
     { id: "volumeUp",      label: "Volume up",             args: ["volume", "up"],             def: "" },
     { id: "volumeDown",    label: "Volume down",           args: ["volume", "down"],           def: "" },
     { id: "mute",          label: "Mute",                  args: ["volume", "mute"],           def: "" },
-    { id: "micMute",       label: "Mute microphone",       args: ["volume", "mic"],            def: "Mod+Shift+M" }
+    { id: "micMute",       label: "Mute microphone",       args: ["volume", "mic"],            def: "Mod+Shift+M" },
+    { id: "oni",           label: "ONI",                   args: ["oni"],                      def: "Mod+F1" },
+    { id: "mixer",         label: "Audio mixer",           args: ["mixer"],                    def: "Mod+F4" },
+    { id: "links",         label: "Bluetooth + VPN",       args: ["links"],                    def: "Mod+F5" },
+    { id: "optics",        label: "Display + idle",        args: ["optics"],                   def: "Mod+F6" },
+    { id: "record",        label: "Record screen",         args: ["record"],                   def: "Mod+Ctrl+R" },
+    { id: "replay",        label: "Save replay",           args: ["replay"],                   def: "Mod+Ctrl+Shift+R" },
+    { id: "nightLight",    label: "Night light",           args: ["night", "toggle"],          def: "" },
+    { id: "keepAwake",     label: "Keep awake",            args: ["idle", "wake"],             def: "" },
+    { id: "brightUp",      label: "Brightness up",         args: ["brightness", "up", ""],        def: "" },
+    { id: "brightDown",    label: "Brightness down",       args: ["brightness", "down", ""],      def: "" }
 ];
 
 var MODIFIERS = ["Mod", "Super", "Ctrl", "Alt", "Shift"];

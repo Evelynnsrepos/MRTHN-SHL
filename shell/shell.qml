@@ -19,6 +19,10 @@ import qs.Keybinds
 import qs.Settings
 import qs.AppTheme
 import qs.Alert
+import qs.Mixer
+import qs.Links
+import qs.Optics
+import qs.Oni
 
 // MRTHN-SHL: the layout from config.json on every monitor (edges, sidebar, dock, desktop widgets), notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -37,6 +41,10 @@ ShellRoot {
         property var clipboard: clipPanel
         property var picker: picker
         property var settings: settingsPanel
+        property var mixer: mixerPanel
+        property var links: linksPanel
+        property var optics: opticsPanel
+        property var oni: oniPanel
         property bool desktopEdit: false
     }
     Variants {
@@ -60,7 +68,14 @@ ShellRoot {
     SettingsPanel { id: settingsPanel; panels: panels }
     Boot {}
     Breaking {}
+    Mixer { id: mixerPanel }
+    Links { id: linksPanel }
+    Optics { id: opticsPanel }
+    OniPanel { id: oniPanel }
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
+    // starts the idle chain + sleep watcher, the night light, the replay buffer and weather
+    Binding { target: Idle; property: "locked"; value: lockScreen.locked }
+    readonly property var services: [Display.nightOn, Record.replaying, Weather.enabled]
 
     LazyLoader {
         active: root.labOpen
@@ -119,6 +134,32 @@ ShellRoot {
             else return "usage: volume up|down|mute|mic";
             return "ok";
         }
+        function mixer(): void { mixerPanel.toggle(); }
+        function links(): void { linksPanel.toggle(); }
+        function optics(): void { opticsPanel.toggle(); }
+        function oni(): void { oniPanel.toggle(); }
+        // ask ONI from a script or keybind; the answer shows in the ONI console
+        function ask(question: string): string { if (!Oni.ask(question)) return "refused: " + (Oni.log.length ? Oni.log[Oni.log.length - 1].content : "busy"); oniPanel.open = true; return "ok"; }
+        function idle(action: string): string {
+            if (action === "wake") Idle.keepAwake = !Idle.keepAwake;
+            else if (action === "screensoff") Idle.act("screensOff");
+            else if (action !== "status") return "usage: idle wake|screensoff|status";
+            return JSON.stringify({ state: Idle.state, keepAwake: Idle.keepAwake, media: Idle.mediaPlaying, fullscreen: Idle.fullscreen, stages: Idle.stages, lastAction: Idle.lastAction });
+        }
+        function night(mode: string): string {
+            if (mode === "toggle") return Display.setNight(Config.fileConfig.nightLight.mode === "off" ? "on" : "off") ? "ok" : "?";
+            return Display.setNight(mode) ? "ok" : "usage: night off|on|schedule|toggle";
+        }
+        // brightness up|down [output|all]; no output = the focused monitor
+        function brightness(action: string, output: string): string {
+            if (!Config.fileConfig.brightness.ddc) return "off: turn on monitor brightness (DDC) in settings";
+            const dir = action === "up" ? 1 : action === "down" ? -1 : 0;
+            if (!dir) return "usage: brightness up|down [output|all]";
+            if (output === "all") { Display.stepAll(dir); return "ok"; }
+            return Display.step(output, dir) ? "ok" : "unknown or unread monitor";
+        }
+        function record(): string { return Record.toggle(); }
+        function replay(): string { return Record.saveReplay(); }
         function perf(action: string): string {
             if (action === "start") { Perf.start(); return "started"; }
             if (action === "stop") { Perf.stop(); return "stopped"; }
@@ -130,7 +171,7 @@ ShellRoot {
         function wallpaper(path: string): string { return Config.setWallpaper(path) ? "ok" : "usage: wallpaper /absolute/path/to/image"; }
         function intensity(level: string): string { return Config.setIntensity(level) ? "ok" : "unknown intensity; one of " + Config.intensities.join(", "); }
         function status(): string {
-            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off", appTheme: AppTheme.status, appThemeByHand: AppTheme.manual, calendar: Calendar.enabled ? (Calendar.error || Calendar.events.length) : "off" });
+            return JSON.stringify({ pid: Quickshell.processId, compositor: Compositor.kind, linked: Compositor.connected, channel: Config.channel, colors: Config.colorSource, wallpaper: Config.wallpaper, intensity: Config.intensity, warnings: Config.warnings, notifications: Notifs.history.length, dnd: Notifs.dnd, locked: lockScreen.locked, clipboard: Clipboard.enabled ? Clipboard.entries.length : "off", appTheme: AppTheme.status, appThemeByHand: AppTheme.manual, calendar: Calendar.enabled ? (Calendar.error || Calendar.events.length) : "off", idle: Idle.state, night: Config.fileConfig.nightLight.mode, ddc: Display.outputs, recording: Record.recording, replay: Record.replaying, weather: Weather.enabled ? (Weather.error || (Weather.now ? Weather.now.temp + Weather.unit : "…")) : "off", oni: Oni.cfg.enabled ? Oni.cfg.provider : "off" });
         }
     }
 }

@@ -6,11 +6,26 @@ import qs.Theme
 import qs.Services
 import qs.Components
 import qs.Effects
+import "../Services/features.js" as FeaturesJs
 
 // Notification history panel on the right edge of the focused monitor. Esc or the bar chip closes it.
 PanelWindow {
     id: root
     property bool open: false
+    // grouped: a header per app (newest app first), its newest message, the rest when expanded
+    property var expanded: ({})
+    readonly property bool grouped: Config.fileConfig.notifs.group
+    readonly property var rows: {
+        if (!grouped) return Notifs.history.map(n => Object.assign({ kind: "card", key: "n" + n.id }, n));
+        const out = [];
+        FeaturesJs.groupHistory(Notifs.history).forEach(g => {
+            const open = !!expanded[g.app];
+            out.push({ kind: "head", key: "h" + g.app, app: g.app, count: g.items.length, open: open, ids: g.items.map(n => n.id) });
+            (open ? g.items : g.items.slice(0, 1)).forEach(n => out.push(Object.assign({ kind: "card", key: "n" + n.id }, n)));
+        });
+        return out;
+    }
+    function toggleGroup(app) { const e = Object.assign({}, expanded); e[app] = !e[app]; expanded = e; }
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
     visible: open || dissolve.progress > 0
     anchors { top: true; right: true; bottom: true }
@@ -63,11 +78,33 @@ PanelWindow {
                     Layout.fillHeight: true
                     clip: true
                     spacing: 8
-                    model: ScriptModel { values: Notifs.history; objectProp: "id" }
+                    model: ScriptModel { values: root.rows; objectProp: "key" }
                     boundsBehavior: Flickable.StopAtBounds
-                    delegate: NotificationCard {
+                    delegate: Item {
                         required property var modelData
                         width: ListView.view.width
+                        implicitHeight: modelData.kind === "head" ? head.implicitHeight : card.implicitHeight
+                        // group header: app, count, expand / clear the group
+                        Rectangle {
+                            id: head
+                            visible: parent.modelData.kind === "head"
+                            width: parent.width
+                            implicitHeight: visible ? 26 : 0
+                            color: Qt.alpha(Theme.main, 0.1)
+                            Rectangle { width: 3; height: parent.height; color: Theme.main }
+                            MText { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 150; raw: (head.parent.modelData.app || "").toUpperCase() + " // " + String(head.parent.modelData.count || 0).padStart(2, "0"); maxLength: 60; font.family: Theme.micro; color: Theme.main }
+                            Row {
+                                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                                spacing: 4
+                                Chip { visible: (head.parent.modelData.count || 0) > 1; label: head.parent.modelData.open ? "FOLD" : "ALL " + head.parent.modelData.count; onClicked: root.toggleGroup(head.parent.modelData.app) }
+                                Chip { label: "CLEAR"; onClicked: (head.parent.modelData.ids || []).forEach(id => Notifs.remove(id)) }
+                            }
+                        }
+                    NotificationCard {
+                        id: card
+                        readonly property var modelData: parent.modelData
+                        visible: modelData.kind === "card"
+                        width: parent.width
                         app: modelData.app
                         summary: modelData.summary
                         body: modelData.body
@@ -77,6 +114,7 @@ PanelWindow {
                         icon: modelData.icon
                         showTime: true
                         onCloseRequested: Notifs.remove(modelData.id)
+                    }
                     }
 
                     MText {
