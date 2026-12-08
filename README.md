@@ -34,10 +34,6 @@ It is a fan-made, unofficial project. It contains no Bungie or Marathon logos, n
 Every monitor picks a preset (`frame`, `bar`, `dock`, `sidebar`, `vertical`, `none`) and can change each edge: band, bar, floating, islands or nothing, with its own widgets in start/center/end slots. Optional sidebar, dock and desktop widgets.
 
 </td>
-<td width="50%"><img src="docs/media/layouts.jpg" alt="Bar, sidebar and dock layout"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/media/desktop-kit.jpg" alt="Field kit widgets on the desktop"></td>
 <td width="50%" valign="top">
 
 **▍FIELD KIT**<br>
