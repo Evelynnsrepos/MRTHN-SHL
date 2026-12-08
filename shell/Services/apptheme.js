@@ -120,6 +120,20 @@ function spicetifyIni(t) {
     return ["; " + HEAD, "[mrthn]"].concat(k.map(function (p) { return p[0] + " = " + fmt(p[1], "hex_stripped"); })).join("\n") + "\n";
 }
 
+// Noctalia v5's config.toml -> its user templates: [{ input, output, hook }], "~/" expanded against `home`.
+// Reads only [theme.templates.user.<name>] tables and their plain "..." string values.
+function noctaliaTemplates(text, home) {
+    var out = [], cur = null;
+    var path = function (v) { return v.indexOf("~/") === 0 ? home + v.slice(1) : v; };
+    (text || "").split("\n").forEach(function (l) {
+        var sec = /^\s*\[([^\]]+)\]\s*(#.*)?$/.exec(l);
+        if (sec) { cur = /^theme\.templates\.user\.[\w-]+$/.test(sec[1].trim()) ? {} : null; if (cur) out.push(cur); return; }
+        var kv = cur && /^\s*(input_path|output_path|post_hook)\s*=\s*"((?:[^"\\]|\\.)*)"\s*(#.*)?$/.exec(l);
+        if (kv) cur[{ input_path: "input", output_path: "output", post_hook: "hook" }[kv[1]]] = kv[1] === "post_hook" ? kv[2] : path(kv[2]);
+    });
+    return out.filter(function (t) { return t.input && t.output && t.output.charAt(0) === "/"; });
+}
+
 function ansiLines(t, sep, keyN, keyB, strip) {
     var order = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"], out = [];
     order.forEach(function (k, i) { out.push(keyN(i) + sep + fmt(t["terminal_normal_" + k], strip ? "hex_stripped" : "hex")); });

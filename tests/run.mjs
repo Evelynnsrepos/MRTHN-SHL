@@ -394,6 +394,18 @@ test("apptheme: Spotify scheme and CSS @import placement", () => {
     assert.equal(two, '@import url("x.css");\n' + imp + "\n#a { color: red }\n");
     assert.equal(app.ensureFootInclude(two, imp, re), null);
 });
+test("apptheme: Noctalia user templates are read from its config", () => {
+    const toml = '[theme]\nmode = "dark"\n[theme.templates.user.kv]\ninput_path = "~/r/KMaterial.kvconfig"\noutput_path = "~/.config/Kvantum/KMaterial/KMaterial.kvconfig"\n\n' +
+        '[theme.templates.user.icons]\ninput_path = "~/r/colors.sh.template"\noutput_path = "~/.cache/k/c.sh"\npost_hook = "bash ~/r/build-icons.sh"  # rebuild\n' +
+        '[theme.templates.user.broken]\ninput_path = "x"\n[plugins]\noutput_path = "/nope"\n';
+    assert.deepEqual(app.noctaliaTemplates(toml, "/home/e"), [
+        { input: "/home/e/r/KMaterial.kvconfig", output: "/home/e/.config/Kvantum/KMaterial/KMaterial.kvconfig" },
+        { input: "/home/e/r/colors.sh.template", output: "/home/e/.cache/k/c.sh", hook: "bash ~/r/build-icons.sh" }]);
+    assert.deepEqual(app.noctaliaTemplates("", "/h"), []);
+    // her real templates only use colors we have
+    const t = app.tokens({ bg: "#050507", main: "#7FD400", accent: "#F2F2EE", ink: "#F2F2EE", alarm: "#FF2A1F" }).tokens;
+    assert.doesNotMatch(app.render(readFileSync(new URL("yazi-flavor.toml", tplDir), "utf8"), t), /\{\{\s*colors/);
+});
 test("apptheme: INI merge sets keys in place, adds what is missing, leaves the rest", () => {
     const kg = "[General]\nfont=Inter,10\nColorScheme=Noctalia\n\n[Colors:View]\nBackgroundNormal=1,2,3\n# mine\nCustom=keep\n\n[Icons]\nTheme=Papirus\n";
     const out = app.iniMerge(kg, { General: { ColorScheme: "MRTHN" }, "Colors:View": { BackgroundNormal: "5,5,7", ForegroundNormal: "242,242,238" }, "Colors:Window": { BackgroundNormal: "5,5,7" } });

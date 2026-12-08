@@ -155,6 +155,8 @@ and hooks each app up once, with a line that points there:
 | Zen Browser and Firefox (native or Flatpak) | `chrome/mrthn-userChrome.css` and `mrthn-userContent.css` in every profile, an `@import` at the top of `userChrome.css`/`userContent.css`, and `user.js` turns on `toolkit.legacyUserProfileCustomizations.stylesheets`. Needs a restart; set Website appearance to Auto for sites to follow light/dark |
 | Vivaldi | `theme/vivaldi/mrthn.css` overrides Vivaldi's theme colors. Once: allow CSS modifications in `vivaldi://experiments`, then pick that folder under Settings > Appearance > Custom UI Modifications and restart |
 | Kate / KWrite | an editor color theme `MRTHN.theme` in `~/.local/share/org.kde.syntax-highlighting/themes/` (only if that folder exists), and `katerc` is set to use it. Reopen Kate to see it |
+| Your Noctalia user templates (e.g. KMaterial's Kvantum, Kate and icon colors, mpv's uosc) | every `[theme.templates.user.*]` in `~/.config/noctalia/config.toml` is rendered with the shell's colors into its `output_path`, exactly where Noctalia writes it (even inside a dotfiles folder), and its `post_hook` runs when the file changed. So these apps follow whichever shell you logged into. If a Kate theme is among them, Kate is set to that theme instead of `MRTHN` |
+| yazi | the `noctalia` flavor (`~/.config/yazi/flavors/noctalia.yazi/flavor.toml`, which Noctalia v5 no longer writes) is refilled with the shell's colors; the old file is kept once as `.mrthn-bak` |
 | niri borders and focus ring | writes `~/.config/mrthn-shl/colors.kdl`; add `include optional=true "~/.config/mrthn-shl/colors.kdl"` to your niri config yourself |
 
 Safety: the first time the shell edits one of your files it keeps a copy next to it as `<file>.mrthn-bak`; the

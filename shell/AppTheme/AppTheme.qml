@@ -65,7 +65,14 @@ Singleton {
         ].concat(zenProfiles.reduce((a, z) => a.concat([
             { id: browser(z),       path: z + "/chrome/mrthn-userChrome.css",  when: "",       tpl: "zen-userChrome.css" },
             { id: browser(z) + "2", path: z + "/chrome/mrthn-userContent.css", when: "",       tpl: "zen-userContent.css" }
-        ]), []));
+        ]), [])).concat(nocTemplates.map(n => (
+            // `noc`: a file Noctalia generates from your own template, refilled with our colors while this shell runs.
+            // It may sit in a dotfiles folder: that is where Noctalia writes it too.
+            { id: "noctalia", path: n.output, noc: true, input: n.input, hook: n.hook }
+        ))).concat([
+            // Noctalia v5 no longer writes the yazi flavor, so this one is ours (backed up once)
+            { id: "yazi",   path: c + "/yazi/flavors/noctalia.yazi/flavor.toml", when: c + "/yazi/flavors/noctalia.yazi", noc: true, bak: true, tpl: "yazi-flavor.toml" }
+        ]);
     }
     // Edits to your config files. `create`: may create the file when it is missing.
     readonly property var hooks: {
@@ -110,6 +117,7 @@ Singleton {
     // Zen and Firefox (native or Flatpak) profiles: every folder with a prefs.js. Both read the same
     // userChrome/userContent files; the Zen-only variables in them do nothing in Firefox.
     property var zenProfiles: []
+    property var nocTemplates: []      // [theme.templates.user.*] of Noctalia v5's config.toml
     readonly property var zenRoots: [home + "/.zen", home + "/.var/app/app.zen_browser.zen/.zen",
         home + "/.mozilla/firefox", cfg + "/mozilla/firefox", home + "/.var/app/org.mozilla.firefox/.mozilla/firefox"]
     function browser(profile) { return profile.indexOf("/.zen/") >= 0 ? "zen" : "firefox"; }
@@ -122,13 +130,17 @@ Singleton {
     function run() {
         if (!enabled || probe.running || zenScan.running) { if (enabled) debounce.restart(); return; }
         status = "WORKING";
+        const nc = hookFile.createObject(root, { path: cfg + "/noctalia/config.toml" });
+        nocTemplates = AppJs.noctaliaTemplates(nc.text(), home);
+        nc.destroy();
         zenScan.running = true;
     }
     function probeNow() {
         const args = ["sh", "-c", probeScript, "probe", home];
         const dirOf = p => p.replace(/\/[^/]*$/, "");
         outputs.forEach(o => {
-            if (o.any) args.push("x:" + o.when, "mx:" + dirOf(o.path));
+            if (o.noc) args.push("x:" + (o.when || "/"), (o.bak ? "nb:" : "n:") + o.path);
+            else if (o.any) args.push("x:" + o.when, "mx:" + dirOf(o.path));
             else args.push(o.when ? "d:" + o.when : "mk:" + dirOf(o.path));
         });
         hooks.forEach(h => args.push((h.kind === "hint" ? "r:" : "f:") + h.path));
@@ -147,6 +159,8 @@ Singleton {
         'd:*) [ -d "$p" ] && own "$p" && echo "dir $p";; ' +
         'x:*) ok=; [ -e "$p" ] && ok=1 && echo "dir $p";; ' +
         'mx:*) [ -n "$ok" ] && mkdir -p -- "$p" && own "$p" && echo "dir $p";; ' +
+        // a Noctalia-generated file: its folder may be a dotfiles link (Noctalia writes there too); nb: backs it up once
+        'n:*|nb:*) d="$(dirname -- "$p")"; [ -n "$ok" ] && mkdir -p -- "$d" && { [ "${a%%:*}" = n ] || [ ! -f "$p" ] || [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; } && echo "noc $p";; ' +
         'r:*) [ -f "$p" ] && echo "hint $p";; ' +
         'f:*) if [ -L "$p" ] || ! own "$p"; then [ -d "$(dirname -- "$p")" ] && echo "link $p"; elif [ -e "$p" ] && [ ! -w "$p" ]; then echo "ro $p"; ' +
         'elif [ -f "$p" ]; then [ -e "$p.mrthn-bak" ] || cp -p -- "$p" "$p.mrthn-bak"; echo "file:$(wc -c < "$p") $p"; ' +
@@ -167,14 +181,33 @@ Singleton {
             if (i < 0) return;
             const kind = l.slice(0, i), p = l.slice(i + 1);
             if (kind === "dir") dirs[p] = true;
+            else if (kind === "noc") files[p] = "noc";
             else if (kind.indexOf("file:") === 0) { files[p] = "file"; sizes[p] = parseInt(kind.slice(5)) || 0; }
             else files[p] = kind;
         });
         const cur = Theme.current;
         const r = AppJs.tokens({ bg: cur.bg, main: cur.main, accent: cur.accent, ink: cur.ink, alarm: String(Theme.alarm) });
-        const t = r.tokens, done = [], miss = [];
-        let kdeText = "";
+        const t = r.tokens, done = [], miss = [], runHooks = [];
+        let kdeText = "", kateName = "";
         outputs.forEach((o, i) => {
+            if (o.noc) {
+                if (files[o.path] !== "noc") return;
+                try {
+                    let tpl = o.tpl ? templates.objectAt(tplIndex(o.tpl)).text() : "";
+                    if (o.input) { const iv = hookFile.createObject(root, { path: o.input }); tpl = iv.text(); iv.destroy(); }
+                    if (!tpl) { console.warn("[apptheme] empty or unreadable template", o.input || o.tpl); return; }
+                    const text = AppJs.render(tpl, t);
+                    const ov = hookFile.createObject(root, { path: o.path });
+                    live.push(ov);
+                    const km = /\/org\.kde\.syntax-highlighting\/themes\/[^/]+$/.test(o.path) && /"name"\s*:\s*"([^"]+)"/.exec(text);
+                    if (km) kateName = km[1];
+                    done.push(o.id);
+                    if (ov.text() === text) return;                          // unchanged: no write, no hook
+                    ov.setText(text);
+                    if (o.hook) runHooks.push(o.hook);
+                } catch (e) { console.warn("[apptheme]", o.path, e); }
+                return;
+            }
             const dir = o.when || o.path.replace(/\/[^/]*$/, "");
             if (!dirs[dir] || (o.any && !dirs[o.path.replace(/\/[^/]*$/, "")])) return;
             let text;
@@ -206,7 +239,7 @@ Singleton {
             if (h.kind === "line") next = AppJs.ensureLine(old, h.line);
             else if (h.kind === "foot") next = AppJs.ensureFootInclude(old, h.line);
             else if (h.kind === "css") next = AppJs.ensureFootInclude(old, h.line, /^\s*@import\b/);   // @import only works before other rules
-            else if (h.kind === "ini") next = AppJs.iniMerge(old, h.sets);
+            else if (h.kind === "ini") next = AppJs.iniMerge(old, h.id === "kate" && kateName ? { "KTextEditor Renderer": { "Auto Color Theme Selection": "false", "Color Theme": kateName } } : h.sets);
             else if (h.kind === "qt") next = AppJs.iniMerge(old, { Appearance: { color_scheme_path: h.scheme, custom_palette: "true" } });
             else if (h.kind === "kde") next = AppJs.iniMerge(old, AppJs.iniParse(kdeText));
             if (next !== null) fv.setText(next);
@@ -223,6 +256,8 @@ Singleton {
                 done.indexOf("spotify") >= 0 ? cfg + "/spicetify/config-xpui.ini" : ""];
             modeSent = true;
             lastDark = r.dark;
+            // the post_hook lines from your Noctalia config (e.g. rebuilding the KMaterial icons), as Noctalia runs them
+            hookRun.command = runHooks.length ? ["sh", "-c", 'for h; do sh -c "$h" >/dev/null 2>&1; done; true', "hooks"].concat(runHooks) : [];
             notifyDelay.restart();          // after the writes above have landed
         }
     }
@@ -236,11 +271,12 @@ Singleton {
         '[ -n "$4" ] && gsettings set org.gnome.desktop.interface color-scheme "$4" 2>/dev/null; ' +
         // Spotify only picks up new colors through spicetify refresh (seen after a reload or restart), and only when our theme is the chosen one
         '[ -n "$5" ] && grep -q "^current_theme *= *MRTHN *$" "$5" 2>/dev/null && command -v spicetify >/dev/null && spicetify refresh >/dev/null 2>&1; true'
-    Timer { id: notifyDelay; interval: 300; onTriggered: notify.running = true }
+    Timer { id: notifyDelay; interval: 300; onTriggered: { notify.running = true; if (hookRun.command.length && !hookRun.running) hookRun.running = true; } }
+    Process { id: hookRun }
     Process { id: notify }
 
     readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
-                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme"]
+                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme", "yazi-flavor.toml"]
     Instantiator {
         id: templates
         model: root.tplNames
