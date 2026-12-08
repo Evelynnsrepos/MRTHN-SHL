@@ -5,7 +5,7 @@ import qs.Theme
 import qs.Effects
 
 // "YR 2026 21:14" with rolling digits. Options: format (Qt date format for the prefix, "" hides it),
-// seconds (bool). On a vertical edge: hours over minutes.
+// seconds (bool). On a vertical edge: hours over minutes. Click opens the dashboard (calendar).
 WidgetBase {
     id: root
     readonly property string prefix: opt("format", "'YR' yyyy")
@@ -33,4 +33,5 @@ WidgetBase {
         Roll { value: Qt.formatDateTime(clk.date, "mm"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: Theme.main }
     }
     Connections { target: root.frame; function onPerfTick() { yr.play(); } }
+    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.panels && root.panels.dashboard) root.panels.dashboard.toggle() }
 }

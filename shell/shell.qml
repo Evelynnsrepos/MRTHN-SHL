@@ -41,6 +41,7 @@ ShellRoot {
         property var clipboard: clipPanel
         property var picker: picker
         property var settings: settingsPanel
+        property var keybinds: keybindPanel
         property var mixer: mixerPanel
         property var links: linksPanel
         property var optics: opticsPanel

@@ -4,7 +4,7 @@
 // Config validation: the file is user data, never code. Anything unknown or wrong falls back to defaults.
 
 var VERSION = 1;
-var CHANNELS = ["RED", "LIME", "UPLINK", "SIGNAL", "VOX", "NEURO"];
+var CHANNELS = ["RED", "LIME", "UPLINK", "SIGNAL", "VOX", "NEURO", "CYBERACME", "NUCALORIC", "TRAXUS", "MIDA", "ARACHNE", "SEKIGUCHI"];
 var INTENSITIES = ["full", "calm", "off"];
 var SOURCES = ["channel", "wallpaper"];
 var COLOR_KEYS = ["bg", "main", "accent", "ink", "alarm"];
@@ -15,7 +15,7 @@ function validPath(p) { return typeof p === "string" && p.length > 0 && p.length
 function defaults() {
     var f = FeaturesJs.defaults();
     return { version: VERSION, channel: "LIME", intensity: "full", clipboard: false, terminal: "",
-             background: false, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
+             background: true, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" },
              layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults(),
              idle: f.idle, nightLight: f.nightLight, brightness: f.brightness, gameMode: f.gameMode, audio: f.audio,

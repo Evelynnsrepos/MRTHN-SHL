@@ -15,7 +15,7 @@ var WIDGETS = {
     launcher: "LauncherButton", media: "Media", clock: "Clock", date: "DateText", tray: "Tray",
     volume: "Volume", mic: "Mic", network: "Network", bluetooth: "BluetoothChip", battery: "Battery",
     keyboard: "Keyboard", cpu: "Cpu", ram: "Ram", notifications: "NotifCount", dnd: "Dnd",
-    dashboard: "DashButton", settings: "SettingsButton", idleInhibit: "IdleInhibit", clipboard: "ClipButton",
+    dashboard: "DashButton", settings: "SettingsButton", keys: "KeysButton", calendar: "CalendarButton", idleInhibit: "IdleInhibit", clipboard: "ClipButton",
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
     target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
@@ -39,7 +39,7 @@ var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function frameEdges() {
     return {
-        top: edge("band", 30, { start: ["codes"], center: [{ id: "visualizer", style: "bars", width: 220 }], end: ["tray", "keyboard", "volume", "mic", "notifications", "dashboard", "power"] }),
+        top: edge("band", 30, { start: ["codes"], center: [{ id: "visualizer", style: "bars", width: 220 }], end: ["tray", "keyboard", "volume", "mic", "notifications", "clock", "calendar", "dashboard", "settings", "keys", "power"] }),
         bottom: edge("band", 30, { start: ["counts"], center: ["windowTitle"], end: ["clock"] }),
         left: edge("band", 46, { start: ["workspaces"], end: ["workspaceName"] }),
         right: edge("band", 30, { center: [{ id: "label", text: "SECURE LINE // 加密线路" }] })
@@ -57,7 +57,7 @@ var PRESETS = {
         bottom: none(), left: none(), right: none() },
         dock: (function () { var d = clone(DOCK_OFF); d.mode = "always"; return d; })() },
     sidebar: { corners: true, dock: DOCK_OFF, edges: (function () {
-        var e = frameEdges(); e.right = none(); e.top.end = ["tray", "keyboard", "mic", "dashboard", "power"]; return e; })(),
+        var e = frameEdges(); e.right = none(); e.top.end = ["tray", "keyboard", "mic", "clock", "calendar", "dashboard", "settings", "keys", "power"]; return e; })(),
         sidebar: (function () { var s = clone(SIDEBAR_OFF); s.mode = "pinned"; return s; })() },
     vertical: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         left: edge("bar", 44, { start: ["launcher", "workspaces"], center: ["taskbar"], end: ["tray", "volume", "network", "notifications", "clock", "power"] }),

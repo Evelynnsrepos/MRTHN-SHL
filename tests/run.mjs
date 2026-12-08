@@ -328,7 +328,7 @@ test("config: settings screen changes are re-validated before writing", () => {
     assert.equal(r.config.colors.main, "#112233");
     assert.equal(r.config.colors.accent, "#ABCDEF");
     assert.equal(r.config.colors.bg, "");                  // refused, with a warning
-    assert.equal(r.config.background, false);
+    assert.equal(r.config.background, true);               // refused, back to the default (the shell draws the wallpaper)
     assert.equal(r.warnings.length, 2);
     assert.equal(config.parse(config.serialize(r.config)).config.colors.accent, "#ABCDEF");   // round trip
     assert.equal(base.intensity, "full");                  // input not mutated
@@ -641,6 +641,9 @@ test("launcher modes", () => {
     assert.equal(launcher.mode(">fire"), "windows");
     assert.ok(launcher.emoji("party", 6).some(e => e.char === "🎉"));
     assert.equal(launcher.windows([{ id: 4, title: "Steam", appId: "steam" }, { id: 5, title: "Zen", appId: "zen" }], "ste", 6)[0].id, 4);
+});
+test("faction channels are valid", () => {
+    ["CYBERACME", "NUCALORIC", "TRAXUS", "MIDA", "ARACHNE", "SEKIGUCHI"].forEach(c => assert.equal(config.validate({ channel: c }).config.channel, c));
 });
 test("history grouping", () => {
     const g = feat.groupHistory([{ id: 3, app: "Discord" }, { id: 2, app: "Steam" }, { id: 1, app: "Discord" }]);

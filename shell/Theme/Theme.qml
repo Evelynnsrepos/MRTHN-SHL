@@ -21,7 +21,14 @@ Singleton {
         UPLINK: { bg: "#06082A",      main: palette.blue,   accent: palette.green,  ink: palette.paper },
         SIGNAL: { bg: palette.yellow, main: palette.red,    accent: palette.void,   ink: palette.void },
         VOX:    { bg: palette.pink,   main: palette.yellow, accent: palette.void,   ink: palette.void },
-        NEURO:  { bg: palette.void,   main: palette.violet, accent: palette.cyan,   ink: palette.paper }
+        NEURO:  { bg: palette.void,   main: palette.violet, accent: palette.cyan,   ink: palette.paper },
+        // faction schemes: original palettes inspired by the game's six factions
+        CYBERACME: { bg: "#07090A", main: "#D7FF1F", accent: "#36E6D4", ink: palette.paper },
+        NUCALORIC: { bg: "#0C0610", main: "#FF3D9A", accent: "#FFE9C7", ink: palette.paper },
+        TRAXUS:    { bg: "#0B0A08", main: "#FF6B1A", accent: "#9FB3C8", ink: palette.paper },
+        MIDA:      { bg: "#0A0505", main: "#F2213B", accent: palette.paper, ink: palette.paper },
+        ARACHNE:   { bg: "#08050C", main: "#B04CFF", accent: "#FF2A1F", ink: palette.paper },
+        SEKIGUCHI: { bg: "#F1F3EF", main: "#0FA89A", accent: "#E8476F", ink: "#0B1110" }
     })
 
     // Where colors come from, in order: a color pinned in config.json, then the wallpaper (when

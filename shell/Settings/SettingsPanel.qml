@@ -195,7 +195,7 @@ PanelWindow {
         const r = rows[current];
         if (r.kind === "choice") step(1);
         else if (r.kind === "bool") write(r, !value(r));
-        else if (r.kind === "wallpaper") { mode = "pick"; pickIndex = 0; title.play(); }
+        else if (r.kind === "wallpaper") { mode = "pick"; pickIndex = Math.max(0, wallFiles.indexOf("file://" + Config.wallpaper)); title.play(); }
         else if (r.kind === "widgets") { mode = "list"; listIndex = 0; title.play(); }
         else { mode = "edit"; buffer = String(value(r) ?? "") || (r.kind === "color" ? "#" : ""); fresh = !!value(r); title.play(); }
     }
@@ -237,7 +237,11 @@ PanelWindow {
         if (wallFiles.count === 0) return;
         const p = wallFiles.get(pickIndex, "filePath");
         mode = "";
-        write(rows[current], p);
+        // picking a wallpaper means "show it": turn on drawing too (it is off when another tool owned the desktop)
+        const w = Config.save({ colors: { wallpaper: p }, background: true });
+        flash = w.length ? "REFUSED // " + w[0].toUpperCase() : "SAVED // WALLPAPER → " + p.split("/").pop().toUpperCase();
+        cut.cut(2);
+        rowHit();
     }
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
@@ -594,6 +598,32 @@ PanelWindow {
                 font.family: Theme.micro
                 color: Qt.alpha(Theme.ink, 0.6)
             }
+            // the colors this image would give (colors from wallpaper), for the selected or hovered tile
+            ColorQuantizer {
+                id: previewQ
+                source: root.mode === "pick" && wallFiles.count ? "file://" + String(wallFiles.get(root.pickIndex, "filePath")).split("/").map(encodeURIComponent).join("/") : ""
+                depth: 4
+                rescaleSize: 128
+            }
+            Row {
+                readonly property var pal: PaletteJs.fromSwatches(previewQ.colors)
+                anchors { right: parent.right; top: parent.top }
+                spacing: 6
+                MText { anchors.verticalCenter: parent.verticalCenter; text: Config.colorSource === "wallpaper" ? "COLORS //" : "COLORS IF FROM WALLPAPER //"; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.6) }
+                Repeater {
+                    model: ["bg", "main", "accent", "ink"]
+                    Column {
+                        required property string modelData
+                        spacing: 2
+                        Rectangle {
+                            width: 46; height: 28
+                            color: parent.parent.pal ? parent.parent.pal[parent.modelData] : "transparent"
+                            border.color: Qt.alpha(Theme.ink, 0.4)
+                        }
+                        MText { text: parent.modelData.toUpperCase(); font.family: Theme.micro; font.pixelSize: 9; color: Qt.alpha(Theme.ink, 0.6) }
+                    }
+                }
+            }
             MText {
                 visible: wallFiles.count === 0
                 anchors.centerIn: parent
@@ -611,6 +641,8 @@ PanelWindow {
                 model: wallFiles
                 currentIndex: root.pickIndex
                 highlightFollowsCurrentItem: false
+                // keep the keyboard selection on screen
+                onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
                 delegate: Item {
                     id: tile
                     required property int index
@@ -642,6 +674,9 @@ PanelWindow {
                     }
                     MouseArea {
                         anchors.fill: parent
+                        hoverEnabled: true
+                        // hovering selects, so the color preview follows the pointer too
+                        onPositionChanged: root.pickIndex = tile.index
                         onClicked: { if (tile.sel) root.pickWallpaper(); else root.pickIndex = tile.index; }
                     }
                 }
