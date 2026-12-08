@@ -30,6 +30,12 @@ ShellRoot {
     property bool labOpen: false
     readonly property string appTheme: AppTheme.status   // starts the app-theming service
 
+    // one screen at a time: opening a panel closes the others, so one Esc is always enough
+    function solo(keep) {
+        for (const p of [historyPanel, launcherPanel, powerMenu, overviewPanel, dashboardPanel, clipPanel, keybindPanel, settingsPanel, mixerPanel, linksPanel, opticsPanel, oniPanel])
+            if (p !== keep && p.open) p.open = false;
+    }
+
     Backdrop {}
     // what edge and desktop widgets can open
     QtObject {
@@ -55,24 +61,24 @@ ShellRoot {
     }
 
     Popups { held: dashboardPanel.open }
-    History { id: historyPanel }
+    History { id: historyPanel; onOpenChanged: if (open) root.solo(historyPanel) }
     Osd {}
-    Launcher { id: launcherPanel }
-    PowerMenu { id: powerMenu }
+    Launcher { id: launcherPanel; onOpenChanged: if (open) root.solo(launcherPanel) }
+    PowerMenu { id: powerMenu; onOpenChanged: if (open) root.solo(powerMenu) }
     LockScreen { id: lockScreen }
-    Overview { id: overviewPanel }
-    Dashboard { id: dashboardPanel }
+    Overview { id: overviewPanel; onOpenChanged: if (open) root.solo(overviewPanel) }
+    Dashboard { id: dashboardPanel; onOpenChanged: if (open) root.solo(dashboardPanel) }
     AreaPicker { id: picker }
-    ClipPanel { id: clipPanel }
+    ClipPanel { id: clipPanel; onOpenChanged: if (open) root.solo(clipPanel) }
     PolkitPrompt {}
-    KeybindPanel { id: keybindPanel }
-    SettingsPanel { id: settingsPanel; panels: panels }
+    KeybindPanel { id: keybindPanel; onOpenChanged: if (open) root.solo(keybindPanel) }
+    SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: panels }
     Boot {}
     Breaking {}
-    Mixer { id: mixerPanel }
-    Links { id: linksPanel }
-    Optics { id: opticsPanel }
-    OniPanel { id: oniPanel }
+    Mixer { id: mixerPanel; onOpenChanged: if (open) root.solo(mixerPanel) }
+    Links { id: linksPanel; onOpenChanged: if (open) root.solo(linksPanel) }
+    Optics { id: opticsPanel; onOpenChanged: if (open) root.solo(opticsPanel) }
+    OniPanel { id: oniPanel; onOpenChanged: if (open) root.solo(oniPanel) }
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
     // starts the idle chain + sleep watcher, the night light, the replay buffer and weather
     Binding { target: Idle; property: "locked"; value: lockScreen.locked }
