@@ -13,8 +13,8 @@ import "../Services/layout.js" as LayoutJs
 import "../Services/features.js" as FeaturesJs
 import "../Services/settings.js" as SetJs
 
-// Settings screen. Tab / Shift+Tab (or click) switch pages: look, layout, sidebar & dock, desktop,
-// timings, screens and the feature pages. The selected setting gets a brief on the right in plain words
+// Settings screen. A schematic of the screen on the left: click a part (bars, dock, alerts, …) or Tab /
+// Shift+Tab, and its settings open beside it. The selected setting gets a brief on the right in plain words
 // (settings.js): what it does, what it is now, and what each key will change it to. ↑↓ pick a line, ←→ or Enter change it, Del puts a value back to automatic,
 // Esc steps back / closes. Widget lists: Enter edits the list (←→ pick, Shift+←→ move, Del remove,
 // Enter on + opens the catalog). Every change is written to config.json at once (the same file you can
@@ -34,11 +34,19 @@ PanelWindow {
     property int catIndex: 0                // mode "catalog"
     property var panels                     // shell.qml's panels (desktop edit mode)
     property real selY: 0                   // middle of the selected row, in the list's coordinates (the leader starts there)
+    property real zoneX: 0                  // right middle of the clicked schematic part, in the board's coordinates
+    property real zoneY: 0
+    function openPart(p, edge) {
+        if (mode !== "") return;
+        page = p;
+        if (edge) edgeSel = edge;
+    }
     signal rowHit()
 
-    readonly property var pages: ["LOOK", "LAYOUT", "SIDEBAR + DOCK", "DESKTOP", "TIMINGS", "SCREENS", "SYSTEM", "SERVICES", "CAPTURE", "ONI"]
-    readonly property var rows: [lookRows, layoutRows, sideRows, deskRows, timingRows, screenRows, systemRows, serviceRows, captureRows, oniRows][page]
-    // feature pages come straight from features.js's schema: one row per setting
+    // one part per area of the screen schematic (and the boxes under it), in Tab order; settings.js PAGES has one line each
+    readonly property var pages: ["BARS", "SIDEBAR", "DOCK", "DESKTOP", "WALLPAPER", "WINDOWS", "ALERTS", "METER", "LAUNCHER", "COLORS", "MOTION", "AWAY", "SERVICES", "CAPTURE", "ONI"]
+    readonly property var rows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows][page]
+    // feature settings come straight from features.js's schema: one row per setting
     function fRow(sec, key, show) {
         const f = FeaturesJs.SCHEMA[sec][key];
         const h = SetJs.help(sec + "." + key);
@@ -50,8 +58,12 @@ PanelWindow {
         return r;
     }
     function fRows(sec, keys) { return (keys || Object.keys(FeaturesJs.SCHEMA[sec])).map(k => fRow(sec, k)); }
-    readonly property var systemRows: fRows("idle").concat(fRows("nightLight"), fRows("brightness"), fRows("gameMode"))
-    readonly property var serviceRows: fRows("audio").concat(fRows("bluetooth"), fRows("launcher"), fRows("notifs"), fRows("weather"))
+    readonly property var awayRows: fRows("idle").concat(fRows("nightLight"))
+    function lookPick(keys) { return keys.map(k => lookRows.find(r => r.key === k)); }
+    readonly property var serviceRows: fRows("bluetooth").concat(fRows("weather"), lookPick(["clipboard", "calendar"]))
+    readonly property var launcherRows: fRows("launcher").concat(lookPick(["terminal"]))
+    readonly property var wallRows: lookPick(["wallpaper", "wallpaperDir", "background"])
+    readonly property var colorRows: lookPick(["channel", "source", "main", "accent", "bg", "ink", "alarm", "appTheme"])
     readonly property var captureRows: fRows("record")
     readonly property var oniRows: {
         const dflt = () => FeaturesJs.oniDefaults(Config.fileConfig.oni.provider);
@@ -107,7 +119,10 @@ PanelWindow {
         { hid: "side.mode", group: "Sidebar", label: "Sidebar", kind: "choice", choices: LayoutJs.SIDEBAR_MODES, get: () => prof.sidebar.mode, set: v => secSet("sidebar", "mode", v) },
         { hid: "side.side", group: "Sidebar", label: "Side", kind: "choice", choices: ["left", "right"], get: () => prof.sidebar.side, set: v => secSet("sidebar", "side", v) },
         { hid: "side.width", group: "Sidebar", label: "Width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
-        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) },
+        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
+    ]
+    readonly property var dockRows: [
+        monitorRow,
         { hid: "dock.mode", group: "Dock", label: "Dock", kind: "choice", choices: LayoutJs.DOCK_MODES, get: () => prof.dock.mode, set: v => secSet("dock", "mode", v) },
         { hid: "dock.edge", group: "Dock", label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => prof.dock.edge, set: v => secSet("dock", "edge", v) },
         { hid: "dock.iconSize", group: "Dock", label: "Icon size", kind: "number", min: 16, max: 128, step: 2, get: () => prof.dock.iconSize, set: v => secSet("dock", "iconSize", v) },
@@ -128,22 +143,28 @@ PanelWindow {
         tRow("Big moves", "slow", 0, 3000, 10, "Motion"), tRow("Stagger", "stagger", 0, 1000, 5, "Motion"),
         { hid: "timings.glitch", group: "Motion", label: "Glitch + flash", kind: "bool", get: () => Config.timings.glitch, set: v => timingSet("glitch", v) },
         { hid: "timings.boot", group: "Motion", label: "Boot sequence", kind: "choice", choices: ["always", "once", "never"], get: () => Config.timings.boot, set: v => timingSet("boot", v) },
-        tRow("Notification popup", "notification", 1000, 120000, 500, "How long it stays"), tRow("Volume meter", "osd", 300, 20000, 100, "How long it stays"),
-        tRow("Workspace band", "hud", 100, 20000, 100, "How long it stays"), tRow("Critical band", "breaking", 500, 20000, 100, "How long it stays"),
-        tRow("Hide again after", "autohide", 0, 10000, 50, "How long it stays")
+        tRow("Hide bars again after", "autohide", 0, 10000, 50, "Bars")
     ]
-    readonly property var screenRows: [
-        { hid: "screens.corner", group: "Notifications", label: "Popup corner", kind: "choice", choices: ["topLeft", "topRight", "bottomLeft", "bottomRight"], get: () => Config.screens.notifications.corner, set: v => screenSet(["notifications", "corner"], v) },
-        { hid: "screens.max", group: "Notifications", label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
-        { hid: "screens.osd", group: "Overlays", label: "Volume meter", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
-        { hid: "screens.hud", group: "Overlays", label: "Workspace band", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
-        { hid: "screens.breaking", group: "Overlays", label: "Critical band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
+    readonly property var windowRows: [
         { hid: "screens.targets", group: "Windows", label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
         { hid: "screens.veil", group: "Windows", label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
-        { hid: "screens.rail", group: "Overlays", label: "Readings in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) },
-        { hid: "screens.wsLabels", group: "Windows", label: "Workspace names", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
-        { hid: "screens.frame", group: "Windows", label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) }
+        { hid: "screens.frame", group: "Windows", label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) },
+        { hid: "screens.wsLabels", group: "Workspaces", label: "Workspace names", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
+        { hid: "screens.hud", group: "Workspaces", label: "Workspace band", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
+        tRow("Workspace band stays", "hud", 100, 20000, 100, "Workspaces"),
+        { hid: "screens.rail", group: "Overview", label: "Readings in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) }
     ]
+    readonly property var alertRows: [
+        { hid: "screens.corner", group: "Popups", label: "Popup corner", kind: "choice", choices: ["topLeft", "topRight", "bottomLeft", "bottomRight"], get: () => Config.screens.notifications.corner, set: v => screenSet(["notifications", "corner"], v) },
+        { hid: "screens.max", group: "Popups", label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
+        tRow("Popup stays", "notification", 1000, 120000, 500, "Popups"),
+        { hid: "screens.breaking", group: "Critical", label: "Critical band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
+        tRow("Critical band runs", "breaking", 500, 20000, 100, "Critical")
+    ].concat(fRows("gameMode"), fRows("notifs"))
+    readonly property var meterRows: [
+        { hid: "screens.osd", group: "Meter", label: "Volume meter", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
+        tRow("Meter stays", "osd", 300, 20000, 100, "Meter")
+    ].concat(fRows("audio"), fRows("brightness"))
 
     readonly property var lookRows: [
         { hid: "look.channel", group: "Colors", key: "channel",    label: "Channel",          kind: "choice", choices: Config.channels },
@@ -254,6 +275,89 @@ PanelWindow {
         flash = w.length ? "REFUSED // " + w[0].toUpperCase() : "SAVED // WALLPAPER // " + before + " ▶ " + p.split("/").pop();
         cut.cut(2);
         rowHit();
+    }
+
+    // one clickable part of the schematic. Solid when it is on, hollow when off, filled when its settings are open.
+    component Zone: Rectangle {
+        id: zone
+        property int part: 0
+        property string edge: ""                // the edge bands also pick which edge the BARS lines edit
+        property string label: ""
+        property bool ghost: false
+        property bool vertical: false
+        property int labelAt: Qt.AlignCenter
+        readonly property bool active: root.page === part && (edge === "" || edge === root.edgeSel)
+        readonly property bool hot: zHover.containsMouse
+        function report() {
+            if (!active) return;
+            const p = mapToItem(board, width, height / 2);
+            root.zoneX = p.x; root.zoneY = p.y;
+        }
+        onActiveChanged: if (active) { Qt.callLater(report); zRet.play(0, 320); }
+        onXChanged: Qt.callLater(report)
+        onYChanged: Qt.callLater(report)
+        onWidthChanged: Qt.callLater(report)
+        Component.onCompleted: report()
+        Connections { target: root; function onOpenChanged() { Qt.callLater(zone.report); } }
+        // moves follow the setting, so a change shows where it lands
+        Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
+        property real fill: 0.14
+        color: active ? Theme.main : root.page === part ? Qt.alpha(Theme.main, 0.35) : ghost ? "transparent" : Qt.alpha(Theme.main, hot ? 0.3 : fill)
+        border.color: hot ? Theme.accent : Qt.alpha(Theme.main, ghost ? 0.35 : 0.8)
+        border.width: hot ? 2 : 1
+        MText {
+            visible: zone.label !== ""
+            anchors.centerIn: zone.labelAt === Qt.AlignCenter ? parent : undefined
+            anchors.left: zone.labelAt !== Qt.AlignCenter ? parent.left : undefined
+            anchors.top: zone.labelAt !== Qt.AlignCenter ? parent.top : undefined
+            anchors.leftMargin: scr.u * 22
+            anchors.topMargin: scr.t + scr.u * 1.5
+            rotation: zone.vertical ? -90 : 0
+            text: zone.label + (zone.ghost ? " · OFF" : "")
+            font.family: Theme.micro; font.pixelSize: 9
+            color: zone.active ? Theme.bg : zone.ghost ? Qt.alpha(Theme.main, 0.6) : Theme.main
+        }
+        Reticle { id: zRet; anchors.fill: parent; visible: zone.active; rings: 2; gap: 5; lineWidth: 1; color: Theme.accent }
+        MouseArea { id: zHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openPart(zone.part, zone.edge) }
+    }
+    // a part with no place on the screen (colors, motion, …): a plug under the schematic with its state now
+    component Plug: Rectangle {
+        id: plug
+        property int part: 0
+        property string label: ""
+        property string sub: ""
+        property bool swatch: false
+        readonly property bool active: root.page === part
+        width: (schem.width - 12) / 3; height: 44
+        color: active ? Theme.main : plugHover.containsMouse ? Qt.alpha(Theme.main, 0.2) : "transparent"
+        border.color: plugHover.containsMouse ? Theme.accent : Qt.alpha(Theme.main, 0.6)
+        function report() {
+            if (!active) return;
+            const p = mapToItem(board, width, height / 2);
+            root.zoneX = p.x; root.zoneY = p.y;
+        }
+        // after the layout settles: the panel sizes itself only once it is shown
+        onActiveChanged: Qt.callLater(report)
+        onXChanged: Qt.callLater(report)
+        onYChanged: Qt.callLater(report)
+        onWidthChanged: Qt.callLater(report)
+        Connections { target: root; function onOpenChanged() { Qt.callLater(plug.report); } }
+        Column {
+            x: 7; anchors.verticalCenter: parent.verticalCenter
+            spacing: 3
+            MText { text: plug.label; font.family: Theme.micro; font.pixelSize: 11; color: plug.active ? Theme.bg : Theme.main }
+            Row {
+                spacing: 4
+                Row {
+                    visible: plug.swatch
+                    anchors.verticalCenter: parent.verticalCenter
+                    Repeater { model: ["bg", "main", "accent", "ink"]; Rectangle { required property string modelData; width: 8; height: 8; color: Theme[modelData]; border.color: Qt.alpha(Theme.ink, 0.4) } }
+                }
+                MText { width: plug.width - 14 - (plug.swatch ? 36 : 0); elide: Text.ElideRight; text: plug.sub; font.family: Theme.micro; font.pixelSize: 9; color: plug.active ? Theme.bg : Qt.alpha(Theme.ink, 0.7) }
+            }
+        }
+        MouseArea { id: plugHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openPart(plug.part, "") }
     }
 
     // one line of the brief: a key block, the value that key gives, and what that value means
@@ -471,42 +575,185 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     text: root.mode === "list" ? "←→ PICK A WIDGET   SHIFT+←→ MOVE IT   DEL REMOVE IT   ENTER ON + ADD ONE   ESC DONE"
                         : root.mode === "edit" ? "TYPE THE NEW VALUE   ENTER SAVE   ESC KEEP THE OLD ONE"
-                        : "TAB NEXT PAGE   ↑↓ PICK A SETTING   ←→ CHANGE IT   ENTER EDIT   DEL BACK TO AUTO   ESC CLOSE"
+                        : "CLICK A PART OF THE SCREEN (OR TAB)   ↑↓ PICK A SETTING   ←→ CHANGE IT   ENTER EDIT   DEL BACK TO AUTO   ESC CLOSE"
                     font.family: Theme.micro
                     color: Qt.alpha(Theme.ink, 0.6)
                 }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Repeater {
-                        model: root.pages
+            }
+
+            // ── the schematic: a drawing of your screen as the config has it now. Click a part and its
+            // settings open beside it; changes move the drawing too (popup corner, dock edge, bars) ──
+            Column {
+                id: schem
+                anchors { top: head.bottom; topMargin: 18 }
+                width: board.width * 0.27
+                spacing: 10
+
+                RowLayout {
+                    width: parent.width
+                    Rectangle {
+                        implicitWidth: scrTag.implicitWidth + 16; implicitHeight: 18
+                        color: Theme.main
+                        MText { id: scrTag; anchors.centerIn: parent; text: "SCHEMATIC // " + (root.target === "*" ? "ALL SCREENS" : root.target); font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
+                    }
+                    Item { Layout.fillWidth: true }
+                    MText { visible: root.page !== 9 && root.page !== 10; text: "LIVE"; font.family: Theme.micro; font.pixelSize: 10; color: Theme.accent }
+                }
+
+                Item {
+                    id: scr
+                    readonly property real u: width / 100          // one schematic unit
+                    readonly property real t: u * 4                // edge band thickness
+                    readonly property var p: root.prof
+                    width: parent.width; height: width * 9 / 16
+
+                    // the wallpaper is everything no other part covers
+                    Zone {
+                        part: 4; label: "WALLPAPER"; ghost: !Config.fileConfig.background
+                        anchors.fill: parent
+                        fill: 0.04
+                        labelAt: Qt.AlignTop | Qt.AlignLeft       // above the windows, where nothing else sits
+                        MarkGrid { anchors.fill: parent; pitch: 26; color: Theme.main; opacity: 0.25; z: -1 }
+                    }
+                    Zone {
+                        part: 3; label: "DESK"; ghost: !scr.p.desktop.length
+                        x: scr.t + scr.u * 3; y: scr.t + scr.u * 5; width: scr.u * 13; height: scr.u * 24
+                    }
+                    // two windows; the focused one wears the brackets when they are on
+                    Zone {
+                        id: wins
+                        part: 5; label: ""
+                        x: scr.u * 22; y: scr.u * 11; width: scr.u * 52; height: scr.u * 33
+                        Rectangle { x: 0; y: scr.u * 3; width: parent.width * 0.52; height: parent.height - scr.u * 3; color: "transparent"; border.color: Qt.alpha(Theme.ink, 0.5); opacity: Config.screens.veil ? 0.45 : 1 }
                         Rectangle {
+                            id: focusWin
+                            x: parent.width * 0.56; y: 0; width: parent.width * 0.44; height: parent.height - scr.u * 5
+                            color: "transparent"; border.color: Theme.ink
+                            Repeater {
+                                model: Config.screens.targets ? 4 : 0
+                                Rectangle {
+                                    required property int index
+                                    width: 7; height: 7; color: "transparent"; border.color: Theme.accent; border.width: 2
+                                    x: index % 2 ? focusWin.width - 3 : -4; y: index > 1 ? focusWin.height - 3 : -4
+                                }
+                            }
+                        }
+                        MText { anchors { left: parent.left; top: parent.top; margins: 3 } text: "WINDOWS"; font.family: Theme.micro; font.pixelSize: 9; color: wins.active ? Theme.bg : Theme.main }
+                    }
+                    Zone {
+                        part: 1; label: "SIDEBAR"; ghost: scr.p.sidebar.mode === "off"
+                        x: scr.p.sidebar.side === "left" ? scr.t : parent.width - scr.t - width
+                        y: scr.t; width: scr.u * 17; height: parent.height - scr.t * 2
+                        vertical: true
+                    }
+                    Zone {
+                        readonly property string e: scr.p.dock.edge
+                        readonly property bool side: e === "left" || e === "right"
+                        part: 2; label: "DOCK"; ghost: scr.p.dock.mode === "off"
+                        width: side ? scr.u * 5 : scr.u * 26; height: side ? scr.u * 26 : scr.u * 5
+                        x: e === "left" ? scr.t + scr.u : e === "right" ? parent.width - scr.t - scr.u - width : (parent.width - width) / 2
+                        y: e === "top" ? scr.t + scr.u : e === "bottom" ? parent.height - scr.t - scr.u - height : (parent.height - height) / 2
+                        vertical: side
+                    }
+                    Zone {
+                        readonly property string pos: Config.screens.osd.position
+                        part: 7; label: "METER"; ghost: pos === "off"
+                        width: scr.u * 18; height: scr.u * 4
+                        x: parent.width * 0.62 - width / 2
+                        y: pos === "top" ? scr.t + scr.u * 2 : parent.height - scr.t - scr.u * 12
+                    }
+                    Zone {
+                        part: 8; label: "LAUNCHER"
+                        x: scr.u * 34; y: scr.u * 20; width: scr.u * 26; height: scr.u * 8
+                    }
+                    Zone {
+                        readonly property string c: Config.screens.notifications.corner
+                        part: 6; label: "ALERTS"
+                        width: scr.u * 15; height: scr.u * 10
+                        x: c.indexOf("Left") > 0 ? scr.t + scr.u * 2 : parent.width - scr.t - scr.u * 2 - width
+                        y: c.indexOf("top") === 0 ? scr.t + scr.u * 2 : parent.height - scr.t - scr.u * 2 - height
+                    }
+                    // colors and motion change every part: the whole drawing is marked
+                    Rectangle {
+                        visible: root.page === 9 || root.page === 10
+                        anchors { fill: parent; margins: -5 }
+                        z: 3
+                        color: "transparent"
+                        border.color: Theme.accent; border.width: 2
+                        Rectangle {
+                            anchors { right: parent.right; bottom: parent.top; bottomMargin: -2 }
+                            width: allTag.implicitWidth + 12; height: 16
+                            color: Theme.accent
+                            MText { id: allTag; anchors.centerIn: parent; text: "CHANGES THE WHOLE SCREEN"; font.family: Theme.micro; font.pixelSize: 9; color: Theme.bg }
+                        }
+                    }
+                    // the four edge bands; "none" ones are drawn hollow so you can still click to add a bar
+                    Repeater {
+                        model: LayoutJs.EDGES
+                        Zone {
                             required property string modelData
-                            required property int index
-                            readonly property bool on: index === root.page
-                            width: tabText.implicitWidth + 18; height: 24
-                            color: on ? Theme.main : "transparent"
-                            border.color: Qt.alpha(Theme.main, on ? 1 : 0.5)
-                            MText { id: tabText; anchors.centerIn: parent; text: String(parent.index + 1).padStart(2, "0") + " " + parent.modelData; font.family: Theme.micro; font.pixelSize: 11; color: parent.on ? Theme.bg : Theme.main }
-                            MouseArea { anchors.fill: parent; onClicked: if (root.mode === "") root.page = parent.index }
+                            readonly property bool h: modelData === "top" || modelData === "bottom"
+                            part: 0; edge: modelData; label: modelData.toUpperCase()
+                            ghost: !scr.p.edges[modelData] || scr.p.edges[modelData].style === "none"
+                            vertical: !h
+                            x: modelData === "right" ? parent.width - scr.t : 0
+                            y: modelData === "bottom" ? parent.height - scr.t : h ? 0 : scr.t
+                            width: h ? parent.width : scr.t
+                            height: h ? scr.t : parent.height - scr.t * 2
                         }
                     }
                 }
+
+                // the parts with no place on the screen: plugs under the schematic
+                Grid {
+                    width: parent.width
+                    columns: 3
+                    spacing: 6
+                    Plug { part: 9; label: "COLORS"; sub: Config.colorSource === "wallpaper" ? "FROM WALLPAPER" : SetJs.words(Config.fileConfig.channel); swatch: true }
+                    Plug { part: 10; label: "MOTION"; sub: SetJs.words(Config.fileConfig.intensity) + " · " + SetJs.human("timings.speed", "number", Config.timings.speed) }
+                    Plug { part: 11; label: "AWAY"; sub: Config.fileConfig.idle.enabled ? "LOCK " + SetJs.human("idle.lockAfter", "number", Config.fileConfig.idle.lockAfter) : "TIMERS OFF" }
+                    Plug { part: 12; label: "SERVICES"; sub: "WEATHER " + (Config.fileConfig.weather.enabled ? "ON" : "OFF") }
+                    Plug { part: 13; label: "CAPTURE"; sub: "REPLAY " + (Config.fileConfig.record.replay ? "ON" : "OFF") }
+                    Plug { part: 14; label: "ONI"; sub: Config.fileConfig.oni.enabled ? SetJs.words(Config.fileConfig.oni.provider) : "OFF" }
+                }
+            }
+
+            // a leader from the clicked part to its settings
+            Leader {
+                id: zoneLead
+                z: 2
+                x1: root.zoneX; y1: root.zoneY
+                x2: list.x - 4; y2: list.y + 22
+                color: Theme.main
+                Connections { target: root; function onPageChanged() { zoneLead.play(0, 260); } function onOpenChanged() { if (root.open) zoneLead.play(Theme.dur(420), 320); } }
+            }
+
+            ColumnLayout {
+                id: list
+                anchors { top: head.bottom; topMargin: 18 }
+                x: schem.width + 36
+                width: board.width * 0.4
+                spacing: 0
+
+                // the part's name and what it covers
+                ScrambleText {
+                    id: partHead
+                    Layout.fillWidth: true
+                    target: "// " + root.pages[root.page]
+                    font.family: Theme.headline; font.weight: Font.Black
+                    font.pixelSize: 34
+                    font.variableAxes: ({ "wdth": 125 })
+                    color: Theme.main
+                    onTargetChanged: play()
+                }
                 MText {
                     Layout.fillWidth: true
-                    Layout.topMargin: 4
+                    Layout.bottomMargin: 4
                     wrapMode: Text.Wrap
                     text: SetJs.PAGES[root.page] || ""
                     font.pixelSize: 15
                     color: Qt.alpha(Theme.ink, 0.8)
                 }
-            }
-
-            ColumnLayout {
-                id: list
-                anchors { top: head.bottom; topMargin: 10 }
-                width: Math.min(860, board.width * 0.55)
-                spacing: 0
 
                 Repeater {
                     model: root.rows
@@ -712,7 +959,7 @@ PanelWindow {
                 }
                 visible: !!r
                 anchors { top: list.top; topMargin: 14 }
-                x: list.width + 90
+                x: list.x + list.width + 50
                 width: board.width - x
                 height: briefCol.implicitHeight + 40
                 color: Qt.alpha(Theme.bg, 0.92)
@@ -817,7 +1064,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         raw: !brief.r ? "" : brief.r.view ? "Only picks what the lines below edit. Nothing is saved."
-                            : "Applies at once" + (root.page >= 1 && root.page <= 3 ? " to " + (root.target === "*" ? "every screen without its own settings" : "screen " + root.target) : "") + ". Saved in config.json."
+                            : "Applies at once" + (root.rows[0] === root.monitorRow ? " to " + (root.target === "*" ? "every screen without its own settings" : "screen " + root.target) : "") + ". Saved in config.json."
                         maxLength: 200
                         font.family: Theme.micro
                         color: Qt.alpha(Theme.ink, 0.6)

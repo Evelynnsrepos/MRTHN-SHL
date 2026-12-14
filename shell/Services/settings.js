@@ -3,16 +3,21 @@
 // way a person reads them ("15 MIN", "NEVER", "TOP RIGHT"). The panel's rows point here by `hid`;
 // tests check that every row and every features.js setting has text, and that no text is left over.
 
-// one line per page, in the panel's page order
+// one line per part of the schematic, in the panel's `pages` order
 var PAGES = [
-    "Colors, motion and the wallpaper. Everything here changes the whole shell at once.",
-    "The bars along each screen edge and what sits in them. Pick a screen first, or ALL.",
-    "The side panel of big widgets and the app dock. Pick a screen first, or ALL.",
+    "The bars along the screen edges and what sits in them. Click an edge in the drawing to pick it.",
+    "A tall panel of big widgets along one side of the screen.",
+    "A row of app icons along one edge, like a dock.",
     "Widgets drawn on the desktop itself, under your windows.",
-    "How fast things move, and how long messages stay up.",
-    "Popups, overlays and marks drawn over your screens.",
-    "Locking, sleep, night light, brightness and fullscreen quiet.",
-    "Sound, Bluetooth, the launcher, notification history and weather.",
+    "The picture behind your windows.",
+    "Marks on and around your windows, and how workspaces are named.",
+    "Notification popups: where they show, how many, how long, and when they hold back.",
+    "The volume and brightness meter, and what the sound and brightness keys can do.",
+    "The app launcher: its look and its search shortcuts.",
+    "The colors the whole shell is painted in. Changes every part at once.",
+    "How fast things move. Changes every animation at once.",
+    "What happens when you step away: locking, screens off, sleep. And night light.",
+    "Bluetooth, weather, clipboard history and calendar events.",
     "Screen recording and the instant replay buffer.",
     "ONI, the optional assistant console. Off unless you turn it on."
 ];
