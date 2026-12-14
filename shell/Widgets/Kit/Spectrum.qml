@@ -4,11 +4,14 @@ import Quickshell.Services.Mpris
 import qs.Theme
 import qs.Services
 import "../../Services/notifs.js" as NotifsJs
+import "../../Services/cava.js" as CavaJs
 
 // SPECTRUM: the audio visualizer (cava over PipeWire, any player). Option style:
 //   bars     hard columns with peak ticks that fall in steps
 //   ring     radial bars around the album art; snaps solid for a frame on a heavy beat
 //   horizon  the spectrum as a line on a rule bank: solid where the song has played, dotted ahead
+//   ridge    spectrum snapshots standing on a plate in perspective, newest at the far end (options: lines,
+//            default 44; every, cava frames per trace, default 3; yaw / pitch, view angles in radians)
 // Flat when nothing plays or cava is missing.
 KitBase {
     id: root
@@ -17,9 +20,11 @@ KitBase {
     readonly property var v: Cava.values
     property var peaks: []
     property real beat: 0
+    property var history: []
+    property int tick: 0
     title: "SPECTRUM // " + style.toUpperCase()
     note: player ? (player.identity || "PLAYER").toUpperCase() : (Cava.active ? "PIPEWIRE" : "NO SIGNAL")
-    bodyHeight: style === "ring" ? Math.min(width - 24, 300) : 160
+    bodyHeight: style === "ring" ? Math.min(width - 24, 300) : style === "ridge" ? Math.max(160, Math.round(width * 0.4)) : 160
     Component.onCompleted: Cava.watching++
     Component.onDestruction: Cava.watching--
 
@@ -33,6 +38,11 @@ KitBase {
         peaks = p;
         energy /= Math.max(1, v.length / 4);
         beat = energy > 0.85 && beat < 0.5 ? 1 : beat * 0.6;
+        if (style === "ridge" && ++tick % Math.max(1, opt("every", 3)) === 0) {
+            const hs = history.slice(1 - Math.max(2, opt("lines", 44)));
+            hs.push(v.slice());
+            history = hs;
+        }
         if (style !== "bars") canvas.requestPaint();
     }
 
@@ -80,6 +90,20 @@ KitBase {
         onPaint: {
             const ctx = getContext("2d"), w = width, h = height, v = root.v;
             ctx.reset();
+            if (root.style === "ridge") {
+                const r = CavaJs.ridge(root.history, w, h, opt("yaw", 0.45), opt("pitch", 0.55));
+                const path = pts => pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+                ctx.fillStyle = Qt.alpha(Theme.bg, 0.92); ctx.strokeStyle = Qt.alpha(Theme.ink, 0.3); ctx.lineWidth = 1;
+                ctx.beginPath(); path(r.plate); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.lineWidth = 1.5; ctx.lineJoin = "round";
+                for (const tr of r.traces) {            // far to near; each fill hides the traces behind it
+                    ctx.fillStyle = Theme.bg;
+                    ctx.beginPath(); path(tr.top.concat(tr.base.slice().reverse())); ctx.fill();
+                    ctx.strokeStyle = tr.age === 0 ? Theme.main : Qt.alpha(Theme.ink, 0.35 + 0.65 * (1 - tr.age));
+                    ctx.beginPath(); path(tr.top); ctx.stroke();
+                }
+                return;
+            }
             if (root.style === "ring") {
                 const cx = w / 2, cy = h / 2, r0 = h * 0.24, len = h * 0.24, n = Math.max(v.length * 2, 96);
                 if (root.beat > 0.9) {           // the defrag ring resolving into one donut, for a frame

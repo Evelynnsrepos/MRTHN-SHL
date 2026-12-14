@@ -639,6 +639,19 @@ test("cava frames parse and clamp", () => {
     assert.ok(cava.config(9999, 0).includes("bars = 128"));
     assert.ok(cava.config(9999, 1).includes("framerate = 10"));
 });
+test("cava ridge: perspective plate, far to near, silent traces lie flat", () => {
+    assert.deepEqual(cava.ridge([], 100, 50, 0.5, 0.5).traces, []);
+    const r = cava.ridge([[0, 0, 0], [1, 1, 1], [0.5, 0.5, 0.5]], 400, 200, 0.5, 0.45);
+    assert.equal(r.plate.length, 4);
+    for (const p of r.plate) assert.ok(p[0] >= -0.01 && p[0] <= 400.01 && p[1] >= -0.01 && p[1] <= 200.01);
+    assert.ok(r.traces[0].depth >= r.traces[1].depth && r.traces[1].depth >= r.traces[2].depth);
+    assert.equal(r.traces[0].age, 0);                                  // newest is farthest (yaw > 0)
+    const silent = r.traces.find(t => t.age === 1);
+    assert.deepEqual(silent.top, silent.base);
+    const loud = r.traces.find(t => t.age === 0);
+    assert.ok(loud.top[1][1] < loud.base[1][1] - 1);                    // level rises up the screen
+    assert.deepEqual(loud.top[0], loud.base[0]);                       // ends stay on the plate
+});
 
 // --- features: idle, night light, DDC, capture, weather, ONI, launcher modes, grouping ---
 test("feature defaults + validation", () => {
