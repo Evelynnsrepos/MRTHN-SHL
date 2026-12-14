@@ -206,3 +206,26 @@ function refreshRates(reply) {
     });
     return hz;
 }
+
+// Output names left to right (then top to bottom) by logical position, with their logical size.
+function outputLayout(reply) {
+    var outputs = (reply && reply.Ok && reply.Ok.Outputs) || {};
+    return Object.keys(outputs).filter(function (n) { return outputs[n].logical; }).map(function (n) {
+        var l = outputs[n].logical;
+        return { name: n, x: l.x, y: l.y, width: l.width, height: l.height };
+    }).sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+}
+
+// One workspace's windows as columns in niri's order: [{ col, floating, windows }], floating last.
+function columnsOf(windows) {
+    var cols = {}, floating = [];
+    windows.forEach(function (w) {
+        if (!w.layout.col) { floating.push(w); return; }
+        (cols[w.layout.col] = cols[w.layout.col] || []).push(w);
+    });
+    var out = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; }).map(function (c) {
+        return { col: c, floating: false, windows: cols[c].sort(function (a, b) { return a.layout.row - b.layout.row; }) };
+    });
+    floating.forEach(function (w) { out.push({ col: 0, floating: true, windows: [w] }); });
+    return out;
+}

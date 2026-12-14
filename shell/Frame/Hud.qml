@@ -14,7 +14,7 @@ PanelWindow {
     readonly property var root: frame
     property bool ready: false          // not on startup
     function flash() {
-        if (!ready || !Theme.motionOn || Perf.running || !Config.screens.hud) return;
+        if (!ready || !Theme.motionOn || Perf.running || !Config.screens.hud || Compositor.boardOpen) return;
         hudText.text = root.activeWs ? (root.activeWs.name || "Sector").toUpperCase() : "";
         band.show(Theme.tBase);
         idxIn.restart();

@@ -720,6 +720,30 @@ test("launcher modes", () => {
     assert.ok(launcher.emoji("party", 6).some(e => e.char === "🎉"));
     assert.equal(launcher.windows([{ id: 4, title: "Steam", appId: "steam" }, { id: 5, title: "Zen", appId: "zen" }], "ste", 6)[0].id, 4);
 });
+test("window layout -> columns, floating last", () => {
+    let s = niri.reduce(niri.emptyState(), { WindowsChanged: { windows: [
+        { id: 1, workspace_id: 5, layout: { pos_in_scrolling_layout: [2, 1], tile_size: [900, 1000] } },
+        { id: 2, workspace_id: 5, layout: { pos_in_scrolling_layout: [1, 2], tile_size: [600, 500] } },
+        { id: 3, workspace_id: 5, layout: { pos_in_scrolling_layout: [1, 1], tile_size: [600, 500] } },
+        { id: 4, workspace_id: 5, is_floating: true, layout: { pos_in_scrolling_layout: null, tile_size: [300, 300] } },
+    ] } });
+    let cols = niri.columnsOf(s.windows);
+    assert.deepEqual(cols.map(c => c.windows.map(w => w.id)), [[3, 2], [1], [4]]);
+    assert.equal(cols[2].floating, true);
+    s = niri.reduce(s, { WindowLayoutsChanged: { changes: [[1, { pos_in_scrolling_layout: [1, 1], tile_size: [900, 1000] }], [3, { pos_in_scrolling_layout: [2, 1], tile_size: [600, 500] }]] } });
+    cols = niri.columnsOf(s.windows);
+    assert.deepEqual(cols.map(c => c.windows.map(w => w.id)), [[1, 2], [3], [4]]);
+    assert.equal(s.windows.find(w => w.id === 1).layout.w, 900);
+});
+test("outputs ordered left to right", () => {
+    const r = { Ok: { Outputs: {
+        "DP-3": { logical: { x: 4480, y: 0, width: 1080, height: 1920 } },
+        "DP-2": { logical: { x: 1920, y: 0, width: 2560, height: 1440 } },
+        "HDMI-A-1": { logical: { x: 0, y: 0, width: 1920, height: 1080 } },
+        "off": { logical: null },
+    } } };
+    assert.deepEqual(niri.outputLayout(r).map(o => o.name), ["HDMI-A-1", "DP-2", "DP-3"]);
+});
 test("faction channels are valid", () => {
     ["CYBERACME", "NUCALORIC", "TRAXUS", "MIDA", "ARACHNE", "SEKIGUCHI"].forEach(c => assert.equal(config.validate({ channel: c }).config.channel, c));
 });

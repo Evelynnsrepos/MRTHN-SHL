@@ -17,6 +17,13 @@ Singleton {
     property var niriState: NiriJs.emptyState()
     // Output name -> refresh rate in Hz. Qt's Screen has no refresh rate under Quickshell, so ask niri.
     property var refreshHz: ({})
+    // Outputs left to right: [{ name, x, y, width, height }] (niri; logical pixels)
+    property var outputs: []
+    // the shell's overview is open: rearranging there switches workspaces, keep the HUD quiet
+    property bool boardOpen: false
+    function refreshOutputs() {
+        if (kind === "niri") niriRequest("Outputs", r => { refreshHz = NiriJs.refreshRates(r); outputs = NiriJs.outputLayout(r); });
+    }
 
     readonly property int windowCount: kind === "niri" ? niriState.windows.length : (kind === "hyprland" ? Hyprland.toplevels.values.length : 0)
 
@@ -112,6 +119,36 @@ Singleton {
         else if (kind === "hyprland") Hyprland.dispatch("workspace " + Number(ws.id));
     }
 
+    // One workspace's windows grouped into niri's columns, floating windows last (niri only).
+    function columnsFor(wsId) { return kind === "niri" ? NiriJs.columnsOf(windowsFor(wsId)) : windowsFor(wsId).map(w => ({ col: 0, floating: false, windows: [w] })); }
+
+    // Rearranging (overview). Requests run one after another: each separate socket could
+    // otherwise reach niri out of order.
+    function niriChain(list, done) {
+        if (!list.length) { if (done) done(); return; }
+        niriRequest(list[0], () => niriChain(list.slice(1), done));
+    }
+    function moveWindowToWorkspace(winId, wsId, colIndex) {
+        if (kind === "hyprland") { Hyprland.dispatch("movetoworkspacesilent " + Number(wsId) + ",address:0x" + String(winId).replace(/[^0-9a-fA-F]/g, "")); return; }
+        const steps = [{ Action: { MoveWindowToWorkspace: { window_id: winId, reference: { Id: wsId }, focus: false } } }];
+        if (colIndex > 0) steps.push({ Action: { FocusWindow: { id: winId } } }, { Action: { MoveColumnToIndex: { index: colIndex } } });
+        niriChain(steps);
+    }
+    // moves the window's whole column (niri moves columns, not single tiles)
+    function moveColumnToIndex(winId, colIndex) {
+        niriChain([{ Action: { FocusWindow: { id: winId } } }, { Action: { MoveColumnToIndex: { index: Math.max(1, colIndex) } } }]);
+    }
+    function moveWindowToMonitor(winId, output) {
+        if (kind === "niri") niriRequest({ Action: { MoveWindowToMonitor: { id: winId, output: output } } });
+    }
+    function toggleFloating(winId) {
+        if (kind === "niri") niriRequest({ Action: { ToggleWindowFloating: { id: winId } } });
+    }
+    function closeWindow(winId) {
+        if (kind === "niri") niriRequest({ Action: { CloseWindow: { id: winId } } });
+        else if (kind === "hyprland") Hyprland.dispatch("closewindow address:0x" + String(winId).replace(/[^0-9a-fA-F]/g, ""));
+    }
+
     // niri answers one request per connection, so each action gets a short-lived socket.
     // Payloads are built with JSON.stringify, never by string concatenation.
     function niriRequest(payload, onReply) {
@@ -148,7 +185,7 @@ Singleton {
         onConnectedChanged: {
             if (connected) {
                 retry.interval = 500;
-                root.niriRequest("Outputs", r => root.refreshHz = NiriJs.refreshRates(r));
+                root.refreshOutputs();
                 write('"EventStream"\n');
                 flush();
             } else if (root.kind === "niri") {
