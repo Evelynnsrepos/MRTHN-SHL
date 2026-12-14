@@ -3,21 +3,173 @@ import qs.Widgets
 import qs.Theme
 import qs.Components
 import qs.Services
+import QtQuick.Shapes
 
 // Workspace squares: filled = active (and longer), dot = has windows, red outline = urgent. Click to go there.
 // With a numbered label style (screens.wsLabels) each square carries its number instead of the dot.
+// screens.wsLook swaps the squares on a horizontal edge for: trajectory (dots on a line, solid behind
+// you, dotted ahead, a ring on yours), ring (one sector per workspace, yours lit, its number beside),
+// wall (the names as words, yours on a block) or stack (slanted tabs, yours wide with its name).
 WidgetBase {
     id: root
-    implicitWidth: g.implicitWidth; implicitHeight: g.implicitHeight
+    readonly property string look: vertical ? "band" : Config.screens.wsLook
+    property bool bare: false             // inside WorkspaceName: the name is already shown
+    readonly property var list: frame ? frame.workspaces : []
+    readonly property int active: Math.max(0, list.findIndex(w => w.isActive))
+    function short(w) { const l = Config.wsShort(w.idx); return l || String(w.idx).padStart(2, "0"); }
+    function word(w) { return (w.name || "Sector").toUpperCase(); }
+    readonly property Item shown: look === "trajectory" ? traj : look === "ring" ? ring : look === "wall" ? wall : look === "stack" ? stack : g
+    implicitWidth: shown.implicitWidth; implicitHeight: shown.implicitHeight
+
+    // trajectory
+    Item {
+        id: traj
+        visible: root.look === "trajectory"
+        readonly property int pitch: 30
+        implicitWidth: Math.max(0, root.list.length - 1) * pitch + 24 + (lab.visible ? lab.implicitWidth + 10 : 0)
+        implicitHeight: 22
+        Shape {
+            ShapePath {
+                strokeColor: Theme.main; strokeWidth: 2; fillColor: "transparent"
+                PathPolyline { path: [Qt.point(12, 11), Qt.point(12 + root.active * traj.pitch, 11)] }
+            }
+            ShapePath {
+                strokeColor: Theme.main; strokeWidth: 1; fillColor: "transparent"
+                strokeStyle: ShapePath.DashLine; dashPattern: [1, 3]
+                PathPolyline { path: [Qt.point(12 + root.active * traj.pitch, 11), Qt.point(12 + Math.max(0, root.list.length - 1) * traj.pitch, 11)] }
+            }
+        }
+        Repeater {
+            model: traj.visible ? root.list : []
+            Item {
+                required property var modelData
+                required property int index
+                x: 12 + index * traj.pitch; y: 11
+                Rectangle {
+                    readonly property bool on: parent.modelData.isActive
+                    x: -width / 2; y: -height / 2
+                    width: on ? 18 : 7; height: width; radius: width / 2
+                    color: on || parent.index < root.active ? (on ? "transparent" : Theme.main) : Theme.bg
+                    border.color: parent.modelData.isUrgent ? Theme.alarm : on ? Theme.accent : Theme.main
+                    border.width: on ? 2 : 1.5
+                    Rectangle { visible: parent.on; anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: Theme.accent }
+                }
+                MouseArea { x: -12; y: -11; width: 24; height: 22; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
+            }
+        }
+        MText {
+            id: lab
+            visible: !root.bare
+            x: 24 + Math.max(0, root.list.length - 1) * traj.pitch; anchors.verticalCenter: parent.verticalCenter
+            raw: root.list[root.active] ? Config.wsLabel(root.list[root.active].name, root.list[root.active].idx).toUpperCase() : ""
+            maxLength: 30
+            font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent
+        }
+    }
+
+    // ring
+    Row {
+        id: ring
+        visible: root.look === "ring"
+        spacing: 6
+        Canvas {
+            id: donut
+            width: 24; height: 24
+            anchors.verticalCenter: parent.verticalCenter
+            property var l: root.list
+            property color c: Theme.main
+            property color hot: Theme.accent
+            onLChanged: requestPaint(); onCChanged: requestPaint()
+            onPaint: {
+                const g = getContext("2d"); g.reset();
+                const n = Math.max(1, l.length), seg = 2 * Math.PI / n;
+                g.lineWidth = 5;
+                for (let i = 0; i < l.length; i++) {
+                    g.strokeStyle = l[i].isActive ? hot : l[i].isUrgent ? Theme.alarm : Qt.rgba(c.r, c.g, c.b, l[i].isOccupied ? 0.9 : 0.25);
+                    g.beginPath(); g.arc(12, 12, 9, -Math.PI / 2 + i * seg + 0.12, -Math.PI / 2 + (i + 1) * seg - 0.12); g.stroke();
+                }
+            }
+            MouseArea {
+                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                // a click goes to the next workspace round the ring
+                onClicked: if (root.list.length) Compositor.focusWorkspace(root.list[(root.active + 1) % root.list.length])
+            }
+        }
+        Column {
+            visible: !root.bare
+            anchors.verticalCenter: parent.verticalCenter
+            MText { text: root.list[root.active] ? root.short(root.list[root.active]) : ""; font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent }
+            MText { raw: root.list[root.active] ? root.word(root.list[root.active]) : ""; maxLength: 20; font.family: Theme.micro; font.pixelSize: 9; color: Theme.main }
+        }
+    }
+
+    // wall
+    Row {
+        id: wall
+        visible: root.look === "wall"
+        spacing: 2
+        Repeater {
+            model: wall.visible ? root.list : []
+            Rectangle {
+                required property var modelData
+                readonly property bool on: modelData.isActive
+                width: wt.implicitWidth + (on ? 12 : 4); height: 22
+                color: on ? Theme.main : "transparent"
+                border.color: modelData.isUrgent ? Theme.alarm : "transparent"
+                MText {
+                    id: wt
+                    anchors.centerIn: parent
+                    raw: parent.on ? root.word(parent.modelData) : root.word(parent.modelData).slice(0, 3)
+                    maxLength: 20
+                    font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
+                    font.variableAxes: ({ "wdth": 125 })
+                    color: parent.on ? Theme.bg : parent.modelData.isOccupied ? Qt.alpha(Theme.ink, 0.45) : Qt.alpha(Theme.ink, 0.2)
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
+            }
+        }
+    }
+
+    // stack
+    Row {
+        id: stack
+        visible: root.look === "stack"
+        spacing: 3
+        Repeater {
+            model: stack.visible ? root.list : []
+            Rectangle {
+                required property var modelData
+                readonly property bool on: modelData.isActive
+                width: on ? st.implicitWidth + 20 : 26; height: on ? 24 : 20
+                anchors.verticalCenter: parent.verticalCenter
+                transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.25, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                color: on ? Theme.main : "transparent"
+                border.color: modelData.isUrgent ? Theme.alarm : Qt.alpha(Theme.main, modelData.isOccupied || on ? 1 : 0.4)
+                MText {
+                    id: st
+                    anchors.centerIn: parent
+                    raw: parent.on ? root.short(parent.modelData) + " " + root.word(parent.modelData) : root.short(parent.modelData)
+                    maxLength: 24
+                    font.family: parent.on ? Theme.headline : (Config.wsKanji ? Theme.kanji : Theme.micro)
+                    font.weight: parent.on ? Font.Black : Font.Normal
+                    font.pixelSize: parent.on ? 13 : 10
+                    color: parent.on ? Theme.bg : Theme.main
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
+            }
+        }
+    }
+
     Grid {
         id: g
+        visible: root.look === "band"
         rows: root.vertical ? 0 : 1
         columns: root.vertical ? 1 : 0
         spacing: 8
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
         Repeater {
-            model: root.frame ? root.frame.workspaces : []
+            model: g.visible ? root.list : []
             Rectangle {
                 required property var modelData
                 readonly property string glyph: Config.wsShort(modelData.idx)

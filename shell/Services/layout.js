@@ -8,7 +8,9 @@ var AUTOHIDE = ["off", "hover"];
 var SIDEBAR_MODES = ["off", "pinned", "slide"];
 var DOCK_MODES = ["off", "always", "autohide"];
 var SLOTS = ["start", "center", "end"];
-var PRESET_NAMES = ["instrument", "frame", "bar", "dock", "sidebar", "vertical", "none"];
+var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "frame", "bar", "dock", "sidebar", "vertical", "none"];
+// How an edge is drawn on top of its style: plain, or one of the bar looks (Frame/Edge.qml)
+var LOOKS = ["plain", "plate", "wire", "slant", "ruler", "console"];
 // Every widget an edge slot can hold. Widgets/<File>.qml draws each one; the id is never used as a path directly.
 var WIDGETS = {
     workspaces: "Workspaces", workspaceName: "WorkspaceName", windowTitle: "WindowTitle", taskbar: "Taskbar",
@@ -29,11 +31,12 @@ var KIT = {
 };
 
 function edge(style, size, slots) {
-    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", start: [], center: [], end: [] };
+    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", start: [], center: [], end: [] };
     for (var k in (slots || {})) e[k] = slots[k];
     return e;
 }
 function none() { return edge("none", 0); }
+function looked(e, look) { e.look = look; return e; }
 var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"] };
 var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -53,6 +56,23 @@ var PRESETS = {
         top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip"], end: ["tray", "notifications", "settings", { id: "clock", format: "", seconds: true }] }),
         bottom: edge("bar", 22, { start: ["media"], end: ["readout"] }),
         left: none(), right: none() } },
+    // the five bar looks: the same widgets, drawn as label plates, a hairline wire, slanted islands,
+    // a measured ruler, or a two-tier console
+    plate: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: looked(edge("bar", 40, { start: ["workspaceName", "workspaces", "windowTitle"], end: ["telemetry", "tray", "notifications", "settings", { id: "clock", seconds: true, format: "" }] }), "plate"),
+        bottom: edge("bar", 22, { start: ["media"], end: ["readout"] }), left: none(), right: none() } },
+    wire: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: looked(edge("bar", 24, { start: ["workspaces", "workspaceName", "windowTitle"], center: [{ id: "ticker", width: 520 }], end: ["telemetry", "volume", "settings", { id: "clock", seconds: true, format: "" }] }), "wire"),
+        bottom: none(), left: none(), right: none() } },
+    islands: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: (function () { var e = looked(edge("islands", 34, { start: ["workspaces", "workspaceName"], center: ["windowTitle"], end: ["telemetry", "volume", "tray", "notifications", "settings", { id: "clock", format: "" }] }), "slant"); e.margin = 8; e.opacity = 0.9; return e; })(),
+        bottom: none(), left: none(), right: none() } },
+    ruler: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: looked(edge("bar", 36, { start: ["workspaces", "windowTitle"], center: [{ id: "clock", seconds: true, format: "" }], end: ["telemetry", "tray", "notifications", "settings"] }), "ruler"),
+        bottom: none(), left: none(), right: none() } },
+    console: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: looked(edge("bar", 56, { start: ["workspaceName", "workspaces", "windowTitle"], end: ["tray", "notifications", "settings", { id: "clock", format: "" }] }), "console"),
+        bottom: none(), left: none(), right: none() } },
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
     bar: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         top: edge("bar", 38, { start: ["workspaces", "workspaceName", "windowTitle"], center: ["media", "visualizer"], end: ["tray", "cpu", "ram", "volume", "mic", "network", "keyboard", "notifications", "clock"] }),
@@ -79,13 +99,15 @@ function timingDefaults() {
 function screenDefaults() {
     return { notifications: { corner: "topRight", max: 5 }, osd: { position: "bottom" }, hud: true, breaking: true,
              monitor: "focused", targets: true, veil: true, rail: true,
-             wsLabels: "name", frame: "none" };
+             wsLabels: "name", frame: "none", outline: "brackets", wsLook: "band" };
 }
 
 // Settings that pick one of a fixed list (first entry = default)
 var SCREEN_CHOICES = {
     wsLabels: ["name", "number", "chinese", "japanese", "marathon"],
-    frame: ["none", "corners", "ticks", "outline", "crosshair", "letterbox"]
+    frame: ["none", "corners", "ticks", "outline", "crosshair", "letterbox", "ruler", "lattice", "chassis"],
+    outline: ["brackets", "reticle", "cable", "stepped", "ledger"],   // the focused-window marker
+    wsLook: ["band", "trajectory", "ring", "wall", "stack"]          // top-bar workspaces + the switch flash
 };
 
 // 1..99 in CJK numerals: 3 -> 三, 10 -> 十, 14 -> 十四, 20 -> 二十, 47 -> 四十七
@@ -146,6 +168,7 @@ function edgePatch(raw, where, warn) {
     if (raw.margin !== undefined) { if (num(raw.margin, 0, 200)) e.margin = Math.round(raw.margin); else warn(where + ".margin must be 0-200"); }
     if (raw.opacity !== undefined) { if (num(raw.opacity, 0, 1)) e.opacity = raw.opacity; else warn(where + ".opacity must be 0-1"); }
     if (raw.autohide !== undefined) { if (AUTOHIDE.indexOf(raw.autohide) >= 0) e.autohide = raw.autohide; else warn(where + ".autohide must be off or hover"); }
+    if (raw.look !== undefined) { if (LOOKS.indexOf(raw.look) >= 0) e.look = raw.look; else warn(where + ".look must be one of " + LOOKS.join(", ")); }
     SLOTS.forEach(function (s) { if (raw[s] !== undefined) { var l = widgetList(raw[s], where + "." + s, warn); if (l) e[s] = l; } });
     return e;
 }

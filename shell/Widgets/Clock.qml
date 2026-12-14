@@ -10,12 +10,18 @@ WidgetBase {
     id: root
     readonly property string prefix: opt("format", "'YR' yyyy")
     readonly property bool secs: opt("seconds", false)
-    implicitWidth: vertical ? col.implicitWidth : row.implicitWidth
-    implicitHeight: vertical ? col.implicitHeight : row.implicitHeight
+    // bar looks: plate puts it on an accent plate, console and ruler set it big
+    readonly property bool plate: look === "plate" && !vertical
+    readonly property int px: look === "console" ? 32 : look === "ruler" ? 24 : plate ? Math.round(thick * 0.62) : 16
+    implicitWidth: vertical ? col.implicitWidth : row.implicitWidth + (plate ? 32 : 0)
+    implicitHeight: vertical ? col.implicitHeight : plate ? thick : row.implicitHeight
+    Rectangle { visible: root.plate; anchors.fill: parent; color: Theme.accent }
     SystemClock { id: clk; precision: root.secs ? SystemClock.Seconds : SystemClock.Minutes }
     Row {
         id: row
         visible: !root.vertical
+        x: root.plate ? 16 : 0
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 8
         ScrambleText {
             id: yr
@@ -24,7 +30,7 @@ WidgetBase {
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
             color: Theme.ink
         }
-        Roll { value: Qt.formatDateTime(clk.date, root.secs ? "hh:mm:ss" : "hh:mm"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: Theme.ink }
+        Roll { value: Qt.formatDateTime(clk.date, root.secs ? "hh:mm:ss" : "hh:mm"); family: Theme.headline; weight: Font.Black; pixelSize: root.px; color: root.plate ? Theme.bg : root.look === "console" ? Theme.accent : Theme.ink }
     }
     Column {
         id: col

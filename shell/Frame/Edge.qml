@@ -5,6 +5,7 @@ import qs.Theme
 import qs.Services
 import qs.Effects
 import qs.Components
+import "../Services/sys.js" as SysJs
 
 // One screen edge from the layout: start/center/end widget slots in one of four styles.
 //   band     the Marathon frame: a black band flush to the edge, hairline on the inside
@@ -12,6 +13,10 @@ import qs.Components
 //   floating a bar held off the edge by `margin`, with an outline
 //   islands  transparent; each non-empty slot is its own floating pill
 // autohide "hover": a 2 px strip that opens while the pointer is on it.
+// look (horizontal edges): plain, or a bar look drawn over the style: plate (solid, a heavy rule
+// under it; widgets become label plates), wire (a hairline with registration squares), slant
+// (islands as slanted pieces), ruler (a measured scale along the inner edge), console (a micro
+// telemetry line on top of a two-tier bar).
 // When a horizontal edge is too narrow for its widgets (a portrait monitor), the ones that don't fit
 // go behind a ⋯ chip that opens them in a menu, from the wider side first: the end slot's from the
 // left (its last one, the clock, stays), the start slot's from the right (its first one stays), then the centre.
@@ -28,6 +33,7 @@ PanelWindow {
     property bool revealed: false
     readonly property bool open: !autohide || revealed
     readonly property bool band: style === "band"
+    readonly property string look: vertical ? "plain" : (spec.look || "plain")
 
     screen: frame.screen
     visible: style !== "none"
@@ -51,14 +57,76 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         visible: root.style === "bar" || root.style === "floating"
-        color: Qt.alpha(Theme.bg, root.spec.opacity)
+        color: Qt.alpha(Theme.bg, root.look === "plate" || root.look === "console" ? 1 : root.spec.opacity)
         border.width: root.style === "floating" ? 1 : 0
         border.color: Qt.alpha(Theme.main, 0.5)
     }
+    // ── bar looks ──
+    // plate: a heavy rule on the inner edge
+    Rectangle {
+        visible: root.look === "plate"
+        width: parent.width; height: 2; color: Theme.main
+        y: root.which === "top" ? parent.height - 2 : 0
+    }
+    // wire: a hairline held in from the ends, registration squares at both ends
+    Rectangle {
+        visible: root.look === "wire"
+        x: 8; width: parent.width - 16; height: 1; color: Theme.main
+        y: root.which === "top" ? parent.height - 1 : 0
+    }
+    Repeater {
+        model: root.look === "wire" ? 2 : 0
+        Rectangle {
+            required property int index
+            x: index === 0 ? 3 : root.width - 15; anchors.verticalCenter: parent.verticalCenter
+            width: 12; height: 12; color: "transparent"; border.color: Theme.main; border.width: 2
+        }
+    }
+    // ruler: ticks every 12 px along the inner edge, longer every 120
+    Canvas {
+        visible: root.look === "ruler"
+        anchors.fill: parent
+        property color c: Theme.main
+        onCChanged: requestPaint(); onWidthChanged: requestPaint(); onVisibleChanged: requestPaint()
+        onPaint: {
+            const g = getContext("2d"); g.reset();
+            if (!visible) return;
+            const y0 = root.which === "top" ? height - 0.5 : 0.5, dir = root.which === "top" ? -1 : 1;
+            g.strokeStyle = c; g.lineWidth = 1; g.beginPath();
+            g.moveTo(0, y0); g.lineTo(width, y0);
+            for (let x = 0; x < width; x += 12) { const l = x % 120 === 0 ? 10 : 4; g.moveTo(x + 0.5, y0); g.lineTo(x + 0.5, y0 + dir * l); }
+            g.stroke();
+        }
+    }
+    // console: a micro line of readings across the top tier
+    Rectangle {
+        id: tier
+        visible: root.look === "console"
+        width: parent.width; height: 16
+        y: root.which === "top" ? 0 : parent.height - 16
+        color: Qt.alpha(Theme.main, 0.12)
+        Row {
+            x: 12; anchors.verticalCenter: parent.verticalCenter
+            spacing: 28
+            Repeater {
+                model: root.look === "console" ? root.tierText : []
+                MText { required property string modelData; text: modelData; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+            }
+        }
+        Component.onCompleted: if (root.look === "console") Sys.watching++
+    }
+    readonly property var tierText: {
+        const n = Sys.nets[0];
+        return [root.frame.output + (root.screen ? " // " + root.screen.width + "×" + root.screen.height : ""),
+                "CPU " + Sys.cpu + "%", "RAM " + Sys.mem + "%"].concat(Sys.gpu >= 0 ? ["GPU " + Sys.gpu + "%"] : [], Sys.temp >= 0 ? [Sys.temp + "°"] : [],
+                n ? ["NET ↓" + SysJs.human(n.rx) + " ↑" + SysJs.human(n.tx)] : [], Audio.ready ? ["VOL " + Math.round(Audio.volume * 100)] : [], ["UP " + Sys.uptime + "H"]);
+    }
+    onLookChanged: if (look === "console") Sys.watching++
+
     // inner hairline: band and bar
     Draw {
         id: line
-        visible: root.band || root.style === "bar"
+        visible: (root.band || root.style === "bar") && root.look === "plain"
         from: root.vertical ? (root.which === "right" ? "bottom" : "top") : (root.which === "bottom" ? "right" : "left")
         color: Qt.alpha(Theme.main, 0.35)
         width: root.vertical ? 1 : parent.width
@@ -82,10 +150,10 @@ PanelWindow {
             id: content
             anchors.fill: parent
             // bands line up with the frame's inner edge, like the original frame
-            anchors.leftMargin: root.vertical ? 0 : (root.band ? root.frame.left + 16 : 10)
-            anchors.rightMargin: root.vertical ? 0 : (root.band ? root.frame.right + 16 : 10)
-            anchors.topMargin: root.vertical ? (root.band ? root.frame.top + 14 : 10) : 0
-            anchors.bottomMargin: root.vertical ? (root.band ? root.frame.bottom + 14 : 10) : 0
+            anchors.leftMargin: root.vertical ? 0 : (root.band ? root.frame.left + 16 : root.look === "wire" ? 30 : root.look === "plate" ? 0 : 10)
+            anchors.rightMargin: root.vertical ? 0 : (root.band ? root.frame.right + 16 : root.look === "wire" ? 30 : root.look === "plate" ? 0 : 10)
+            anchors.topMargin: root.vertical ? (root.band ? root.frame.top + 14 : 10) : (root.look === "console" && root.which === "top" ? 16 : 0)
+            anchors.bottomMargin: root.vertical ? (root.band ? root.frame.bottom + 14 : 10) : (root.look === "console" && root.which !== "top" ? 16 : 0)
 
             Slot { id: startSlot; name: "start" }
             Slot { id: centerSlot; name: "center" }
@@ -188,6 +256,7 @@ PanelWindow {
         color: pill ? Qt.alpha(Theme.bg, root.spec.opacity) : "transparent"
         border.width: pill ? 1 : 0
         border.color: Qt.alpha(Theme.main, 0.5)
+        transform: Matrix4x4 { matrix: root.look === "slant" ? Qt.matrix4x4(1, -0.25, 0, slot.height * 0.125, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4() }
         x: root.vertical ? (content.width - width) / 2 : (name === "start" ? 0 : name === "end" ? content.width - width : (content.width - width) / 2)
         y: root.vertical ? (name === "start" ? 0 : name === "end" ? content.height - height : (content.height - height) / 2) : (content.height - height) / 2
         Grid {

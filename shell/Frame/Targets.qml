@@ -5,10 +5,15 @@ import qs.Theme
 import qs.Services
 import qs.Components
 import qs.Effects
+import QtQuick.Shapes
 
 // The shell marks your windows instead of framing the screen: registration brackets and a label
 // tag on the focused window, a halftone veil over the other windows on screen, and an alarm tag on
-// a window whose app has a notification up. Click-through, on the top layer (under fullscreen
+// a window whose app has a notification up. screens.outline picks how the focused window is marked:
+// brackets (corner brackets), reticle (dashed target frame, crosshair, a leader to the plate), cable
+// (a wire bundle from the top bar to the plate, a dotted path to the next window), stepped (pixel-
+// stepped corners, slanted tab, dither under it) or ledger (rule bank down the left edge, the app's
+// name sideways in outline). Click-through, on the top layer (under fullscreen
 // windows and the shell's own panels). niri only: positions come from its IPC (25.08+).
 //
 // niri reports where tiles come to rest, not where they are mid-animation, so the brackets glide
@@ -110,8 +115,9 @@ PanelWindow {
         Connections { target: Compositor; function onNiriStateChanged() { if (root.focusedAny && root.focusedAny.id !== target.lastId) { target.lastId = root.focusedAny.id; lockOn.restart(); } } }
         property var lastId: null
 
+        readonly property string look: Config.screens.outline
         Repeater {
-            model: 4
+            model: target.look === "brackets" || target.look === "reticle" ? 4 : 0
             Item {
                 required property int index
                 readonly property bool r: index % 2 === 1
@@ -126,11 +132,131 @@ PanelWindow {
             }
         }
 
+        // ── reticle: dashed target frame, thin inner corners, a crosshair on the top-right, leader ──
+        Shape {
+            visible: target.look === "reticle"
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: Qt.alpha(Theme.main, 0.6); strokeWidth: 1; fillColor: "transparent"
+                strokeStyle: ShapePath.DashLine; dashPattern: [3, 5]
+                PathPolyline { path: [Qt.point(-4, -4), Qt.point(target.width + 4, -4), Qt.point(target.width + 4, target.height + 4), Qt.point(-4, target.height + 4), Qt.point(-4, -4)] }
+            }
+            ShapePath {
+                strokeColor: Theme.accent; strokeWidth: 1.5; fillColor: "transparent"
+                PathPolyline { path: [Qt.point(12, 46), Qt.point(12, 12), Qt.point(46, 12)] }
+            }
+            ShapePath {
+                strokeColor: Theme.accent; strokeWidth: 1.5; fillColor: "transparent"
+                PathPolyline { path: [Qt.point(target.width - 46, 12), Qt.point(target.width - 12, 12), Qt.point(target.width - 12, 46)] }
+            }
+        }
+        Item {
+            visible: target.look === "reticle"
+            x: target.width - 4; y: 4
+            Rectangle { x: -9; y: -9; width: 18; height: 18; radius: 9; color: "transparent"; border.color: Theme.accent; border.width: 2 }
+            Rectangle { x: -13; y: -1; width: 26; height: 2; color: Theme.accent }
+            Rectangle { x: -1; y: -13; width: 2; height: 26; color: Theme.accent }
+        }
+        Leader {
+            visible: target.look === "reticle" && tag.room
+            x1: tag.x - 4; y1: tag.y + tag.height / 2
+            x2: target.width; y2: 0
+            color: Theme.accent
+        }
+
+        // ── cable: a hairline round the window, a wire bundle from the top bar down to the plate ──
+        Rectangle {
+            visible: target.look === "cable"
+            anchors.fill: parent; anchors.margins: target.pad - 1
+            color: "transparent"; border.color: Theme.main; border.width: 1.5
+        }
+        Repeater {
+            model: target.look === "cable" ? 3 : 0
+            Cable {
+                required property int index
+                x1: target.width / 2 - 80 + index * 8; y1: root.reserved("top") - target.y - 2
+                x2: tag.x - 2; y2: tag.y + 6 + index * 5
+                color: Qt.alpha(Theme.main, 1 - index * 0.3)
+                lineWidth: index === 0 ? 1.5 : 1
+                ends: index === 0
+                vertical: true
+            }
+        }
+        Cable {
+            visible: target.look === "cable" && target.x + target.width + 120 < root.width
+            x1: target.width - target.pad; y1: target.height / 2
+            x2: target.width + 110; y2: target.height / 2 - 90
+            color: Qt.alpha(Theme.ink, 0.7)
+            lineWidth: 1.5; split: 0
+        }
+
+        // ── stepped: pixel-stepped corners, a slanted tab behind the plate, a dither strip under it ──
+        Shape {
+            visible: target.look === "stepped"
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: Theme.main; strokeWidth: 2; fillColor: "transparent"
+                joinStyle: ShapePath.MiterJoin
+                PathPolyline {
+                    readonly property real w: target.width
+                    readonly property real h: target.height
+                    readonly property real s: 8
+                    path: [Qt.point(0, 3 * s), Qt.point(0, 2 * s), Qt.point(s, 2 * s), Qt.point(s, s), Qt.point(2 * s, s), Qt.point(2 * s, 0),
+                           Qt.point(w - 2 * s, 0), Qt.point(w - 2 * s, s), Qt.point(w - s, s), Qt.point(w - s, 2 * s), Qt.point(w, 2 * s),
+                           Qt.point(w, h - 2 * s), Qt.point(w - s, h - 2 * s), Qt.point(w - s, h - s), Qt.point(w - 2 * s, h - s), Qt.point(w - 2 * s, h),
+                           Qt.point(2 * s, h), Qt.point(2 * s, h - s), Qt.point(s, h - s), Qt.point(s, h - 2 * s), Qt.point(0, h - 2 * s), Qt.point(0, 3 * s)]
+                }
+            }
+            ShapePath {
+                strokeColor: "transparent"; fillColor: Theme.main
+                PathPolyline { path: [Qt.point(tag.x - 14, tag.y + tag.height), Qt.point(tag.x - 4, tag.y), Qt.point(tag.x + tag.width + 4, tag.y), Qt.point(tag.x + tag.width + 14, tag.y + tag.height)] }
+            }
+        }
+        Row {
+            visible: target.look === "stepped"
+            x: 16; y: target.height + 2
+            width: target.width - 32; height: 5
+            spacing: 2
+            Repeater {
+                model: target.look === "stepped" ? Math.max(0, Math.floor((target.width - 32) / 16)) : 0
+                Rectangle { required property int index; width: 14; height: 5; color: Theme.main; opacity: ((index * 37) % 9 + 1) / 10 }
+            }
+        }
+
+        // ── ledger: a heavy rule down the left edge, a ragged rule bank beside it, the name sideways ──
+        Rectangle { visible: target.look === "ledger"; x: target.pad - 3; y: target.pad; width: 3; height: target.height - target.pad * 2; color: Theme.main }
+        Rectangle { visible: target.look === "ledger"; x: target.width - target.pad; y: target.pad; width: 1; height: target.height - target.pad * 2; color: Qt.alpha(Theme.main, 0.4) }
+        RuleBank {
+            visible: target.look === "ledger"
+            readonly property bool inside: target.x < 70
+            x: inside ? target.pad + 2 : target.pad - 3 - width; y: target.pad + 40
+            width: 54
+            rows: Math.max(1, Math.floor((target.height - target.pad * 2 - 48) / 22) + 1)
+            pitch: 22; from: inside ? "left" : "right"
+            opacity: inside ? 0.5 : 1
+            color: Theme.main
+        }
+        MText {
+            visible: target.look === "ledger"
+            x: target.x < 70 ? target.pad + 8 : target.pad - 12 - height; y: target.height - target.pad - 8
+            transformOrigin: Item.TopLeft
+            rotation: -90
+            raw: root.focusedAny ? root.short(root.focusedAny.appId).toUpperCase() : ""
+            maxLength: 24
+            font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 44
+            color: "transparent"
+            style: Text.Outline; styleColor: Theme.main
+        }
+
         // name plate on the top edge, kept clear of the top bar; fullscreen windows cover it (top layer)
         Row {
             id: tag
-            x: target.pad + 30
-            y: Math.max(target.pad - height / 2, root.reserved("top") - target.y)
+            x: target.look === "reticle" ? (room ? target.width + 60 : target.width - width - 56) : target.look === "stepped" ? target.pad + 34 : target.look === "ledger" ? target.pad + 10 : target.pad + 30
+            y: target.look === "reticle" ? (room ? Math.max(-height - 10, root.reserved("top") - target.y + 4) : target.pad + 22)
+             : target.look === "ledger" || target.look === "cable" ? target.pad + 10
+             : Math.max(target.pad - height / 2, root.reserved("top") - target.y)
+            // reticle: the plate sits beside the window when there's room, else inside its top-right corner
+            readonly property bool room: root.width - (target.x + target.width + 60) > 280
             height: 22
             Rectangle {
                 width: idx.implicitWidth + 14; height: parent.height; color: Theme.main

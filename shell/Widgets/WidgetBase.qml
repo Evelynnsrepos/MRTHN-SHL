@@ -9,6 +9,7 @@ Item {
     readonly property var edge: host ? host.edge : null
     readonly property bool vertical: !!edge && edge.vertical
     readonly property int thick: edge ? edge.size : 30
+    readonly property string look: edge ? edge.look : "plain"     // the bar look (plain, plate, wire, slant, ruler, console)
     readonly property var frame: edge ? edge.frame : null
     readonly property var panels: frame ? frame.panels : null
     readonly property var opts: host ? host.opts : ({})

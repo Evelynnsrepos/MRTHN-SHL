@@ -560,8 +560,22 @@ test("workspace label styles; screen choices validate", () => {
         ["Work // 03", "03", "三号区", "第三区画", "Work // 三区"]);
     assert.equal(layout.wsLabel("name", "", 12), "Sector // 12");
     const warns = [];
-    const s = layout.validateScreens({ wsLabels: "japanese", frame: "spiral" }, w => warns.push(w));
-    assert.deepEqual([s.wsLabels, s.frame], ["japanese", "none"]);
+    const s = layout.validateScreens({ wsLabels: "japanese", frame: "spiral", outline: "ledger", wsLook: "disco" }, w => warns.push(w));
+    assert.deepEqual([s.wsLabels, s.frame, s.outline, s.wsLook], ["japanese", "none", "ledger", "band"]);
+    assert.equal(warns.length, 2);
+});
+test("bar look presets load; edge look validates", () => {
+    for (const [p, look] of [["plate", "plate"], ["wire", "wire"], ["islands", "slant"], ["ruler", "ruler"], ["console", "console"]]) {
+        const warns = [];
+        const prof = layout.profileFor(layout.validateLayout({ preset: p }, w => warns.push(w)), "DP-2");
+        assert.equal(prof.edges.top.look, look, p);
+        assert.deepEqual(warns, [], p);
+        assert.ok(["start", "center", "end"].every(k => prof.edges.top[k].every(w => layout.widgetFile(w))), p + " widgets exist");
+    }
+    const warns = [];
+    const l = layout.validateLayout({ preset: "bar", monitors: { "*": { edges: { top: { look: "console" }, bottom: { look: "neon" } } } } }, w => warns.push(w));
+    const prof = layout.profileFor(l, "DP-2");
+    assert.deepEqual([prof.edges.top.look, prof.edges.bottom.look], ["console", "plain"]);
     assert.equal(warns.length, 1);
 });
 test("frame preset matches the old frame", () => {

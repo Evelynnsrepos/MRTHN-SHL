@@ -106,6 +106,7 @@ PanelWindow {
         { hid: "layout.corners", group: "Whole screen", label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
         { hid: "layout.edge", view: true, group: edgeGroup, label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
         { hid: "layout.style", group: edgeGroup, label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
+        { hid: "layout.look", group: edgeGroup, label: "Look", kind: "choice", choices: LayoutJs.LOOKS, get: () => prof.edges[edgeSel].look || "plain", set: v => edgeSet("look", v) },
         { hid: "layout.size", group: edgeGroup, label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
         { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
         { hid: "layout.opacity", group: edgeGroup, label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },
@@ -149,7 +150,9 @@ PanelWindow {
         { hid: "screens.targets", group: "Windows", label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
         { hid: "screens.veil", group: "Windows", label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
         { hid: "screens.frame", group: "Windows", label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) },
+        { hid: "screens.outline", group: "Windows", label: "Window outline", kind: "choice", choices: Config.screenChoices.outline, get: () => Config.screens.outline, set: v => screenSet(["outline"], v) },
         { hid: "screens.wsLabels", group: "Workspaces", label: "Workspace names", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
+        { hid: "screens.wsLook", group: "Workspaces", label: "Workspace look", kind: "choice", choices: Config.screenChoices.wsLook, get: () => Config.screens.wsLook, set: v => screenSet(["wsLook"], v) },
         { hid: "screens.hud", group: "Workspaces", label: "Workspace band", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
         tRow("Workspace band stays", "hud", 100, 20000, 100, "Workspaces"),
         { hid: "screens.rail", group: "Overview", label: "Readings in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) }
