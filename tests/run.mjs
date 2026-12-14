@@ -92,6 +92,28 @@ test("occupied workspaces per output", () => {
     assert.deepEqual(niri.workspacesFor(s, "DP-1").map(w => w.isOccupied), [false]);
 });
 
+test("window layout, strip order and focus ages", () => {
+    let s = niri.reduce(niri.emptyState(), { WindowsChanged: { windows: [
+        { id: 1, title: "a", app_id: "kitty", workspace_id: 3, is_focused: true, layout: { pos_in_scrolling_layout: [2, 1], tile_size: [800, 600], tile_pos_in_workspace_view: [16, 16] }, focus_timestamp: { secs: 100, nanos: 0 } },
+        { id: 2, title: "b", app_id: "zen", workspace_id: 3, layout: { pos_in_scrolling_layout: [1, 1], tile_size: [400, 600], tile_pos_in_workspace_view: null }, focus_timestamp: { secs: 40, nanos: 500000000 } },
+        { id: 3, title: "c", app_id: "mpv", workspace_id: 3, is_floating: true, layout: { pos_in_scrolling_layout: null, tile_size: [300, 200] } },
+        { id: 4, title: "d", app_id: "old", workspace_id: 3 }
+    ] } });
+    assert.deepEqual(niri.stripOf(s, 3).map(w => w.id), [2, 1]);
+    const a = s.windows.find(w => w.id === 1).layout;
+    assert.deepEqual([a.col, a.row, a.w, a.x, a.onScreen], [2, 1, 800, 16, true]);
+    assert.equal(s.windows.find(w => w.id === 2).layout.onScreen, false);
+    s = niri.reduce(s, { WindowLayoutsChanged: { changes: [[2, { pos_in_scrolling_layout: [1, 1], tile_size: [400, 600], tile_pos_in_workspace_view: [-380, 16] }]] } });
+    assert.equal(s.windows.find(w => w.id === 2).layout.x, -380);
+    assert.equal(s.windows.find(w => w.id === 1).layout.x, 16);
+    assert.equal(niri.focusAge(s, s.windows.find(w => w.id === 1), 9), 0);
+    assert.equal(niri.focusAge(s, s.windows.find(w => w.id === 2), 10), 69.5);
+    assert.equal(niri.focusAge(s, s.windows.find(w => w.id === 4), 10), -1);
+    s = niri.reduce(s, { WindowFocusTimestampChanged: { id: 2, focus_timestamp: { secs: 120, nanos: 0 } } });
+    assert.equal(s.windows.find(w => w.id === 2).focusStamp, 120);
+    assert.deepEqual([0, 3, 42, 720, 7300, -1].map(niri.ageText), ["now", "now", "42s", "12m", "2h", ""]);
+});
+
 test("unknown events and junk are ignored", () => {
     const s = niri.reduce(niri.emptyState(), wsEvent);
     assert.equal(niri.reduce(s, { SomeFutureEvent: { x: 1 } }), s);
@@ -490,10 +512,21 @@ test("proc telemetry parsing", () => {
 });
 
 // --- layout ---
-test("frame preset is the default and matches the old frame", () => {
+test("instrument preset is the default; bottom line modes round-trip", () => {
     const c = config.parse("{}").config;
-    assert.equal(c.layout.preset, "frame");
+    assert.equal(c.layout.preset, "instrument");
     const p = layout.profileFor(c.layout, "DP-2");
+    assert.deepEqual(p.edges.top.start.map(layout.widgetId), ["workspaceName", "strip", "canvasMap"]);
+    assert.equal(p.edges.bottom.size, 22);
+    assert.equal(layout.bottomMode(p.edges.bottom), "slim");
+    layout.BOTTOM_MODES.forEach(m => {
+        const e = Object.assign({}, p.edges.bottom, layout.bottomPatch(m));
+        assert.equal(layout.bottomMode(e), m);
+    });
+    assert.equal(c.screens.targets, true);
+});
+test("frame preset matches the old frame", () => {
+    const p = layout.profileFor({ preset: "frame", monitors: {} }, "DP-2");
     assert.equal(p.edges.left.size, 46);
     assert.equal(p.edges.top.style, "band");
     assert.deepEqual(p.edges.bottom.center, ["windowTitle"]);
@@ -533,7 +566,7 @@ test("bad layout values fall back with warnings", () => {
         desktop: [{ id: "orbitClock", x: 0.1, y: 0.2 }, "clock"] } } },
         timings: { speed: 10, fast: 50, boot: "maybe" }, screens: { notifications: { corner: "middle", max: 3 }, hud: false } }));
     const t = r.config.layout.monitors["*"].edges.top;
-    assert.equal(r.config.layout.preset, "frame");
+    assert.equal(r.config.layout.preset, "instrument");
     assert.equal(t.style, undefined);
     assert.equal(t.size, undefined);
     assert.deepEqual(t.start, ["clock", { id: "label", text: "HI" }]);

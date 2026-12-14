@@ -83,6 +83,8 @@ PanelWindow {
           get: () => (Config.fileConfig.layout.monitors[target] || {}).preset || (target === "*" ? Config.fileConfig.layout.preset : (Config.fileConfig.layout.monitors["*"] || {}).preset || Config.fileConfig.layout.preset),
           // a preset starts this target over (its desktop widgets stay)
           set: v => patchLayout((l, o) => { const d = o.desktop; Object.keys(o).forEach(k => delete o[k]); if (d) o.desktop = d; if (target === "*") l.preset = v; else o.preset = v; }) },
+        { label: "Bottom line", kind: "choice", choices: LayoutJs.BOTTOM_MODES, get: () => LayoutJs.bottomMode(prof.edges.bottom),
+          set: v => patchLayout((l, o) => { o.edges = o.edges || {}; o.edges.bottom = Object.assign(o.edges.bottom || {}, LayoutJs.bottomPatch(v)); }) },
         { label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
         { label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
         { label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
@@ -129,7 +131,10 @@ PanelWindow {
         { label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
         { label: "Volume OSD", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
         { label: "Workspace HUD", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
-        { label: "Breaking band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) }
+        { label: "Breaking band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
+        { label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
+        { label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
+        { label: "Rail in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) }
     ]
 
     readonly property var lookRows: [

@@ -54,6 +54,25 @@ Singleton {
         return "";
     }
 
+    // niri's own overview (Mod+O): window positions mean nothing while it is open
+    readonly property bool overviewOpen: kind === "niri" && niriState.overviewOpen
+
+    // Last-focus ages. niri stamps focus on its monotonic clock; we note when the newest stamp
+    // arrived and count from there. `now` ticks every few seconds so ages refresh.
+    property real now: Date.now()
+    property real newestAt: Date.now()
+    readonly property real newestStamp: niriState.windows.reduce((m, w) => Math.max(m, w.focusStamp), 0)
+    onNewestStampChanged: newestAt = Date.now()
+    Timer { interval: 5000; repeat: true; running: root.kind === "niri"; onTriggered: root.now = Date.now() }
+    function focusAge(win) { return NiriJs.focusAge(niriState, win, Math.max(0, now - newestAt) / 1000); }
+
+    // The active workspace on a monitor, and its tiled windows in strip order (niri only).
+    function activeWorkspace(output) { return niriState.workspaces.find(w => w.output === output && w.isActive) || null; }
+    function stripFor(output) {
+        const ws = activeWorkspace(output);
+        return kind === "niri" && ws ? NiriJs.stripOf(niriState, ws.id) : [];
+    }
+
     readonly property string keyboardLayout: (kind === "niri" || kind === "driftwm") ? (wmState.keyboardLayouts[wmState.keyboardLayoutIdx] || "") : ""
 
     // Ends the session (log out).

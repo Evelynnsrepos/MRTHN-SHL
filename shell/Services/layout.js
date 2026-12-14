@@ -8,7 +8,7 @@ var AUTOHIDE = ["off", "hover"];
 var SIDEBAR_MODES = ["off", "pinned", "slide"];
 var DOCK_MODES = ["off", "always", "autohide"];
 var SLOTS = ["start", "center", "end"];
-var PRESET_NAMES = ["frame", "bar", "dock", "sidebar", "vertical", "none"];
+var PRESET_NAMES = ["instrument", "frame", "bar", "dock", "sidebar", "vertical", "none"];
 // Every widget an edge slot can hold. Widgets/<File>.qml draws each one; the id is never used as a path directly.
 var WIDGETS = {
     workspaces: "Workspaces", workspaceName: "WorkspaceName", windowTitle: "WindowTitle", taskbar: "Taskbar",
@@ -19,7 +19,7 @@ var WIDGETS = {
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
     target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
-    record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton",
+    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton",
     canvasMap: "CanvasMap"   // driftwm only; hides itself on other compositors
 };
 // The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
@@ -46,8 +46,14 @@ function frameEdges() {
         right: edge("band", 30, { center: [{ id: "label", text: "SECURE LINE // 加密线路" }] })
     };
 }
-// Each preset is a full profile. "frame" is exactly the look from before layouts existed.
+// Each preset is a full profile. "instrument" is the default: a live map of niri's strip on top, a
+// 22 px line of readings at the bottom; the shell marks the focused window itself (Frame/Targets.qml).
+// "frame" is exactly the look from before layouts existed.
 var PRESETS = {
+    instrument: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
+        top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip", "canvasMap"], end: ["tray", "notifications", { id: "clock", format: "", seconds: true }] }),
+        bottom: edge("bar", 22, { start: ["media"], end: ["readout"] }),
+        left: none(), right: none() } },
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
     bar: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         top: edge("bar", 38, { start: ["workspaces", "workspaceName", "windowTitle"], center: ["media", "visualizer"], end: ["tray", "cpu", "ram", "volume", "mic", "network", "keyboard", "notifications", "clock"] }),
@@ -66,14 +72,14 @@ var PRESETS = {
     none: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: { top: none(), bottom: none(), left: none(), right: none() } }
 };
 
-function layoutDefaults() { return { preset: "frame", monitors: {} }; }
+function layoutDefaults() { return { preset: "instrument", monitors: {} }; }
 function timingDefaults() {
     return { speed: 1, fast: 130, base: 240, slow: 380, stagger: 55, notification: 6000, osd: 1500, hud: 900,
              breaking: 3200, autohide: 600, boot: "once", glitch: true };
 }
 function screenDefaults() {
     return { notifications: { corner: "topRight", max: 5 }, osd: { position: "bottom" }, hud: true, breaking: true,
-             monitor: "focused" };
+             monitor: "focused", targets: true, veil: true, rail: true };
 }
 
 function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
@@ -200,7 +206,7 @@ function validateScreens(raw, warn) {
         if (isObj(raw.osd) && ["top", "bottom", "off"].indexOf(raw.osd.position) >= 0) s.osd.position = raw.osd.position;
         else warn("screens.osd.position must be top, bottom or off");
     }
-    ["hud", "breaking"].forEach(function (k) {
+    ["hud", "breaking", "targets", "veil", "rail"].forEach(function (k) {
         if (raw[k] === undefined) return;
         if (typeof raw[k] === "boolean") s[k] = raw[k]; else warn("screens." + k + " must be true or false");
     });
@@ -213,7 +219,7 @@ function validateScreens(raw, warn) {
 function profileFor(layout, output) {
     layout = layout || layoutDefaults();
     var all = (layout.monitors || {})["*"] || {}, own = (layout.monitors || {})[output] || {};
-    var p = clone(PRESETS[own.preset || all.preset || layout.preset] || PRESETS.frame);
+    var p = clone(PRESETS[own.preset || all.preset || layout.preset] || PRESETS.instrument);
     [all, own].forEach(function (patch) {
         if (patch.corners !== undefined) p.corners = patch.corners;
         if (patch.edges) EDGES.forEach(function (e) { for (var k in (patch.edges[e] || {})) p.edges[e][k] = clone(patch.edges[e][k]); });
@@ -224,6 +230,13 @@ function profileFor(layout, output) {
     // an edge with style none takes no space, whatever its size says
     EDGES.forEach(function (e) { if (p.edges[e].style === "none") p.edges[e].size = 0; });
     return p;
+}
+// The bottom line's three modes, as edge settings: slim (always there), autohide (2 px until
+// hovered) or overview (gone; the full rail still shows in the overview).
+var BOTTOM_MODES = ["slim", "autohide", "overview"];
+function bottomMode(edge) { return edge.style === "none" ? "overview" : edge.autohide === "hover" ? "autohide" : "slim"; }
+function bottomPatch(mode) {
+    return mode === "overview" ? { style: "none" } : { style: "bar", size: 22, autohide: mode === "autohide" ? "hover" : "off" };
 }
 function widgetId(w) { return typeof w === "string" ? w : w.id; }
 function widgetFile(w) { return WIDGETS[widgetId(w)] || ""; }

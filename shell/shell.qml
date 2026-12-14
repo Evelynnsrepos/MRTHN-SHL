@@ -39,7 +39,7 @@ ShellRoot {
     Backdrop {}
     // what edge and desktop widgets can open
     QtObject {
-        id: panels
+        id: shellPanels
         property var history: historyPanel
         property var power: powerMenu
         property var dashboard: dashboardPanel
@@ -52,12 +52,13 @@ ShellRoot {
         property var links: linksPanel
         property var optics: opticsPanel
         property var oni: oniPanel
+        property var overview: overviewPanel
         property bool desktopEdit: false
     }
     Variants {
         id: frames
         model: Quickshell.screens
-        Frame { panels: panels }
+        Frame { panels: shellPanels }
     }
 
     Popups { held: dashboardPanel.open }
@@ -72,7 +73,7 @@ ShellRoot {
     ClipPanel { id: clipPanel; onOpenChanged: if (open) root.solo(clipPanel) }
     PolkitPrompt {}
     KeybindPanel { id: keybindPanel; onOpenChanged: if (open) root.solo(keybindPanel) }
-    SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: panels }
+    SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: shellPanels }
     Boot {}
     Breaking {}
     Mixer { id: mixerPanel; onOpenChanged: if (open) root.solo(mixerPanel) }
@@ -109,10 +110,10 @@ ShellRoot {
             for (const f of frames.instances) if (which === "all" || f.output === (Compositor.focusedOutput || f.output)) f.toggleSidebar();
         }
         function desktop(action: string): string {
-            if (action === "edit") panels.desktopEdit = !panels.desktopEdit;
-            else if (action === "done") panels.desktopEdit = false;
+            if (action === "edit") shellPanels.desktopEdit = !shellPanels.desktopEdit;
+            else if (action === "done") shellPanels.desktopEdit = false;
             else return "usage: desktop edit|done";
-            return panels.desktopEdit ? "editing: drag widgets, then `desktop done`" : "ok";
+            return shellPanels.desktopEdit ? "editing: drag widgets, then `desktop done`" : "ok";
         }
         // switch every monitor to a layout preset (saved to config.json)
         function layout(preset: string): string {

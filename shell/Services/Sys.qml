@@ -20,6 +20,10 @@ Singleton {
     property int temp: -1
     property int gpu: -1
     property int disk: -1
+    // the last 60 samples (2 min) for the readout's and the rail's traces
+    property var cpuHist: []
+    property var gpuHist: []
+    property var netHist: []
     function sample() {
         [stat, meminfo, loadavg, up, netdev].forEach(f => f.reload());
         const n = SysJs.netDev(netdev.text());
@@ -32,6 +36,9 @@ Singleton {
         root.mem = SysJs.memPercent(meminfo.text());
         load = SysJs.load1(loadavg.text());
         uptime = SysJs.uptimeHours(up.text());
+        cpuHist = cpuHist.concat([cpu]).slice(-60);
+        gpuHist = gpuHist.concat([Math.max(0, gpu)]).slice(-60);
+        netHist = netHist.concat([nets[0] ? nets[0].rx : 0]).slice(-60);
     }
     Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: root.watching > 0; onTriggered: root.sample() }
     FileView { id: stat; path: "/proc/stat"; blockLoading: true; printErrors: false }

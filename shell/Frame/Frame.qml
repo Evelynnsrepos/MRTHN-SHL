@@ -5,6 +5,7 @@ import qs.Services
 
 // Everything one monitor shows around its windows, from the layout in config.json: four edges
 // (band, bar, floating bar, islands or nothing), the sidebar, the dock and the workspace-switch HUD.
+// The marks on your windows (Targets) and the overview rail (Rail) live here too.
 // The "frame" preset is the original Marathon frame: four bands, corner squares, no bar.
 Scope {
     id: root
@@ -37,6 +38,8 @@ Scope {
     Dock { frame: root }
     Hud { id: hud; frame: root }
     Desktop { frame: root }
+    Targets { frame: root }
+    Rail { frame: root }
 
     function toggleSidebar() { sidebar.toggle(); }
 }

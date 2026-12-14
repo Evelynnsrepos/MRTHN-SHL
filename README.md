@@ -31,7 +31,7 @@ It is a fan-made, unofficial project. It contains no Bungie or Marathon logos, n
 <td width="50%" valign="top">
 
 **▍LAYOUTS, YOUR WAY**<br>
-Every monitor picks a preset (`frame`, `bar`, `dock`, `sidebar`, `vertical`, `none`) and can change each edge: band, bar, floating, islands or nothing, with its own widgets in start/center/end slots. Optional sidebar, dock and desktop widgets.
+Every monitor picks a preset (`instrument`, `frame`, `bar`, `dock`, `sidebar`, `vertical`, `none`) and can change each edge: band, bar, floating, islands or nothing, with its own widgets in start/center/end slots. Optional sidebar, dock and desktop widgets.
 
 </td>
 <td width="50%" valign="top">
@@ -302,7 +302,7 @@ Volume keys are left free (most configs already bind them). Binds in the fragmen
 
 `mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]`
 
-`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `status`.
+`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -358,17 +358,18 @@ Safety: the first time the shell edits one of your files it keeps a copy next to
 Each monitor's layout starts from a preset and changes only what you set:
 
 ```json
-"layout": { "preset": "frame", "monitors": {
+"layout": { "preset": "instrument", "monitors": {
   "*":    { "sidebar": { "mode": "slide" } },
   "DP-3": { "preset": "vertical", "dock": { "mode": "autohide" } },
   "DP-2": { "edges": { "top": { "style": "floating", "margin": 8, "end": ["media", "visualizer", "volume", "clock"] } },
             "desktop": [ { "id": "orbitClock", "x": 0.05, "y": 0.08 }, { "id": "spectrum", "style": "ring", "x": 0.05, "y": 0.5 } ] } } }
 ```
 
-- Presets: `frame` (the default: four bands, corner squares, no bar), `bar` (top bar + bottom taskbar), `dock` (floating islands + dock), `sidebar` (frame + pinned sidebar), `vertical` (one bar on the left), `none`.
+- Presets: `instrument` (the default: a live map of niri's strip on top, a 22 px line of readings at the bottom, brackets on the focused window, halftone on the others, the full telemetry rail only in the overview), `frame` (four bands, corner squares, no bar), `bar` (top bar + bottom taskbar), `dock` (floating islands + dock), `sidebar` (frame + pinned sidebar), `vertical` (one bar on the left), `none`.
+- On-window marks (`screens.targets`, `screens.veil`) need niri to say where each window is. niri 26.04 does that for floating windows only; niri main (the next release) does it for tiled windows too. Until then the brackets frame the working area while a tiled window has focus, and the halftone stays off.
 - `monitors["*"]` applies to every monitor, a monitor's own entry after it.
 - `edges.top|bottom|left|right`: `style` none | band | bar | floating | islands, `size`, `margin`, `opacity` (0–1), `autohide` off | hover, and `start` / `center` / `end` widget lists.
-- Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, spacer (`size`), divider.
+- Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, strip (niri strip map, `width`), readout (`items`: cpu,gpu,mem,net,vol,mic), spacer (`size`), divider.
 - `sidebar`: `mode` off | pinned | slide, `side` left | right, `width`, `widgets` (field kit below).
 - `dock`: `mode` off | always | autohide, `edge`, `iconSize`, `pinned` (desktop-file ids like `firefox`), `running`, `launcher`.
 - `desktop`: field-kit widgets on the wallpaper, under windows, each with `x`, `y` (share of the screen, 0–1), `size` (scale) and `width`. `mrthn-shl ipc desktop edit` lets you drag them; dropping saves.
@@ -382,7 +383,8 @@ Each monitor's layout starts from a preset and changes only what you set:
 ```json
 "timings": { "speed": 1, "fast": 130, "base": 240, "slow": 380, "stagger": 55, "glitch": true, "boot": "once",
              "notification": 6000, "osd": 1500, "hud": 900, "breaking": 3200, "autohide": 600 },
-"screens": { "notifications": { "corner": "topRight", "max": 5 }, "osd": { "position": "bottom" }, "hud": true, "breaking": true }
+"screens": { "notifications": { "corner": "topRight", "max": 5 }, "osd": { "position": "bottom" }, "hud": true, "breaking": true,
+             "targets": true, "veil": true, "rail": true }
 ```
 
 `speed` scales every animation (2 = twice as fast); fast/base/slow/stagger are the panel motion grammar in ms; `boot` is always | once (per login) | never; the rest are how long each thing stays (ms). `osd.position` is top | bottom | off. `intensity`: `full` is the default; `calm` shortens motion and never flashes or glitches; `off` is reduced motion, where everything snaps to its end state, nothing loops and the boot sequence is skipped.

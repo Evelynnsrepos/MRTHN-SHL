@@ -14,11 +14,27 @@ function mapWorkspace(w) {
     };
 }
 
+// niri 25.08+ `layout`: column/tile index, tile size, and the tile's spot in the workspace view
+// (null when the tile is off screen). niri reports where tiles end up, not where they are mid-animation.
+function mapLayout(l) {
+    l = l || {};
+    var pos = l.pos_in_scrolling_layout, at = l.tile_pos_in_workspace_view, size = l.tile_size;
+    return {
+        col: pos ? pos[0] : 0, row: pos ? pos[1] : 0,
+        w: size ? size[0] : 0, h: size ? size[1] : 0,
+        x: at ? at[0] : 0, y: at ? at[1] : 0, onScreen: !!at
+    };
+}
+
+// Seconds on niri's monotonic clock, or 0.
+function stamp(t) { return t ? t.secs + t.nanos / 1e9 : 0; }
+
 function mapWindow(w) {
     return {
         id: w.id, title: w.title || "", appId: w.app_id || "",
         workspaceId: w.workspace_id === undefined ? null : w.workspace_id,
-        isFocused: !!w.is_focused, isFloating: !!w.is_floating, isUrgent: !!w.is_urgent
+        isFocused: !!w.is_focused, isFloating: !!w.is_floating, isUrgent: !!w.is_urgent,
+        layout: mapLayout(w.layout), focusStamp: stamp(w.focus_timestamp)
     };
 }
 
@@ -95,6 +111,19 @@ function reduce(state, event) {
             return w.id === e.id ? Object.assign({}, w, { isUrgent: !!e.urgent }) : w;
         });
         break;
+    case "WindowLayoutsChanged": {
+        var changed = {};
+        (e.changes || []).forEach(function (c) { changed[c[0]] = mapLayout(c[1]); });
+        s.windows = s.windows.map(function (w) {
+            return changed[w.id] ? Object.assign({}, w, { layout: changed[w.id] }) : w;
+        });
+        break;
+    }
+    case "WindowFocusTimestampChanged":
+        s.windows = s.windows.map(function (w) {
+            return w.id === e.id ? Object.assign({}, w, { focusStamp: stamp(e.focus_timestamp) }) : w;
+        });
+        break;
     case "KeyboardLayoutsChanged":
         s.keyboardLayouts = (e.keyboard_layouts && e.keyboard_layouts.names) || [];
         s.keyboardLayoutIdx = (e.keyboard_layouts && e.keyboard_layouts.current_idx) || 0;
@@ -124,6 +153,32 @@ function workspacesFor(state, output) {
     return state.workspaces
         .filter(function (w) { return !output || w.output === output; })
         .map(function (w) { return Object.assign({}, w, { isOccupied: !!occupied[w.id] }); });
+}
+
+// Tiled windows of one workspace in strip order (column, then tile), for the strip map and the targets.
+function stripOf(state, wsId) {
+    return state.windows
+        .filter(function (w) { return w.workspaceId === wsId && !w.isFloating && w.layout.col > 0; })
+        .sort(function (a, b) { return a.layout.col - b.layout.col || a.layout.row - b.layout.row; });
+}
+
+// Seconds since a window was last focused: the newest stamp counts as `newestAgo` seconds ago
+// (niri's clock is monotonic and QML has none, so ages are relative to the most recent focus).
+function focusAge(state, win, newestAgo) {
+    var newest = 0;
+    state.windows.forEach(function (w) { if (w.focusStamp > newest) newest = w.focusStamp; });
+    if (win.isFocused) return 0;
+    if (!win.focusStamp) return -1;
+    return Math.max(0, newest - win.focusStamp + (newestAgo || 0));
+}
+
+// "now", "42s", "12m", "3h" for the strip map.
+function ageText(sec) {
+    if (sec < 0) return "";
+    if (sec < 5) return "now";
+    if (sec < 60) return Math.floor(sec) + "s";
+    if (sec < 3600) return Math.floor(sec / 60) + "m";
+    return Math.floor(sec / 3600) + "h";
 }
 
 // Refresh rate in Hz per output name, from the reply to an "Outputs" request (niri reports mHz).
