@@ -410,6 +410,7 @@ System features each have a section (`idle`, `nightLight`, `brightness`, `gameMo
 | Boot theme | ✅ built, tested in a VM |
 | Idle chain, consoles (MIX, LINKS, OPTICS, ONI), recording, weather, emoji/window search | ✅ built, tested in the preview (audio, Bluetooth, DDC and recording need real hardware) |
 | Lock with a real password, keybinds, app theming, layouts on a real session | ⬜ not yet |
+| [driftwm](https://github.com/malbiruk/driftwm) backend (infinite canvas): bar, bookmarks as workspaces, canvas map, keybinds via its config | ✅ built, tested nested (no screens-off, no overview board there) |
 | Hyprland backend | ⬜ basic only |
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md).
