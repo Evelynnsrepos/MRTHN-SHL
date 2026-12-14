@@ -19,8 +19,7 @@ var WIDGETS = {
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
     target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
-    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton",
-    canvasMap: "CanvasMap"   // driftwm only; hides itself on other compositors
+    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton"
 };
 // The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
 var KIT = {
@@ -41,7 +40,7 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function frameEdges() {
     return {
         top: edge("band", 30, { start: ["codes"], center: [{ id: "visualizer", style: "bars", width: 220 }], end: ["tray", "keyboard", "volume", "mic", "notifications", "clock", "calendar", "dashboard", "settings", "keys", "power"] }),
-        bottom: edge("band", 30, { start: ["counts", "canvasMap"], center: ["windowTitle"], end: ["clock"] }),
+        bottom: edge("band", 30, { start: ["counts"], center: ["windowTitle"], end: ["clock"] }),
         left: edge("band", 46, { start: ["workspaces"], end: ["workspaceName"] }),
         right: edge("band", 30, { center: [{ id: "label", text: "SECURE LINE // 加密线路" }] })
     };
@@ -51,7 +50,7 @@ function frameEdges() {
 // "frame" is exactly the look from before layouts existed.
 var PRESETS = {
     instrument: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
-        top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip", "canvasMap"], end: ["tray", "notifications", { id: "clock", format: "", seconds: true }] }),
+        top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip"], end: ["tray", "notifications", { id: "clock", format: "", seconds: true }] }),
         bottom: edge("bar", 22, { start: ["media"], end: ["readout"] }),
         left: none(), right: none() } },
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },

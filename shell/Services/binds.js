@@ -127,27 +127,6 @@ function toKdl(binds, cli) {
     return lines.join("\n") + "\n";
 }
 
-// Same binds as a driftwm [keybindings] table (TOML), appended to the driftwm config by the
-// driftwm login session. driftwm runs `spawn` through sh -c, so each argument is single-quoted.
-// The overview is left out: it is a niri workspace board; on the canvas Mod+A (home) and
-// Mod+W (zoom to fit) are driftwm's own. Mod+L (driftwm's swaylock default) is freed for the shell's lock.
-// Mod+H opens the keymap screen, unless a shell action already uses it.
-function toDriftwmToml(binds, cli) {
-    var q = function (x) { return "'" + String(x).replace(/'/g, "'\\''") + "'"; };
-    var out = {};
-    ACTIONS.forEach(function (a) {
-        if (a.id === "overview") return;
-        var c = normalize(binds[a.id] || "");
-        if (c) out[c.toLowerCase()] = "spawn " + [cli, "ipc"].concat(a.args).map(q).join(" ");
-    });
-    if (!out["mod+l"]) out["mod+l"] = "none";   // TOML refuses a key twice
-    // Super+H opens the keymap (with driftwm's own keys) here; on niri it stays niri's focus-left
-    if (!out["mod+h"]) out["mod+h"] = "spawn " + [cli, "ipc", "keybinds"].map(q).join(" ");
-    var lines = ["# Written by MRTHN-SHL's keybind editor. Edit binds in the shell (or binds.json), not here.", "[keybindings]"];
-    Object.keys(out).forEach(function (k) { lines.push(kdlString(k) + " = " + kdlString(out[k])); });
-    return lines.join("\n") + "\n";
-}
-
 // Qt key event -> key name niri understands, or "" when the key can't be bound.
 var NAMED = {
     16777220: "Return", 16777221: "KP_Enter", 16777216: "Escape", 16777217: "Tab", 32: "space",

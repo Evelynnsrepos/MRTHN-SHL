@@ -15,7 +15,6 @@ function load(name) {
 }
 
 const niri = load("niri.js");
-const drift = load("driftwm.js");
 const config = load("config.js");
 const text = load("text.js");
 const notifs = load("notifs.js");
@@ -516,7 +515,7 @@ test("instrument preset is the default; bottom line modes round-trip", () => {
     const c = config.parse("{}").config;
     assert.equal(c.layout.preset, "instrument");
     const p = layout.profileFor(c.layout, "DP-2");
-    assert.deepEqual(p.edges.top.start.map(layout.widgetId), ["workspaceName", "strip", "canvasMap"]);
+    assert.deepEqual(p.edges.top.start.map(layout.widgetId), ["workspaceName", "strip"]);
     assert.equal(p.edges.bottom.size, 22);
     assert.equal(layout.bottomMode(p.edges.bottom), "slim");
     layout.BOTTOM_MODES.forEach(m => {
@@ -682,61 +681,6 @@ test("faction channels are valid", () => {
 test("history grouping", () => {
     const g = feat.groupHistory([{ id: 3, app: "Discord" }, { id: 2, app: "Steam" }, { id: 1, app: "Discord" }]);
     assert.deepEqual(g.map(x => x.app + x.items.length), ["Discord2", "Steam1"]);
-});
-
-// --- driftwm (infinite canvas) ---
-const driftState = { camera: [0, 0], zoom: 1, layout: "German", windows: [
-    { id: 3, app_id: "foot", title: "~", position: [0, 0], size: [800, 480], is_focused: true },
-    { id: 4, app_id: null, title: null, position: [900, 0], size: [400, 300], is_focused: false },
-], outputs: [
-    { name: "DP-2", camera: [0, 0], zoom: 1, size: [2560, 1440], active: true, active_bookmark: "home" },
-    { name: "DP-3", camera: [5000, 0], zoom: 1, size: [1080, 1920], active: false, active_bookmark: null },
-], active_bookmark: "home" };
-
-test("driftwm state maps to the niri shape", () => {
-    const s = drift.fromState(drift.stateOf({ State: driftState }), ["home", "work"]);
-    assert.equal(s.focusedWindowId, 3);
-    assert.equal(s.windows[1].title, "");
-    assert.deepEqual(s.keyboardLayouts, ["German"]);
-    assert.deepEqual(s.workspaces.filter(w => w.output === "DP-2").map(w => [w.name, w.isActive, w.isFocused]), [["home", true, true], ["work", false, false]]);
-    assert.deepEqual(s.workspaces.filter(w => w.output === "DP-3").map(w => w.isActive), [false, false]);
-    assert.equal(drift.stateOf("Ok"), null);
-    assert.equal(drift.fromState(null).windows.length, 0);
-});
-
-test("driftwm bookmarks", () => {
-    assert.deepEqual(drift.bookmarkNames({ Ok: { Bookmarks: { work: [1, 2], home: [0, 0] } } }), ["home", "work"]);
-    assert.deepEqual(drift.bookmarkNames({ Err: "x" }), []);
-    assert.equal(drift.bookmarksStale(driftState, ["home"]), false);
-    assert.equal(drift.bookmarksStale(driftState, []), true);
-});
-
-test("driftwm keybindings toml", () => {
-    const t = binds.toDriftwmToml(binds.defaults(), "/nix/store/x'y/bin/mrthn-shl");
-    assert.ok(t.includes(`"mod+d" = "spawn '/nix/store/x'\\\\''y/bin/mrthn-shl' 'ipc' 'launcher'"`), t);
-    assert.ok(!t.includes("overview"));
-    assert.ok(t.includes('"mod+l" = "none"'));
-    const b = binds.defaults(); b.lock = "Mod+L";
-    const t2 = binds.toDriftwmToml(b, "c");
-    assert.equal(t2.split('"mod+l"').length, 2);   // once, as the lock
-    assert.ok(t.includes(`"mod+h" = "spawn '/nix/store/x'\\\\''y/bin/mrthn-shl' 'ipc' 'keybinds'"`));
-    const rows = drift.bindingRows({ Ok: { Bindings: { mod_key: "super", keys: [
-        { trigger: "super+w", action: "zoom-to-fit" }, { trigger: "super+d", action: "spawn '/x/bin/mrthn-shl' 'ipc' 'launcher'" },
-        { trigger: "super+l", action: "none" }, { trigger: "super+a", action: "home-toggle" }] } } });
-    assert.deepEqual(rows, [{ keys: "SUPER+A", action: "HOME TOGGLE" }, { keys: "SUPER+W", action: "ZOOM TO FIT" }]);
-    assert.deepEqual(drift.bindingRows({ Err: "x" }), []);
-});
-
-test("driftwm minimap fits windows and views", () => {
-    const s = drift.fromState(driftState, []);
-    const m = drift.mapLayout(s, 200, 100);
-    const all = m.windows.concat(m.views);
-    all.forEach(r => { assert.ok(r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= 200.01 && r.y + r.h <= 100.01, JSON.stringify(r)); });
-    assert.equal(m.windows.length, 2);
-    assert.equal(m.views.find(v => v.active).name, "DP-2");
-    const f = m.windows.find(r => r.focused);
-    assert.deepEqual(m.toCanvas(f.x + f.w / 2, f.y + f.h / 2), [0, 0]);   // round trip to the window's center
-    assert.equal(drift.mapLayout(drift.emptyState(), 200, 100).windows.length, 0);
 });
 
 console.log(`ok ${passed} tests`);
