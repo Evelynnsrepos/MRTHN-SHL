@@ -719,6 +719,12 @@ test("driftwm keybindings toml", () => {
     const b = binds.defaults(); b.lock = "Mod+L";
     const t2 = binds.toDriftwmToml(b, "c");
     assert.equal(t2.split('"mod+l"').length, 2);   // once, as the lock
+    assert.ok(t.includes(`"mod+h" = "spawn '/nix/store/x'\\\\''y/bin/mrthn-shl' 'ipc' 'keybinds'"`));
+    const rows = drift.bindingRows({ Ok: { Bindings: { mod_key: "super", keys: [
+        { trigger: "super+w", action: "zoom-to-fit" }, { trigger: "super+d", action: "spawn '/x/bin/mrthn-shl' 'ipc' 'launcher'" },
+        { trigger: "super+l", action: "none" }, { trigger: "super+a", action: "home-toggle" }] } } });
+    assert.deepEqual(rows, [{ keys: "SUPER+A", action: "HOME TOGGLE" }, { keys: "SUPER+W", action: "ZOOM TO FIT" }]);
+    assert.deepEqual(drift.bindingRows({ Err: "x" }), []);
 });
 
 test("driftwm minimap fits windows and views", () => {

@@ -86,3 +86,13 @@ function mapLayout(state, w, h) {
         toCanvas: function (px, py) { return [Math.round(x0 + (px - ox) / k), Math.round(y1 - (py - oy) / k)]; }
     };
 }
+
+// driftwm's own key bindings from a `"Bindings"` reply, for the keymap screen: [{ keys, action }].
+// The shell's own binds (spawn …mrthn-shl…) and unbound keys are left out; they have their own rows.
+function bindingRows(reply) {
+    var keys = (reply && reply.Ok && reply.Ok.Bindings && reply.Ok.Bindings.keys) || [];
+    return keys
+        .filter(function (b) { return b && typeof b.trigger === "string" && typeof b.action === "string" && b.action !== "none" && b.action.indexOf("mrthn-shl") < 0; })
+        .map(function (b) { return { keys: b.trigger.toUpperCase(), action: b.action.replace(/-/g, " ").toUpperCase() }; })
+        .sort(function (a, b) { return a.action < b.action ? -1 : a.action > b.action ? 1 : 0; });
+}

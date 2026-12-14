@@ -7,6 +7,7 @@ import qs.Services
 import qs.Components
 import qs.Effects
 import "../Services/binds.js" as BindsJs
+import "../Services/driftwm.js" as DriftJs
 
 // Keybind editor. ↑↓ pick an action, Enter to rebind, then press the new keys. Keys niri already
 // uses never reach this screen, so the modifier chips can be toggled and combined with a plain key.
@@ -21,6 +22,7 @@ PanelWindow {
     property string live: ""                // chord shown while capturing
     property string flash: ""               // last status line
     readonly property var actions: Keybinds.actions
+    property var canvasKeys: []             // driftwm's own bindings, shown read-only beside the shell's
     signal rowHit()                         // the selected row flashes after a change
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
@@ -35,7 +37,10 @@ PanelWindow {
     function toggle() { open = !open; }
     onOpenChanged: {
         capturing = false; chips = []; live = ""; flash = "";
-        if (open) { collapse.reset(); flood.flood(220); intro.restart(); keys.forceActiveFocus(); }
+        if (open) {
+            collapse.reset(); flood.flood(220); intro.restart(); keys.forceActiveFocus();
+            if (Compositor.canvas) Compositor.driftRequest("Bindings", r => root.canvasKeys = DriftJs.bindingRows(r));
+        }
         else { if (Keybinds.hasConflicts) Keybinds.revert(); intro.stop(); collapse.run(); flood.drain(160); }
     }
     SequentialAnimation {
@@ -120,7 +125,7 @@ PanelWindow {
         ColumnLayout {
             x: Math.max(220, root.width * 0.14)
             y: root.height * 0.1
-            width: Math.min(root.width - x - 60, 980)
+            width: Math.min(root.width - x - 60 - (canvasCol.visible ? canvasCol.width + 50 : 0), 980)
             spacing: 6
 
             RowLayout {
@@ -225,7 +230,7 @@ PanelWindow {
                         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         width: 86
                         horizontalAlignment: Text.AlignRight
-                        text: row.conflict ? "CONFLICT" : (row.chord ? "BOUND" : "FREE")
+                        text: row.conflict ? "CONFLICT" : (Compositor.canvas && row.modelData.id === "overview" ? "NIRI ONLY" : (row.chord ? "BOUND" : "FREE"))
                         font.family: Theme.micro
                         color: row.conflict ? Theme.alarm : (row.sel ? Theme.bg : Qt.alpha(Theme.ink, 0.5))
                     }
@@ -268,6 +273,29 @@ PanelWindow {
             }
         }
 
+        // driftwm session: the compositor's own keys (pan, zoom, bookmarks, windows), read-only
+        Column {
+            id: canvasCol
+            visible: Compositor.canvas && root.canvasKeys.length > 0
+            anchors { right: parent.right; rightMargin: 60; top: parent.top; topMargin: root.height * 0.1 }
+            width: Math.min(420, root.width * 0.26)
+            spacing: 3
+            Headline { text: "Canvas"; font.pixelSize: 30 }
+            MText { text: "DRIFTWM // ITS OWN KEYS, SET IN THE NIX CONFIG"; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.6) }
+            MText { width: parent.width; wrapMode: Text.Wrap; text: "SUPER+DRAG // PAN   SUPER+SCROLL // ZOOM   ALT+DRAG // MOVE WINDOW   ALT+RIGHT DRAG // RESIZE"; font.family: Theme.micro; color: Theme.main }
+            Item { width: 1; height: 10 }
+            Repeater {
+                model: root.canvasKeys
+                Item {
+                    required property var modelData
+                    width: canvasCol.width; height: 20
+                    MText { raw: modelData.action; maxLength: 40; font.family: Theme.micro; color: Theme.ink; width: parent.width * 0.55; elide: Text.ElideRight }
+                    MText { anchors.right: parent.right; raw: modelData.keys; maxLength: 40; font.family: Theme.micro; color: Theme.main }
+                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Qt.alpha(Theme.main, 0.15) }
+                }
+            }
+        }
+
         // footer: what niri needs to pick these up
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Math.max(220, root.width * 0.14); rightMargin: 60; bottomMargin: 40 }
@@ -279,9 +307,11 @@ PanelWindow {
                 x: 12; y: 10
                 width: parent.width - 24
                 spacing: 4
-                MText { text: "NIRI LINK // add this line at the end of your niri config once:"; font.family: Theme.micro; color: Theme.main }
-                MText { width: parent.width; raw: Keybinds.includeLine; maxLength: 300; font.pixelSize: 13; color: Theme.ink; elide: Text.ElideMiddle }
-                MText { width: parent.width; wrapMode: Text.Wrap; text: "Binds here override niri binds with the same keys. Keys niri already uses don't reach this screen; use the chips."; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.55) }
+                MText { visible: !Compositor.canvas; text: "NIRI LINK // add this line at the end of your niri config once:"; font.family: Theme.micro; color: Theme.main }
+                MText { visible: !Compositor.canvas; width: parent.width; raw: Keybinds.includeLine; maxLength: 300; font.pixelSize: 13; color: Theme.ink; elide: Text.ElideMiddle }
+                MText { visible: !Compositor.canvas; width: parent.width; wrapMode: Text.Wrap; text: "Binds here override niri binds with the same keys. Keys niri already uses don't reach this screen; use the chips."; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.55) }
+                MText { visible: Compositor.canvas; text: "DRIFTWM LINK // written into ~/.config/driftwm/config.toml, live"; font.family: Theme.micro; color: Theme.main }
+                MText { visible: Compositor.canvas; width: parent.width; wrapMode: Text.Wrap; text: "Binds here override driftwm keys with the same chord. Super+H opens this screen."; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.55) }
             }
         }
     }
