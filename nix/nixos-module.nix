@@ -14,7 +14,7 @@ let
 in
 {
   options.mrthn-shl.boot = {
-    grub.enable = lib.mkEnableOption "the MRTHN GRUB theme (only sets boot.loader.grub.theme; your GRUB settings stay yours)";
+    grub.enable = lib.mkEnableOption "the MRTHN GRUB theme (sets boot.loader.grub.theme and splashImage; your other GRUB settings stay yours)";
     plymouth.enable = lib.mkEnableOption "the MRTHN runner-defrag Plymouth splash, with a quiet kernel console";
     channel = lib.mkOption {
       type = lib.types.enum (lib.attrNames channels);
@@ -33,6 +33,8 @@ in
   config = lib.mkMerge [
     (lib.mkIf cfg.grub.enable {
       boot.loader.grub.theme = "${cfg.package}/grub";
+      # GRUB keeps showing splashImage after you pick an entry; NixOS' default is its old logo art
+      boot.loader.grub.splashImage = lib.mkOverride 900 "${cfg.package}/grub/handoff.png";   # beats NixOS mkDefault, loses to yours
     })
     (lib.mkIf cfg.plymouth.enable {
       boot.plymouth = {

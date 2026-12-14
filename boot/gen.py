@@ -136,6 +136,19 @@ def grub(k, out):
     d.line([(0, H - 70), (W, H - 70)], fill=k.faint)
     img.convert("RGB").save(os.path.join(out, "background.png"))
 
+    # handoff: what GRUB shows after you pick an entry (NixOS passes it as splashImage). Same
+    # frame and the single dot the Plymouth orbit opens from, so GRUB -> splash reads as one shot.
+    img = Image.new("RGBA", (W, H), k.bg + (255,))
+    d = ImageDraw.Draw(img)
+    k.lattice(d)
+    for x, y in ((40, 40), (W - 136, 40), (40, H - 136), (W - 136, H - 136)):
+        k.regsquare(d, x, y)
+    d.ellipse([W // 2 - 4, H // 2 - 94, W // 2 + 4, H // 2 - 86], fill=k.ink)
+    f = k.micro(16)
+    d.text((W // 2 - f.getlength("HANDOFF") / 2, H // 2 - 50), "HANDOFF", font=f, fill=k.dim)
+    d.line([(0, H - 70), (W, H - 70)], fill=k.faint)
+    img.convert("RGB").save(os.path.join(out, "handoff.png"))
+
     # selection pixmap: a bar with a notched lead (select_c stretched, select_w the notch)
     hgt = 44
     sw = Image.new("RGBA", (18, hgt), (0, 0, 0, 0))
@@ -167,6 +180,13 @@ desktop-image-scale-method: "stretch"
 desktop-color: "{'#%02x%02x%02x' % k.bg}"
 terminal-font: "JetBrains Mono Regular 18"
 terminal-box: "terminal_*.png"
+# full-screen, borderless terminal: the boot step after the menu draws on the handoff image
+# instead of a boxed window (that box over NixOS' default splash was the "grey square")
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 
 + boot_menu {{
   left = {pc(mx0, W)}

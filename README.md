@@ -162,6 +162,8 @@ mrthn-shl.boot = {
 };
 ```
 
+The splash needs your GPU driver in the initrd (early KMS), e.g. `boot.initrd.kernelModules = [ "amdgpu" ];` (or `i915`, `nvidia_drm`). Without it Plymouth waits up to 8 s for the GPU and you may never see the animation.
+
 Rebuild with `nixos-rebuild boot` and reboot; an older generation is always one GRUB entry away. `nix build .#vmTests.x86_64-linux.boot` boots a UEFI VM through both and saves screenshots (slow).
 
 **Calendar events** (optional) come from evolution-data-server and GNOME Online Accounts:
