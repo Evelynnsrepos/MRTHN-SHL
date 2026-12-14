@@ -30,22 +30,37 @@ function score(x) { return x.s < 0.2 || x.l < 0.12 || x.l > 0.9 ? 0 : x.s * (1 -
 // Pushed toward the flat, loud look: saturated, mid lightness.
 function loud(x) { return hex(x.h, Math.max(x.s, 0.75), Math.min(0.62, Math.max(0.5, x.l))); }
 
+// Each swatch stands for an equal share of the image, so the hue most swatches lean to is the
+// image's color, even when it is dark (a deep-blue space scene is blue, not its small cyan glow).
+function tinted(x) { return x.s >= 0.3 && x.l >= 0.03 && x.l <= 0.9; }
+function weight(all, h) { return all.reduce(function (n, y) { return n + (tinted(y) && hueGap(y.h, h) <= 25 ? y.s : 0); }, 0); }
+
 // swatches -> { bg, main, accent, ink } or null when the image has no usable color
 function fromSwatches(swatches) {
     if (!swatches || !swatches.length) return null;
-    var c = [];
+    var all = [], c = [];
     for (var i = 0; i < swatches.length; i++) {
         var s = swatches[i];
         if (!s || typeof s.r !== "number" || typeof s.g !== "number" || typeof s.b !== "number") continue;
         var x = hsl(s);
         x.score = score(x);
+        all.push(x);
         if (x.score > 0) c.push(x);
     }
     if (!c.length) return null;
     c.sort(function (a, b) { return b.score - a.score; });
+    // the main color comes from the heaviest hue; within it, the most vivid swatch
+    var best = null, bestW = -1;
+    all.forEach(function (x) { if (!tinted(x)) return; var w = weight(all, x.h); if (w > bestW) { bestW = w; best = x; } });
     var main = c[0];
+    if (best && weight(all, best.h) > weight(all, c[0].h)) {
+        // keep that hue; take lightness and saturation from its most vivid swatch
+        var family = all.filter(function (y) { return tinted(y) && hueGap(y.h, best.h) <= 25; });
+        family.sort(function (a, b) { return b.score - a.score || b.s - a.s; });
+        main = { h: best.h, s: family[0].s, l: family[0].l, score: family[0].score };
+    }
     var acc = null;
-    for (var j = 1; j < c.length; j++) if (hueGap(c[j].h, main.h) >= 40) { acc = c[j]; break; }
+    for (var j = 1; j < c.length; j++) if (hueGap(c[j].h, main.h) >= 40 && c[j].score >= 0.15) { acc = c[j]; break; }   // a washed-out tint makes a poor accent
     return {
         bg: hex(main.h, 0.35, 0.04),
         main: loud(main),

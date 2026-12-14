@@ -339,6 +339,13 @@ test("palette: grey or broken input falls back (null)", () => {
     assert.equal(pal.fromSwatches([{ r: 0.4, g: 0.4, b: 0.4 }]), null);
     assert.equal(pal.fromSwatches([]), null);
     assert.equal(pal.fromSwatches([null, { r: "x" }]), null);
+    // a dark blue scene with a light cyan glow (her wallhaven-wedkd7): blue, not the glow
+    const hx = s => ({ r: parseInt(s.slice(0, 2), 16) / 255, g: parseInt(s.slice(2, 4), 16) / 255, b: parseInt(s.slice(4, 6), 16) / 255 });
+    const space = pal.fromSwatches(["000207", "02080E", "04070E", "080A11", "050E19", "0E101C", "101627", "1A192D", "152F45", "2A3042",
+                                    "235868", "368C98", "69868C", "80A9AE", "A4C5C7", "D3E2DD"].map(hx));
+    const mh = pal.hsl(hx(space.main.slice(1))).h;
+    assert.equal(mh > 200 && mh < 240, true, "main is blue: " + space.main);
+    assert.equal(space.accent, "#F2F2EE");                     // its pale mint is too washed out for an accent
     const one = pal.fromSwatches([{ r: 0.8, g: 0.1, b: 0.1 }]);
     assert.equal(one.accent, "#F2F2EE");                       // no second hue: paper accent
 });
