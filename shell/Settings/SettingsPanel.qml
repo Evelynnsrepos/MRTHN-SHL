@@ -11,9 +11,11 @@ import qs.Effects
 import "../Services/palette.js" as PaletteJs
 import "../Services/layout.js" as LayoutJs
 import "../Services/features.js" as FeaturesJs
+import "../Services/settings.js" as SetJs
 
 // Settings screen. Tab / Shift+Tab (or click) switch pages: look, layout, sidebar & dock, desktop,
-// timings, screens. ↑↓ pick a line, ←→ or Enter change it, Del puts a value back to automatic,
+// timings, screens and the feature pages. The selected setting gets a brief on the right in plain words
+// (settings.js): what it does, what it is now, and what each key will change it to. ↑↓ pick a line, ←→ or Enter change it, Del puts a value back to automatic,
 // Esc steps back / closes. Widget lists: Enter edits the list (←→ pick, Shift+←→ move, Del remove,
 // Enter on + opens the catalog). Every change is written to config.json at once (the same file you can
 // edit by hand) and applies live. The wallpaper line opens a picker over the wallpaper folder.
@@ -31,6 +33,7 @@ PanelWindow {
     property int listIndex: 0               // mode "list": cursor in a widget list; == length means "+"
     property int catIndex: 0                // mode "catalog"
     property var panels                     // shell.qml's panels (desktop edit mode)
+    property real selY: 0                   // middle of the selected row, in the list's coordinates (the leader starts there)
     signal rowHit()
 
     readonly property var pages: ["LOOK", "LAYOUT", "SIDEBAR + DOCK", "DESKTOP", "TIMINGS", "SCREENS", "SYSTEM", "SERVICES", "CAPTURE", "ONI"]
@@ -38,11 +41,12 @@ PanelWindow {
     // feature pages come straight from features.js's schema: one row per setting
     function fRow(sec, key, show) {
         const f = FeaturesJs.SCHEMA[sec][key];
-        const r = { label: f.label, kind: f.kind === "int" ? "number" : f.kind === "time" ? "text" : f.kind, choices: f.choices, min: f.min, max: f.max, step: f.step,
+        const h = SetJs.help(sec + "." + key);
+        const r = { hid: sec + "." + key, group: SetJs.GROUPS[sec], label: h.label || f.label, kind: f.kind === "int" ? "number" : f.kind === "time" ? "text" : f.kind, choices: f.choices, min: f.min, max: f.max, step: f.step,
                     get: () => Config.fileConfig[sec][key],
                     set: v => { const o = {}; o[sec] = {}; o[sec][key] = f.kind === "time" ? String(v) : v; return Config.save(o); } };
         if (show) r.show = show;
-        else if (f.kind === "text") r.show = v => v || "—";
+        else if (f.kind === "text") r.show = v => v || "AUTO";
         return r;
     }
     function fRows(sec, keys) { return (keys || Object.keys(FeaturesJs.SCHEMA[sec])).map(k => fRow(sec, k)); }
@@ -76,85 +80,87 @@ PanelWindow {
         if (path.length === 2) t[path[0]][path[1]] = v; else t[path[0]] = v;
         return Config.save({ screens: t });
     }
-    readonly property var monitorRow: ({ key: "monitor", label: "Monitor", kind: "choice", choices: monitors, get: () => target, set: v => { target = v; return []; }, show: v => v === "*" ? "ALL" : v })
+    readonly property var monitorRow: ({ hid: "layout.monitor", view: true, group: "Which screen", key: "monitor", label: "Screen", kind: "choice", choices: monitors, get: () => target, set: v => { target = v; return []; }, show: v => v === "*" ? "ALL SCREENS" : v })
+    // the edge lines' group title follows the Edge row, so it is a function
+    function edgeGroup() { return "Edge // " + edgeSel; }
     readonly property var layoutRows: [
         monitorRow,
-        { label: "Preset", kind: "choice", choices: Config.presets,
+        { hid: "layout.preset", group: "Whole screen", label: "Preset", kind: "choice", choices: Config.presets,
           get: () => (Config.fileConfig.layout.monitors[target] || {}).preset || (target === "*" ? Config.fileConfig.layout.preset : (Config.fileConfig.layout.monitors["*"] || {}).preset || Config.fileConfig.layout.preset),
           // a preset starts this target over (its desktop widgets stay)
           set: v => patchLayout((l, o) => { const d = o.desktop; Object.keys(o).forEach(k => delete o[k]); if (d) o.desktop = d; if (target === "*") l.preset = v; else o.preset = v; }) },
-        { label: "Bottom line", kind: "choice", choices: LayoutJs.BOTTOM_MODES, get: () => LayoutJs.bottomMode(prof.edges.bottom),
+        { hid: "layout.bottom", group: "Whole screen", label: "Bottom line", kind: "choice", choices: LayoutJs.BOTTOM_MODES, get: () => LayoutJs.bottomMode(prof.edges.bottom),
           set: v => patchLayout((l, o) => { o.edges = o.edges || {}; o.edges.bottom = Object.assign(o.edges.bottom || {}, LayoutJs.bottomPatch(v)); }) },
-        { label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
-        { label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
-        { label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
-        { label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
-        { label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
-        { label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },
-        { label: "Autohide", kind: "choice", choices: LayoutJs.AUTOHIDE, get: () => prof.edges[edgeSel].autohide, set: v => edgeSet("autohide", v) },
-        { label: "Start", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].start, set: v => edgeSet("start", v) },
-        { label: "Center", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].center, set: v => edgeSet("center", v) },
-        { label: "End", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].end, set: v => edgeSet("end", v) }
+        { hid: "layout.corners", group: "Whole screen", label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
+        { hid: "layout.edge", view: true, group: edgeGroup, label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
+        { hid: "layout.style", group: edgeGroup, label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
+        { hid: "layout.size", group: edgeGroup, label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
+        { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
+        { hid: "layout.opacity", group: edgeGroup, label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },
+        { hid: "layout.autohide", group: edgeGroup, label: "Autohide", kind: "choice", choices: LayoutJs.AUTOHIDE, get: () => prof.edges[edgeSel].autohide, set: v => edgeSet("autohide", v) },
+        { hid: "layout.start", group: edgeGroup, label: "Start", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].start, set: v => edgeSet("start", v) },
+        { hid: "layout.center", group: edgeGroup, label: "Center", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].center, set: v => edgeSet("center", v) },
+        { hid: "layout.end", group: edgeGroup, label: "End", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].end, set: v => edgeSet("end", v) }
     ]
     readonly property var sideRows: [
         monitorRow,
-        { label: "Sidebar", kind: "choice", choices: LayoutJs.SIDEBAR_MODES, get: () => prof.sidebar.mode, set: v => secSet("sidebar", "mode", v) },
-        { label: "Sidebar side", kind: "choice", choices: ["left", "right"], get: () => prof.sidebar.side, set: v => secSet("sidebar", "side", v) },
-        { label: "Sidebar width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
-        { label: "Sidebar widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) },
-        { label: "Dock", kind: "choice", choices: LayoutJs.DOCK_MODES, get: () => prof.dock.mode, set: v => secSet("dock", "mode", v) },
-        { label: "Dock edge", kind: "choice", choices: LayoutJs.EDGES, get: () => prof.dock.edge, set: v => secSet("dock", "edge", v) },
-        { label: "Icon size", kind: "number", min: 16, max: 128, step: 2, get: () => prof.dock.iconSize, set: v => secSet("dock", "iconSize", v) },
-        { label: "Running apps", kind: "bool", get: () => prof.dock.running, set: v => secSet("dock", "running", v) },
-        { label: "Launcher button", kind: "bool", get: () => prof.dock.launcher, set: v => secSet("dock", "launcher", v) },
-        { label: "Pinned apps", kind: "text", get: () => prof.dock.pinned.join(", "), set: v => secSet("dock", "pinned", v.split(",").map(x => x.trim()).filter(x => x)) }
+        { hid: "side.mode", group: "Sidebar", label: "Sidebar", kind: "choice", choices: LayoutJs.SIDEBAR_MODES, get: () => prof.sidebar.mode, set: v => secSet("sidebar", "mode", v) },
+        { hid: "side.side", group: "Sidebar", label: "Side", kind: "choice", choices: ["left", "right"], get: () => prof.sidebar.side, set: v => secSet("sidebar", "side", v) },
+        { hid: "side.width", group: "Sidebar", label: "Width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
+        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) },
+        { hid: "dock.mode", group: "Dock", label: "Dock", kind: "choice", choices: LayoutJs.DOCK_MODES, get: () => prof.dock.mode, set: v => secSet("dock", "mode", v) },
+        { hid: "dock.edge", group: "Dock", label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => prof.dock.edge, set: v => secSet("dock", "edge", v) },
+        { hid: "dock.iconSize", group: "Dock", label: "Icon size", kind: "number", min: 16, max: 128, step: 2, get: () => prof.dock.iconSize, set: v => secSet("dock", "iconSize", v) },
+        { hid: "dock.running", group: "Dock", label: "Running apps", kind: "bool", get: () => prof.dock.running, set: v => secSet("dock", "running", v) },
+        { hid: "dock.launcher", group: "Dock", label: "Launcher button", kind: "bool", get: () => prof.dock.launcher, set: v => secSet("dock", "launcher", v) },
+        { hid: "dock.pinned", group: "Dock", label: "Pinned apps", kind: "text", get: () => prof.dock.pinned.join(", "), set: v => secSet("dock", "pinned", v.split(",").map(x => x.trim()).filter(x => x)) }
     ]
     readonly property var deskRows: [
         monitorRow,
-        { label: "Desktop widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
-        { label: "Move widgets", kind: "bool", get: () => !!panels && panels.desktopEdit, set: v => { if (panels) panels.desktopEdit = v; if (v) open = false; return []; } }
+        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
+        { hid: "desk.move", group: "Desktop", label: "Move widgets", kind: "bool", get: () => !!panels && panels.desktopEdit, set: v => { if (panels) panels.desktopEdit = v; if (v) open = false; return []; } }
     ]
-    function tRow(label, key, min, max, step) { return { label: label, kind: "number", min: min, max: max, step: step, get: () => Config.timings[key], set: v => timingSet(key, v) }; }
+    function tRow(label, key, min, max, step, group) { return { hid: "timings." + key, group: group, label: label, kind: "number", min: min, max: max, step: step, get: () => Config.timings[key], set: v => timingSet(key, v) }; }
     readonly property var timingRows: [
-        { label: "Motion", kind: "choice", choices: Config.intensities, get: () => Config.fileConfig.intensity, set: v => Config.save({ intensity: v }) },
-        tRow("Speed", "speed", 0.25, 4, 0.05),
-        tRow("Fast // cuts (ms)", "fast", 0, 3000, 10), tRow("Base // blocks (ms)", "base", 0, 3000, 10),
-        tRow("Slow // panels (ms)", "slow", 0, 3000, 10), tRow("Stagger (ms)", "stagger", 0, 1000, 5),
-        { label: "Glitch + flash", kind: "bool", get: () => Config.timings.glitch, set: v => timingSet("glitch", v) },
-        { label: "Boot sequence", kind: "choice", choices: ["always", "once", "never"], get: () => Config.timings.boot, set: v => timingSet("boot", v) },
-        tRow("Notification (ms)", "notification", 1000, 120000, 500), tRow("Volume OSD (ms)", "osd", 300, 20000, 100),
-        tRow("Workspace HUD (ms)", "hud", 100, 20000, 100), tRow("Breaking band (ms)", "breaking", 500, 20000, 100),
-        tRow("Autohide delay (ms)", "autohide", 0, 10000, 50)
+        { hid: "look.intensity", group: "Motion", label: "Motion", kind: "choice", choices: Config.intensities, get: () => Config.fileConfig.intensity, set: v => Config.save({ intensity: v }) },
+        tRow("Speed", "speed", 0.25, 4, 0.05, "Motion"),
+        tRow("Quick moves", "fast", 0, 3000, 10, "Motion"), tRow("Ordinary moves", "base", 0, 3000, 10, "Motion"),
+        tRow("Big moves", "slow", 0, 3000, 10, "Motion"), tRow("Stagger", "stagger", 0, 1000, 5, "Motion"),
+        { hid: "timings.glitch", group: "Motion", label: "Glitch + flash", kind: "bool", get: () => Config.timings.glitch, set: v => timingSet("glitch", v) },
+        { hid: "timings.boot", group: "Motion", label: "Boot sequence", kind: "choice", choices: ["always", "once", "never"], get: () => Config.timings.boot, set: v => timingSet("boot", v) },
+        tRow("Notification popup", "notification", 1000, 120000, 500, "How long it stays"), tRow("Volume meter", "osd", 300, 20000, 100, "How long it stays"),
+        tRow("Workspace band", "hud", 100, 20000, 100, "How long it stays"), tRow("Critical band", "breaking", 500, 20000, 100, "How long it stays"),
+        tRow("Hide again after", "autohide", 0, 10000, 50, "How long it stays")
     ]
     readonly property var screenRows: [
-        { label: "Notification corner", kind: "choice", choices: ["topLeft", "topRight", "bottomLeft", "bottomRight"], get: () => Config.screens.notifications.corner, set: v => screenSet(["notifications", "corner"], v) },
-        { label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
-        { label: "Volume OSD", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
-        { label: "Workspace HUD", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
-        { label: "Breaking band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
-        { label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
-        { label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
-        { label: "Rail in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) },
-        { label: "Workspace labels", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
-        { label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) }
+        { hid: "screens.corner", group: "Notifications", label: "Popup corner", kind: "choice", choices: ["topLeft", "topRight", "bottomLeft", "bottomRight"], get: () => Config.screens.notifications.corner, set: v => screenSet(["notifications", "corner"], v) },
+        { hid: "screens.max", group: "Notifications", label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
+        { hid: "screens.osd", group: "Overlays", label: "Volume meter", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
+        { hid: "screens.hud", group: "Overlays", label: "Workspace band", kind: "bool", get: () => Config.screens.hud, set: v => screenSet(["hud"], v) },
+        { hid: "screens.breaking", group: "Overlays", label: "Critical band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
+        { hid: "screens.targets", group: "Windows", label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
+        { hid: "screens.veil", group: "Windows", label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
+        { hid: "screens.rail", group: "Overlays", label: "Readings in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) },
+        { hid: "screens.wsLabels", group: "Windows", label: "Workspace names", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
+        { hid: "screens.frame", group: "Windows", label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) }
     ]
 
     readonly property var lookRows: [
-        { key: "channel",    label: "Channel",          kind: "choice", choices: Config.channels },
-        { key: "intensity",  label: "Motion",           kind: "choice", choices: Config.intensities },
-        { key: "source",     label: "Colors from",      kind: "choice", choices: ["channel", "wallpaper"] },
-        { key: "main",       label: "Main color",       kind: "color" },
-        { key: "accent",     label: "Accent color",     kind: "color" },
-        { key: "bg",         label: "Background color", kind: "color" },
-        { key: "ink",        label: "Text color",       kind: "color" },
-        { key: "alarm",      label: "Alarm color",      kind: "color" },
-        { key: "wallpaperDir", label: "Wallpaper folder", kind: "text" },
-        { key: "wallpaper",  label: "Wallpaper",        kind: "wallpaper" },
-        { key: "background", label: "Draw wallpaper",   kind: "bool" },
-        { key: "clipboard",  label: "Clipboard history", kind: "bool" },
-        { key: "appTheme",   label: "Theme other apps", kind: "bool" },
-        { key: "calendar",   label: "Calendar events",  kind: "bool" },
-        { key: "terminal",   label: "Terminal",         kind: "text" }
+        { hid: "look.channel", group: "Colors", key: "channel",    label: "Channel",          kind: "choice", choices: Config.channels },
+        { hid: "look.intensity", group: "Colors", key: "intensity",  label: "Motion",           kind: "choice", choices: Config.intensities },
+        { hid: "look.source", group: "Colors", key: "source",     label: "Colors from",      kind: "choice", choices: ["channel", "wallpaper"] },
+        { hid: "look.main", group: "Colors", key: "main",       label: "Main color",       kind: "color" },
+        { hid: "look.accent", group: "Colors", key: "accent",     label: "Accent color",     kind: "color" },
+        { hid: "look.bg", group: "Colors", key: "bg",         label: "Background color", kind: "color" },
+        { hid: "look.ink", group: "Colors", key: "ink",        label: "Text color",       kind: "color" },
+        { hid: "look.alarm", group: "Colors", key: "alarm",      label: "Alarm color",      kind: "color" },
+        { hid: "look.wallpaperDir", group: "Wallpaper", key: "wallpaperDir", label: "Wallpaper folder", kind: "text" },
+        { hid: "look.wallpaper", group: "Wallpaper", key: "wallpaper",  label: "Wallpaper",        kind: "wallpaper" },
+        { hid: "look.background", group: "Wallpaper", key: "background", label: "Draw wallpaper",   kind: "bool" },
+        { hid: "look.clipboard", group: "Extras", key: "clipboard",  label: "Clipboard history", kind: "bool" },
+        { hid: "look.appTheme", group: "Extras", key: "appTheme",   label: "Theme other apps", kind: "bool" },
+        { hid: "look.calendar", group: "Extras", key: "calendar",   label: "Calendar events",  kind: "bool" },
+        { hid: "look.terminal", group: "Extras", key: "terminal",   label: "Terminal",         kind: "text" }
     ]
 
     function value(r) {
@@ -166,18 +172,19 @@ PanelWindow {
         return c[r.key];
     }
     function wname(w) { return (typeof w === "string" ? w : w.id).replace(/([A-Z])/g, " $1").toUpperCase(); }
-    function shown(r) {
-        const v = value(r);
+    // a value as a person reads it ("15 MIN", "TOP RIGHT", "NEVER"); v defaults to the current one
+    function shown(r, v) {
+        if (v === undefined) v = value(r);
         if (r.show) return r.show(v);
         if (r.kind === "widgets") return v.length ? v.map(wname).join(" · ") : "EMPTY";
-        if (r.kind === "number") return String(Math.round(v * 100) / 100);
-        if (r.key === "appTheme") return v ? "ON · " + AppTheme.summary : "OFF";
-        if (r.kind === "bool") return v ? "ON" : "OFF";
+        if (r.key === "appTheme" && v) return "ON · " + AppTheme.summary;
         if (r.kind === "color") return v ? v.toUpperCase() : "AUTO";
-        if (r.kind === "text") return v || "AUTO";
         if (r.kind === "wallpaper") return v ? v.split("/").pop() : "NONE";
-        return String(v).toUpperCase();
+        return SetJs.human(r.hid, r.kind, v);
     }
+    function groupOf(r) { return r ? (typeof r.group === "function" ? r.group() : r.group || "") : ""; }
+    // Del puts these back to automatic
+    function clearable(r) { return !!r && (r.kind === "color" || r.kind === "text" || r.kind === "wallpaper") && !r.set; }
     function changes(r, v) {
         if (r.kind === "color" || r.key === "source" || r.key === "wallpaper") {
             const o = {}; o[r.key === "source" ? "source" : r.key] = v; return { colors: o };
@@ -185,18 +192,15 @@ PanelWindow {
         const o = {}; o[r.key] = v; return o;
     }
     function write(r, v) {
+        const before = shown(r);
         const w = r.set ? r.set(v) : Config.save(changes(r, v));
-        flash = w.length ? "REFUSED // " + w[0].toUpperCase() : "SAVED // " + r.label.toUpperCase() + " → " + (v === "" ? "AUTO" : Array.isArray(v) ? (v.map(wname).join(" · ") || "EMPTY") : String(v).toUpperCase());
+        flash = w.length ? "REFUSED // " + w[0].toUpperCase() : (r.view ? "NOW EDITING // " : "SAVED // ") + r.label.toUpperCase() + " // " + before + " ▶ " + shown(r, v);
         cut.cut(2);
         rowHit();
     }
     function step(dir) {
-        const r = rows[current];
-        if (r.kind === "choice") {
-            const i = r.choices.indexOf(value(r));
-            write(r, r.choices[(i + dir + r.choices.length) % r.choices.length]);
-        } else if (r.kind === "bool") write(r, !value(r));
-        else if (r.kind === "number") write(r, Math.round(Math.max(r.min, Math.min(r.max, value(r) + dir * r.step)) * 1000) / 1000);
+        const r = rows[current], v = SetJs.nextValue(r, value(r), dir);
+        if (v !== undefined) write(r, v);
     }
     function activate() {
         const r = rows[current];
@@ -245,10 +249,65 @@ PanelWindow {
         const p = wallFiles.get(pickIndex, "filePath");
         mode = "";
         // picking a wallpaper means "show it": turn on drawing too (it is off when another tool owned the desktop)
+        const before = Config.colors.wallpaper ? Config.colors.wallpaper.split("/").pop() : "NONE";
         const w = Config.save({ colors: { wallpaper: p }, background: true });
-        flash = w.length ? "REFUSED // " + w[0].toUpperCase() : "SAVED // WALLPAPER → " + p.split("/").pop().toUpperCase();
+        flash = w.length ? "REFUSED // " + w[0].toUpperCase() : "SAVED // WALLPAPER // " + before + " ▶ " + p.split("/").pop();
         cut.cut(2);
         rowHit();
+    }
+
+    // one line of the brief: a key block, the value that key gives, and what that value means
+    component Plate: RowLayout {
+        id: plate
+        property bool now: false
+        property string key: ""
+        property string value: ""
+        property string note: ""
+        property var swatch: null              // a channel's colors, so a channel change shows what it will look like
+        Layout.fillWidth: true
+        spacing: 14
+        Rectangle {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: plate.now ? 8 : 3
+            implicitWidth: 96; implicitHeight: 22
+            color: plate.now ? Theme.main : "transparent"
+            border.color: plate.now ? Theme.main : Theme.accent
+            MText { anchors.centerIn: parent; text: plate.key; font.family: Theme.micro; font.pixelSize: 11; color: plate.now ? Theme.bg : Theme.accent }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            MText {
+                Layout.fillWidth: true
+                raw: plate.value
+                maxLength: 160
+                font.family: Theme.headline; font.weight: Font.Black
+                font.pixelSize: plate.now ? 32 : 20
+                font.variableAxes: ({ "wdth": 125 })
+                color: plate.now ? Theme.ink : Theme.accent
+            }
+            Row {
+                visible: !!plate.swatch
+                spacing: 0
+                Repeater {
+                    model: ["bg", "main", "accent", "ink"]
+                    Rectangle {
+                        required property string modelData
+                        width: plate.now ? 44 : 30; height: plate.now ? 14 : 10
+                        color: plate.swatch ? plate.swatch[modelData] : "transparent"
+                        border.color: Qt.alpha(Theme.ink, 0.3)
+                    }
+                }
+            }
+            MText {
+                visible: plate.note !== ""
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                raw: plate.note
+                maxLength: 240
+                color: Qt.alpha(Theme.ink, 0.65)
+            }
+        }
     }
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
@@ -375,183 +434,403 @@ PanelWindow {
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) root.activate();
                 else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) {
                     const r = root.rows[root.current];
-                    if ((r.kind === "color" || r.kind === "text" || r.kind === "wallpaper") && !r.set) root.write(r, "");
+                    if (root.clearable(r)) root.write(r, "");
                 }
             }
         }
 
-        ColumnLayout {
+        // ── the board: header and page tabs on top, grouped rows on the left, and on the right the
+        // brief for the selected row: what it does, what it is now, what each key changes it to ──
+        Item {
+            id: board
             visible: root.mode !== "pick" && root.mode !== "catalog"
             x: Math.max(220, root.width * 0.14)
-            y: root.height * 0.1
-            width: Math.min(root.width - x - 60, 980)
-            spacing: 6
+            y: root.height * 0.07
+            width: Math.min(root.width - x - 60, 1560)
+            height: root.height - y - 30
 
-            RowLayout {
-                Layout.fillWidth: true
-                Headline { text: "System config"; font.pixelSize: 30 }
-                Item { Layout.fillWidth: true }
-                MText {
-                    raw: "FILE // " + Config.path
-                    maxLength: 200
-                    Layout.maximumWidth: 420
-                    elide: Text.ElideMiddle
-                    font.family: Theme.micro
-                    color: Theme.main
-                }
-            }
-            MText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: root.mode === "list" ? "←→ // PICK   SHIFT+←→ // MOVE   DEL // REMOVE   ENTER ON + // ADD   ESC // DONE"
-                    : "TAB // PAGE   ←→ // CHANGE   ENTER // EDIT   DEL // AUTO   ESC // CLOSE"
-                font.family: Theme.micro
-                color: Qt.alpha(Theme.ink, 0.6)
-            }
-            // page tabs
-            Row {
+            ColumnLayout {
+                id: head
+                width: parent.width
                 spacing: 6
-                Repeater {
-                    model: root.pages
-                    Rectangle {
-                        required property string modelData
-                        required property int index
-                        readonly property bool on: index === root.page
-                        width: tabText.implicitWidth + 18; height: 24
-                        color: on ? Theme.main : "transparent"
-                        border.color: Qt.alpha(Theme.main, on ? 1 : 0.5)
-                        MText { id: tabText; anchors.centerIn: parent; text: "P-" + (parent.index + 1) + " " + parent.modelData; font.family: Theme.micro; font.pixelSize: 11; color: parent.on ? Theme.bg : Theme.main }
-                        MouseArea { anchors.fill: parent; onClicked: if (root.mode === "") root.page = parent.index }
-                    }
-                }
-            }
-            Item { Layout.preferredHeight: 8 }
-
-            Repeater {
-                model: root.rows
-                Rectangle {
-                    id: row
-                    required property var modelData
-                    required property int index
-                    readonly property bool sel: index === root.current
-                    readonly property bool editing: sel && root.mode === "edit"
-                    readonly property var val: { Config.fileConfig; return root.value(modelData); }
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: sel ? 46 : 32
-                    Behavior on implicitHeight { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
-                    color: sel ? (editing ? Theme.accent : Theme.ink) : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.tFast) } }
-                    opacity: 0
-                    transform: Translate { id: shift; x: 60 }
-                    Connections { target: root; function onOpenChanged() { if (root.open) rowIn.restart(); } }
-                    Component.onCompleted: if (root.open) rowIn.restart()      // a page switch builds new rows
-                    SequentialAnimation {
-                        id: rowIn
-                        ScriptAction { script: { row.opacity = 0; shift.x = 60; } }
-                        PauseAnimation { duration: Theme.dur(260 + row.index * 28) }
-                        ParallelAnimation {
-                            NumberAnimation { target: shift; property: "x"; to: 0; duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic }
-                            NumberAnimation { target: row; property: "opacity"; to: 1; duration: Theme.dur(180) }
-                        }
-                    }
-
-                    Rectangle { visible: !row.sel; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Qt.alpha(Theme.main, 0.2) }
+                    Headline { text: "System config"; font.pixelSize: 30 }
+                    Item { Layout.fillWidth: true }
                     MText {
-                        x: 14; anchors.verticalCenter: parent.verticalCenter
-                        text: "C" + (root.page + 1) + "-" + String(row.index + 1).padStart(2, "0")
+                        raw: "FILE // " + Config.path
+                        maxLength: 200
+                        Layout.maximumWidth: 420
+                        elide: Text.ElideMiddle
                         font.family: Theme.micro
-                        color: row.sel ? Theme.bg : Theme.main
+                        color: Theme.main
                     }
-                    MText {
-                        x: 70; anchors.verticalCenter: parent.verticalCenter
-                        text: row.modelData.label.toUpperCase()
-                        font.family: row.sel ? Theme.headline : Theme.mono
-                        font.weight: row.sel ? Font.Black : Font.Normal
-                        font.pixelSize: row.sel ? 20 : 13
-                        color: row.sel ? Theme.bg : Theme.ink
-                    }
-                    // value: chips for choices, swatch + hex for colors, plain text otherwise
-                    Row {
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        spacing: 5
-                        Repeater {
-                            model: row.modelData.kind === "choice" ? row.modelData.choices : []
-                            Rectangle {
-                                required property string modelData
-                                readonly property bool on: row.val === modelData
-                                width: chipText.implicitWidth + 14; height: 22
-                                color: on ? (row.sel ? Theme.bg : Theme.main) : "transparent"
-                                border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
-                                MText {
-                                    id: chipText
-                                    anchors.centerIn: parent
-                                    text: row.modelData.show ? row.modelData.show(modelData) : modelData.toUpperCase()
-                                    font.family: Theme.micro; font.pixelSize: 11
-                                    color: parent.on ? (row.sel ? Theme.ink : Theme.bg) : (row.sel ? Theme.bg : Theme.main)
-                                }
-                            }
-                        }
+                }
+                MText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.mode === "list" ? "←→ PICK A WIDGET   SHIFT+←→ MOVE IT   DEL REMOVE IT   ENTER ON + ADD ONE   ESC DONE"
+                        : root.mode === "edit" ? "TYPE THE NEW VALUE   ENTER SAVE   ESC KEEP THE OLD ONE"
+                        : "TAB NEXT PAGE   ↑↓ PICK A SETTING   ←→ CHANGE IT   ENTER EDIT   DEL BACK TO AUTO   ESC CLOSE"
+                    font.family: Theme.micro
+                    color: Qt.alpha(Theme.ink, 0.6)
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: root.pages
                         Rectangle {
-                            visible: row.modelData.kind === "color"
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 22; height: 22
-                            border.color: row.sel ? Theme.bg : Theme.ink
-                            // the color in use right now, pinned or automatic
-                            color: row.editing && PaletteJs.isColor(root.buffer) ? root.buffer : (Theme[row.modelData.key] || "transparent")
-                        }
-                        Repeater {
-                            model: row.modelData.kind === "widgets" ? row.val.length + (row.sel && root.mode === "list" ? 1 : 0) : 0
-                            Rectangle {
-                                required property int index
-                                readonly property bool plus: index >= row.val.length
-                                readonly property bool cur: row.sel && root.mode === "list" && index === root.listIndex
-                                width: wText.implicitWidth + 12; height: 22
-                                color: cur ? Theme.accent : "transparent"
-                                border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
-                                MText { id: wText; anchors.centerIn: parent; text: parent.plus ? "+" : root.wname(row.val[parent.index]); font.family: Theme.micro; font.pixelSize: 10; color: parent.cur ? Theme.bg : (row.sel ? Theme.bg : Theme.main) }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    enabled: root.mode === "list" && row.sel
-                                    onClicked: { root.listIndex = parent.index; if (parent.plus) { root.mode = "catalog"; root.catIndex = 0; } }
-                                }
-                            }
-                        }
-                        MText {
-                            visible: row.modelData.kind !== "choice" && (row.modelData.kind !== "widgets" || row.val.length === 0)
-                            anchors.verticalCenter: parent.verticalCenter
-                            raw: row.editing ? (root.fresh ? "[" + root.buffer + "]" : root.buffer + "▌") : root.shown(row.modelData)
-                            maxLength: 120
-                            width: Math.min(implicitWidth, 420)
-                            elide: Text.ElideLeft
-                            font.family: Theme.micro
-                            color: row.sel ? Theme.bg : (row.val ? Theme.ink : Qt.alpha(Theme.ink, 0.45))
+                            required property string modelData
+                            required property int index
+                            readonly property bool on: index === root.page
+                            width: tabText.implicitWidth + 18; height: 24
+                            color: on ? Theme.main : "transparent"
+                            border.color: Qt.alpha(Theme.main, on ? 1 : 0.5)
+                            MText { id: tabText; anchors.centerIn: parent; text: String(parent.index + 1).padStart(2, "0") + " " + parent.modelData; font.family: Theme.micro; font.pixelSize: 11; color: parent.on ? Theme.bg : Theme.main }
+                            MouseArea { anchors.fill: parent; onClicked: if (root.mode === "") root.page = parent.index }
                         }
                     }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: { if (root.mode !== "") return; if (row.sel) root.activate(); else root.current = row.index; }
-                    }
-                    Cut { id: rowCut }
-                    Connections { target: root; function onRowHit() { if (row.sel) rowCut.cut(3); } }
+                }
+                MText {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    wrapMode: Text.Wrap
+                    text: SetJs.PAGES[root.page] || ""
+                    font.pixelSize: 15
+                    color: Qt.alpha(Theme.ink, 0.8)
                 }
             }
 
-            Item { Layout.preferredHeight: 10 }
-            ScrambleText {
-                target: root.flash
-                maxLength: 90
-                font.family: Theme.micro
-                color: root.flash.indexOf("REFUSED") === 0 ? Theme.alarm : Theme.accent
-                onTargetChanged: if (target) play()
+            ColumnLayout {
+                id: list
+                anchors { top: head.bottom; topMargin: 10 }
+                width: Math.min(860, board.width * 0.55)
+                spacing: 0
+
+                Repeater {
+                    model: root.rows
+                    ColumnLayout {
+                        id: slot
+                        required property var modelData
+                        required property int index
+                        readonly property string grp: root.groupOf(modelData)
+                        readonly property bool newGroup: grp !== "" && (index === 0 || root.groupOf(root.rows[index - 1]) !== grp)
+                        Layout.fillWidth: true
+                        spacing: 0
+                        onYChanged: row.report()
+
+                        // group header: a filled tag and a rule
+                        Item {
+                            visible: slot.newGroup
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: visible ? 30 : 0
+                            Rectangle {
+                                id: gTag
+                                anchors { bottom: parent.bottom; bottomMargin: 5 }
+                                width: gText.implicitWidth + 16; height: 18
+                                color: Theme.main
+                                MText { id: gText; anchors.centerIn: parent; text: slot.grp.toUpperCase(); font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
+                            }
+                            Rectangle { anchors { left: gTag.right; right: parent.right; verticalCenter: gTag.verticalCenter } height: 1; color: Qt.alpha(Theme.main, 0.45) }
+                        }
+
+                        Rectangle {
+                            id: row
+                            readonly property bool sel: slot.index === root.current
+                            readonly property bool editing: sel && root.mode === "edit"
+                            readonly property var val: { Config.fileConfig; root.target; root.edgeSel; return root.value(slot.modelData); }
+                            readonly property string kind: slot.modelData.kind
+                            // switches and short choice lists show every option; long lists show the one in use
+                            readonly property var chips: kind === "bool" ? [false, true] : kind === "choice" && slot.modelData.choices.length <= 5 ? slot.modelData.choices : []
+                            function report() { if (sel) root.selY = slot.y + y + height / 2; }
+                            onSelChanged: report()
+                            onYChanged: report()
+                            onHeightChanged: report()
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: sel ? 46 : 30
+                            Behavior on Layout.preferredHeight { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
+                            color: sel ? (editing ? Theme.accent : Theme.ink) : "transparent"
+                            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.tFast) } }
+                            opacity: 0
+                            transform: Translate { id: shift; x: 60 }
+                            Connections { target: root; function onOpenChanged() { if (root.open) rowIn.restart(); } }
+                            Component.onCompleted: { report(); if (root.open) rowIn.restart(); }      // a page switch builds new rows
+                            SequentialAnimation {
+                                id: rowIn
+                                ScriptAction { script: { row.opacity = 0; shift.x = 60; } }
+                                PauseAnimation { duration: Theme.dur(260 + slot.index * 28) }
+                                ParallelAnimation {
+                                    NumberAnimation { target: shift; property: "x"; to: 0; duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic }
+                                    NumberAnimation { target: row; property: "opacity"; to: 1; duration: Theme.dur(180) }
+                                }
+                            }
+
+                            Rectangle { visible: !row.sel; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Qt.alpha(Theme.main, 0.18) }
+                            MText {
+                                x: 14; anchors.verticalCenter: parent.verticalCenter
+                                text: "C" + (root.page + 1) + "-" + String(slot.index + 1).padStart(2, "0")
+                                font.family: Theme.micro
+                                color: row.sel ? Theme.bg : Theme.main
+                            }
+                            MText {
+                                x: 70; anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, values.x - x - 12)
+                                text: slot.modelData.label.toUpperCase()
+                                font.family: row.sel ? Theme.headline : Theme.mono
+                                font.weight: row.sel ? Font.Black : Font.Normal
+                                font.pixelSize: row.sel ? 20 : 13
+                                color: row.sel ? Theme.bg : Theme.ink
+                            }
+                            // value: every option as a chip, a swatch + hex for colors, plain text otherwise
+                            Row {
+                                id: values
+                                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                spacing: 5
+                                Repeater {
+                                    model: row.chips
+                                    Rectangle {
+                                        required property var modelData
+                                        readonly property bool on: row.kind === "bool" ? !!row.val === modelData : row.val === modelData
+                                        width: chipText.implicitWidth + 14; height: 22
+                                        color: on ? (row.sel ? Theme.bg : Theme.main) : "transparent"
+                                        border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
+                                        MText {
+                                            id: chipText
+                                            anchors.centerIn: parent
+                                            text: row.kind === "bool" ? (parent.modelData ? "ON" : "OFF") : root.shown(slot.modelData, parent.modelData)
+                                            font.family: Theme.micro; font.pixelSize: 11
+                                            color: parent.on ? (row.sel ? Theme.ink : Theme.bg) : (row.sel ? Theme.bg : Theme.main)
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: row.kind === "color"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 22; height: 22
+                                    border.color: row.sel ? Theme.bg : Theme.ink
+                                    // the color in use right now, pinned or automatic
+                                    color: row.editing && PaletteJs.isColor(root.buffer) ? root.buffer : (Theme[slot.modelData.key] || "transparent")
+                                }
+                                Repeater {
+                                    model: row.kind === "widgets" ? row.val.length + (row.sel && root.mode === "list" ? 1 : 0) : 0
+                                    Rectangle {
+                                        required property int index
+                                        readonly property bool plus: index >= row.val.length
+                                        readonly property bool cur: row.sel && root.mode === "list" && index === root.listIndex
+                                        width: wText.implicitWidth + 12; height: 22
+                                        color: cur ? Theme.accent : "transparent"
+                                        border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
+                                        MText { id: wText; anchors.centerIn: parent; text: parent.plus ? "+" : root.wname(row.val[parent.index]); font.family: Theme.micro; font.pixelSize: 10; color: parent.cur ? Theme.bg : (row.sel ? Theme.bg : Theme.main) }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: root.mode === "list" && row.sel
+                                            onClicked: { root.listIndex = parent.index; if (parent.plus) { root.mode = "catalog"; root.catIndex = 0; } }
+                                        }
+                                    }
+                                }
+                                MText {
+                                    visible: row.chips.length === 0 && (row.kind !== "widgets" || row.val.length === 0)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    raw: row.editing ? (root.fresh ? "[" + root.buffer + "]" : root.buffer + "▌")
+                                        : (row.sel && row.kind !== "text" && row.kind !== "color" && row.kind !== "wallpaper" && row.kind !== "widgets" ? "◄ " + root.shown(slot.modelData) + " ►" : root.shown(slot.modelData))
+                                    maxLength: 120
+                                    width: Math.min(implicitWidth, 380)
+                                    elide: Text.ElideLeft
+                                    font.family: Theme.micro
+                                    color: row.sel ? Theme.bg : (row.val !== "" && row.val !== undefined ? Theme.ink : Qt.alpha(Theme.ink, 0.45))
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: { if (root.mode !== "") return; if (row.sel) root.activate(); else root.current = slot.index; }
+                            }
+                            Cut { id: rowCut }
+                            Connections { target: root; function onRowHit() { if (row.sel) rowCut.cut(3); } }
+                        }
+                    }
+                }
+
+                // the last change, before ▶ after, in a block you can't miss
+                Item { Layout.preferredHeight: 12 }
+                Rectangle {
+                    visible: root.flash !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: flashText.implicitHeight + 14
+                    color: root.flash.indexOf("REFUSED") === 0 ? Theme.alarm : Theme.accent
+                    ScrambleText {
+                        id: flashText
+                        x: 10; anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 20
+                        target: root.flash
+                        maxLength: 160
+                        font.family: Theme.micro
+                        color: Theme.bg
+                        onTargetChanged: if (target) play()
+                    }
+                }
+                MText {
+                    visible: Config.warnings.length > 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    wrapMode: Text.Wrap
+                    raw: "FILE WARNINGS // " + Config.warnings.join(" / ")
+                    maxLength: 400
+                    font.family: Theme.micro
+                    color: Theme.alarm
+                }
             }
-            MText {
-                visible: Config.warnings.length > 0
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                raw: "FILE WARNINGS // " + Config.warnings.join(" / ")
-                maxLength: 400
-                font.family: Theme.micro
-                color: Theme.alarm
+
+            // a leader from the selected row to its brief
+            Leader {
+                id: lead
+                z: 2
+                x1: list.x + list.width + 8; y1: list.y + root.selY
+                x2: brief.x; y2: brief.y + 27
+                color: Theme.accent
+                Connections {
+                    target: root
+                    function onCurrentChanged() { lead.play(0, 220); }
+                    function onPageChanged() { lead.play(200, 300); }
+                    function onOpenChanged() { if (root.open) lead.play(Theme.dur(500), 360); }
+                }
+            }
+
+            Frame {
+                id: brief
+                readonly property var r: root.rows[root.current]
+                readonly property var h: r ? SetJs.help(r.hid) : ({})
+                readonly property var v: { Config.fileConfig; root.target; root.edgeSel; return r ? root.value(r) : undefined; }
+                readonly property bool steps: !!r && (r.kind === "choice" || r.kind === "bool" || r.kind === "number")
+                readonly property var nextV: steps ? SetJs.nextValue(r, v, 1) : undefined
+                readonly property var prevV: steps && r.kind !== "bool" ? SetJs.nextValue(r, v, -1) : undefined
+                readonly property bool chan: !!r && r.hid === "look.channel"
+                // the one line under a plate: what that value means, or that the arrows hit the end of the range
+                function note(x) {
+                    if (r.kind === "number" && x === v) return "Already at the " + (x >= r.max ? "top" : "bottom") + " of its range.";
+                    return SetJs.about(r.hid, x);
+                }
+                visible: !!r
+                anchors { top: list.top; topMargin: 14 }
+                x: list.width + 90
+                width: board.width - x
+                height: briefCol.implicitHeight + 40
+                color: Qt.alpha(Theme.bg, 0.92)
+                border.width: 1
+                border.color: Qt.alpha(Theme.main, 0.35)
+                markColor: Theme.main
+                mark: 10
+                MarkGrid { anchors.fill: parent; pitch: 64; color: Theme.main; opacity: 0.14 }
+                RuleBank {
+                    id: briefRules
+                    anchors { top: parent.bottom; topMargin: 18; right: parent.right }
+                    width: parent.width * 0.6
+                    rows: 6; pitch: 9; lineWidth: 2; seed: root.current + root.page * 31
+                    from: "right"
+                    color: Qt.alpha(Theme.main, 0.5)
+                    Connections { target: root; function onCurrentChanged() { briefRules.play(0, 400); } function onOpenChanged() { if (root.open) briefRules.play(Theme.dur(500), 600); } }
+                }
+                Cut { id: briefCut }
+                Connections { target: root; function onRowHit() { briefCut.cut(2); } }
+
+                ColumnLayout {
+                    id: briefCol
+                    x: 20; y: 18
+                    width: parent.width - 40
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Rectangle {
+                            implicitWidth: codeText.implicitWidth + 16; implicitHeight: 18
+                            color: Theme.accent
+                            MText { id: codeText; anchors.centerIn: parent; text: brief.r ? "C" + (root.page + 1) + "-" + String(root.current + 1).padStart(2, "0") + " // " + root.groupOf(brief.r).toUpperCase() : ""; font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
+                        }
+                        Item { Layout.fillWidth: true }
+                        MText { text: "BRIEF"; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.5) }
+                    }
+                    ScrambleText {
+                        id: briefHead
+                        Layout.fillWidth: true
+                        target: brief.r ? brief.r.label.toUpperCase() : ""
+                        maxLength: 80
+                        wrapMode: Text.Wrap
+                        font.family: Theme.headline; font.weight: Font.Black
+                        font.pixelSize: 40
+                        font.variableAxes: ({ "wdth": 125 })
+                        color: Theme.main
+                        onTargetChanged: play()
+                    }
+                    MText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        raw: brief.h.help || ""
+                        maxLength: 300
+                        font.pixelSize: 16
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Qt.alpha(Theme.main, 0.4) }
+
+                    Plate {
+                        now: true
+                        key: "NOW"
+                        swatch: brief.chan ? Theme.channels[brief.v] : null
+                        value: brief.r ? root.shown(brief.r) : ""
+                        note: brief.r ? (brief.r.kind === "color" && !brief.v ? "Automatic: " + (brief.h.auto || "") + "." : brief.r.kind === "text" && !brief.v && brief.h.auto ? "Automatic: " + brief.h.auto + "." : SetJs.about(brief.r.hid, brief.v)) : ""
+                    }
+                    // what each key does from here
+                    Plate {
+                        visible: root.mode === "edit"
+                        key: "ENTER"
+                        value: "SAVE " + (root.buffer || "EMPTY")
+                        note: brief.r && brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : brief.r && brief.r.kind === "number" ? "Any number from " + brief.r.min + " to " + brief.r.max + "." : ""
+                    }
+                    Plate { visible: root.mode === "edit"; key: "ESC"; value: "KEEP " + (brief.r ? root.shown(brief.r) : "") }
+                    Plate {
+                        visible: root.mode === "" && brief.steps
+                        key: brief.r && brief.r.kind === "bool" ? "ENTER ◄►" : brief.prevV === brief.nextV ? "ENTER ◄►" : "ENTER ►"
+                        value: brief.steps ? root.shown(brief.r, brief.nextV) : ""
+                        note: brief.steps ? brief.note(brief.nextV) : ""
+                        swatch: brief.chan ? Theme.channels[brief.nextV] : null
+                    }
+                    Plate {
+                        visible: root.mode === "" && brief.prevV !== undefined && brief.prevV !== brief.nextV
+                        key: "◄"
+                        value: brief.prevV !== undefined ? root.shown(brief.r, brief.prevV) : ""
+                        note: brief.prevV !== undefined ? brief.note(brief.prevV) : ""
+                        swatch: brief.chan ? Theme.channels[brief.prevV] : null
+                    }
+                    Plate {
+                        visible: root.mode === "" && !!brief.r && !brief.steps
+                        key: "ENTER"
+                        value: !brief.r ? "" : brief.r.kind === "color" ? "TYPE A COLOR" : brief.r.kind === "wallpaper" ? "OPEN THE PICKER" : brief.r.kind === "widgets" ? "ARRANGE THE LIST" : "TYPE A NEW VALUE"
+                        note: !brief.r ? "" : brief.r.kind === "wallpaper" ? "Shows the images in " + Config.wallpaperDir + "." : brief.r.kind === "widgets" ? "Move, remove and add widgets one by one." : brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : ""
+                    }
+                    Plate {
+                        visible: root.mode === "" && root.clearable(brief.r)
+                        key: "DEL"
+                        value: "BACK TO AUTO"
+                        note: brief.h.auto ? "Uses " + brief.h.auto + "." : ""
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Qt.alpha(Theme.main, 0.4) }
+                    MText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        raw: !brief.r ? "" : brief.r.view ? "Only picks what the lines below edit. Nothing is saved."
+                            : "Applies at once" + (root.page >= 1 && root.page <= 3 ? " to " + (root.target === "*" ? "every screen without its own settings" : "screen " + root.target) : "") + ". Saved in config.json."
+                        maxLength: 200
+                        font.family: Theme.micro
+                        color: Qt.alpha(Theme.ink, 0.6)
+                    }
+                    MText {
+                        visible: !!brief.r && brief.r.kind === "number"
+                        Layout.fillWidth: true
+                        raw: brief.r && brief.r.kind === "number" ? "RANGE // " + root.shown(brief.r, brief.r.min) + " TO " + root.shown(brief.r, brief.r.max) + " // STEP " + brief.r.step : ""
+                        maxLength: 120
+                        font.family: Theme.micro
+                        color: Qt.alpha(Theme.ink, 0.6)
+                    }
+                }
             }
         }
 

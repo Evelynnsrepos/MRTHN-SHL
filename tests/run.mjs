@@ -28,6 +28,7 @@ const sys = load("sys.js");
 const layout = load("layout.js");
 const cava = load("cava.js");
 const feat = load("features.js");
+const sets = load("settings.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -757,6 +758,51 @@ test("faction channels are valid", () => {
 test("history grouping", () => {
     const g = feat.groupHistory([{ id: 3, app: "Discord" }, { id: 2, app: "Steam" }, { id: 1, app: "Discord" }]);
     assert.deepEqual(g.map(x => x.app + x.items.length), ["Discord2", "Steam1"]);
+});
+
+// --- settings screen text ---
+test("settings: every row and every feature setting has plain words, none left over", () => {
+    const qml = readFileSync(new URL("../shell/Settings/SettingsPanel.qml", import.meta.url), "utf8");
+    const used = new Set([...qml.matchAll(/hid: "([\w.]*\w)"/g)].map(m => m[1]));
+    for (const m of qml.matchAll(/tRow\("[^"]*", "(\w+)"/g)) used.add("timings." + m[1]);
+    for (const sec of feat.SECTIONS) for (const k in feat.SCHEMA[sec]) {
+        used.add(sec + "." + k);
+        const f = feat.SCHEMA[sec][k];
+        if (f.kind === "choice") for (const c of f.choices) assert.ok(sets.about(sec + "." + k, c), sec + "." + k + " has no words for " + c);
+        assert.ok(sets.GROUPS[sec], "no group title for " + sec);
+    }
+    for (const id of used) assert.ok(sets.HELP[id] && sets.HELP[id].help, "no help for " + id);
+    for (const id in sets.HELP) assert.ok(used.has(id), "help for a row that is gone: " + id);
+    const pages = /readonly property var pages: \[([^\]]*)\]/.exec(qml)[1].split(",").length;
+    assert.equal(sets.PAGES.length, pages);
+});
+
+test("settings: values as people read them", () => {
+    assert.equal(sets.human("idle.lockAfter", "number", 0), "NEVER");
+    assert.equal(sets.human("idle.lockAfter", "number", 15), "15 MIN");
+    assert.equal(sets.human("timings.notification", "number", 6000), "6 S");
+    assert.equal(sets.human("timings.fast", "number", 130), "130 MS");
+    assert.equal(sets.human("timings.speed", "number", 1.25), "1.25×");
+    assert.equal(sets.human("screens.corner", "choice", "topRight"), "TOP RIGHT");
+    assert.equal(sets.human("record.audio", "choice", "system+mic"), "SYSTEM + MIC");
+    assert.equal(sets.human("record.quality", "choice", "very_high"), "VERY HIGH");
+    assert.equal(sets.human("look.terminal", "text", ""), "AUTO");
+    assert.equal(sets.human("idle.enabled", "bool", false), "OFF");
+    assert.equal(sets.about("look.background", true), "The shell draws the wallpaper.");
+    assert.equal(sets.about("nope", "x"), "");
+});
+
+test("settings: the next value is what an arrow press writes", () => {
+    const ch = { kind: "choice", choices: ["off", "on", "schedule"] };
+    assert.equal(sets.nextValue(ch, "off", 1), "on");
+    assert.equal(sets.nextValue(ch, "off", -1), "schedule");
+    assert.equal(sets.nextValue(ch, "schedule", 1), "off");
+    const n = { kind: "number", min: 0.25, max: 4, step: 0.05 };
+    assert.equal(sets.nextValue(n, 1, 1), 1.05);
+    assert.equal(sets.nextValue(n, 4, 1), 4);
+    assert.equal(sets.nextValue(n, 0.25, -1), 0.25);
+    assert.equal(sets.nextValue({ kind: "bool" }, true, 1), false);
+    assert.equal(sets.nextValue({ kind: "text" }, "x", 1), undefined);
 });
 
 console.log(`ok ${passed} tests`);

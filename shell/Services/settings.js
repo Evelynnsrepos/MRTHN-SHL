@@ -1,0 +1,253 @@
+.pragma library
+// Plain words for the settings screen: what each setting does, what each choice means, and values the
+// way a person reads them ("15 MIN", "NEVER", "TOP RIGHT"). The panel's rows point here by `hid`;
+// tests check that every row and every features.js setting has text, and that no text is left over.
+
+// one line per page, in the panel's page order
+var PAGES = [
+    "Colors, motion and the wallpaper. Everything here changes the whole shell at once.",
+    "The bars along each screen edge and what sits in them. Pick a screen first, or ALL.",
+    "The side panel of big widgets and the app dock. Pick a screen first, or ALL.",
+    "Widgets drawn on the desktop itself, under your windows.",
+    "How fast things move, and how long messages stay up.",
+    "Popups, overlays and marks drawn over your screens.",
+    "Locking, sleep, night light, brightness and fullscreen quiet.",
+    "Sound, Bluetooth, the launcher, notification history and weather.",
+    "Screen recording and the instant replay buffer.",
+    "ONI, the optional assistant console. Off unless you turn it on."
+];
+
+// help: what the setting does. about: one line per value (choices, or "true"/"false" for switches).
+// unit: shown after numbers. zero: what 0 means. auto: what an empty value falls back to.
+var HELP = {
+    // ── look ──
+    "look.channel":   { help: "The color set the whole shell is painted in.",
+                        about: { RED: "Red on black, yellow highlights.", LIME: "Acid green on black, the default.",
+                                 UPLINK: "Blue on deep navy, green highlights.", SIGNAL: "Red on yellow, black text. A light look.",
+                                 VOX: "Yellow on pink, black text. A light look.", NEURO: "Violet on black, cyan highlights.",
+                                 CYBERACME: "Acid yellow on black, cyan highlights.", NUCALORIC: "Hot pink on black, cream highlights.",
+                                 TRAXUS: "Orange on black, steel-blue highlights.", MIDA: "Crimson on black, white highlights.",
+                                 ARACHNE: "Purple on black, red highlights.", SEKIGUCHI: "Teal on pale grey, rose highlights. A light look." } },
+    "look.intensity": { help: "How much the shell moves.",
+                        about: { full: "Every animation, flash and glitch.", calm: "Slower, softer motion. No flashes or glitches.", off: "Nothing moves. Panels just appear." } },
+    "look.source":    { help: "Where the shell takes its colors from.",
+                        about: { channel: "From the channel above.", wallpaper: "Picked out of your wallpaper. Changes when the wallpaper does." } },
+    "look.main":      { help: "The loud color: lines, highlights, filled blocks.", auto: "from the channel or wallpaper" },
+    "look.accent":    { help: "The second color, for whatever is selected or active.", auto: "from the channel or wallpaper" },
+    "look.bg":        { help: "The dark field behind everything.", auto: "from the channel or wallpaper" },
+    "look.ink":       { help: "The color of ordinary text.", auto: "from the channel or wallpaper" },
+    "look.alarm":     { help: "Warnings, refusals and critical messages.", auto: "from the channel or wallpaper" },
+    "look.wallpaperDir": { help: "The folder the wallpaper picker shows.", auto: "~/Pictures/Wallpapers" },
+    "look.wallpaper": { help: "The picture behind your windows. Enter opens the picker.", auto: "no picture" },
+    "look.background": { help: "Whether the shell draws the wallpaper at all.",
+                        about: { "true": "The shell draws the wallpaper.", "false": "Left to another tool, such as swww or swaybg." } },
+    "look.clipboard": { help: "Keep a history of what you copy, for the clipboard panel.",
+                        about: { "true": "The last 50 copied texts are kept in memory, never on disk. Password managers' copies are skipped.", "false": "Nothing you copy is kept." } },
+    "look.appTheme":  { help: "Paint other apps (terminal, browser, editors) in the shell's colors.",
+                        about: { "true": "Theme files are written for the apps it finds.", "false": "Other apps keep their own colors." } },
+    "look.calendar":  { help: "Show your calendar's events in the calendar widgets.",
+                        about: { "true": "Read from your desktop calendar (Evolution data). Read only.", "false": "Widgets show dates only." } },
+    "look.terminal":  { help: "The terminal the launcher opens terminal apps in.", auto: "the first one found (kitty, foot, alacritty…)" },
+
+    // ── layout ──
+    "layout.monitor": { help: "Which screen the next lines change. ALL is the base every screen starts from.",
+                        about: { "*": "Changes apply to every screen without its own settings." } },
+    "layout.preset":  { help: "A whole ready-made layout. Picking one starts this screen over; desktop widgets stay.",
+                        about: { instrument: "A live map of your windows on top, a thin line of readings at the bottom.",
+                                 frame: "Bands on all four edges with corner squares, the original look.",
+                                 bar: "A classic bar on top and a task bar at the bottom.",
+                                 dock: "Floating blocks on top and an app dock at the bottom.",
+                                 sidebar: "The frame bands plus a pinned panel of big widgets on the right.",
+                                 vertical: "One bar down the left edge.",
+                                 none: "No bars at all." } },
+    "layout.bottom":  { help: "The thin line of readings along the bottom.",
+                        about: { slim: "Always there.", autohide: "Hidden to 2 px until the pointer touches it.", overview: "Gone. The full readings only show in the overview." } },
+    "layout.corners": { help: "Small registration squares in the screen corners.",
+                        about: { "true": "Squares in all four corners.", "false": "Clean corners." } },
+    "layout.edge":    { help: "Which edge the lines below change. Nothing is saved by switching this." },
+    "layout.style":   { help: "How this edge's bar is drawn.",
+                        about: { none: "No bar on this edge.", band: "A solid band flush with the screen edge.", bar: "A plain bar.",
+                                 floating: "A bar that floats off the edge with a gap.", islands: "Separate blocks, one per group of widgets." } },
+    "layout.size":    { help: "How thick this edge's bar is.", unit: "px" },
+    "layout.margin":  { help: "Gap between the bar and the screen edge.", unit: "px" },
+    "layout.opacity": { help: "How solid the bar is. 1 is fully solid, 0 is see-through." },
+    "layout.autohide": { help: "Whether this bar hides when you are not using it.",
+                        about: { off: "Always shown.", hover: "Hidden until the pointer reaches the edge." } },
+    "layout.start":   { help: "Widgets at the start of the bar (left, or top on a side edge). Enter to arrange." },
+    "layout.center":  { help: "Widgets in the middle of the bar. Enter to arrange." },
+    "layout.end":     { help: "Widgets at the end of the bar (right, or bottom on a side edge). Enter to arrange." },
+
+    // ── sidebar + dock ──
+    "side.mode":      { help: "A tall panel of big widgets along one side.",
+                        about: { off: "No sidebar.", pinned: "Always there; windows make room for it.", slide: "Slides in when the pointer touches that edge." } },
+    "side.side":      { help: "Which side the sidebar sits on." },
+    "side.width":     { help: "How wide the sidebar is.", unit: "px" },
+    "side.widgets":   { help: "The big widgets in the sidebar, top to bottom. Enter to arrange." },
+    "dock.mode":      { help: "A row of app icons, like a dock.",
+                        about: { off: "No dock.", always: "Always shown.", autohide: "Hidden until the pointer reaches its edge." } },
+    "dock.edge":      { help: "Which screen edge the dock sits on." },
+    "dock.iconSize":  { help: "How big the dock's icons are.", unit: "px" },
+    "dock.running":   { help: "Show open apps in the dock too, not just pinned ones.",
+                        about: { "true": "Open apps get an icon until they close.", "false": "Pinned apps only." } },
+    "dock.launcher":  { help: "A button at the end of the dock that opens the launcher.",
+                        about: { "true": "Button shown.", "false": "No button." } },
+    "dock.pinned":    { help: "Apps that always have an icon, by app id, separated by commas.", auto: "no pinned apps" },
+
+    // ── desktop ──
+    "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Enter to arrange." },
+    "desk.move":      { help: "Turn on to drag desktop widgets into place. Settings closes while you do.",
+                        about: { "true": "Desktop widgets can be dragged.", "false": "Desktop widgets stay put." } },
+
+    // ── timings ──
+    "timings.speed":  { help: "Multiplies every animation's speed. 2 is twice as fast, 0.5 is half.", unit: "×" },
+    "timings.fast":   { help: "Length of the quickest moves: cuts, flashes, small slides.", unit: "ms" },
+    "timings.base":   { help: "Length of ordinary moves: blocks and rows sliding in.", unit: "ms" },
+    "timings.slow":   { help: "Length of big moves: whole panels opening and closing.", unit: "ms" },
+    "timings.stagger": { help: "Delay between items in a list arriving one after another.", unit: "ms" },
+    "timings.glitch": { help: "Short glitch and flash hits on hard cuts. Only at FULL motion.",
+                        about: { "true": "Glitches and flashes on.", "false": "Clean cuts, no flashes." } },
+    "timings.boot":   { help: "The start-up sequence when the shell starts.",
+                        about: { always: "Every time the shell starts.", once: "Once per login.", never: "Skipped." } },
+    "timings.notification": { help: "How long a notification popup stays up.", unit: "ms" },
+    "timings.osd":    { help: "How long the volume and brightness meter stays up.", unit: "ms" },
+    "timings.hud":    { help: "How long the band with the workspace name stays up after switching.", unit: "ms" },
+    "timings.breaking": { help: "How long the full-screen band for a critical message runs.", unit: "ms" },
+    "timings.autohide": { help: "How long a hidden bar waits before hiding again after the pointer leaves.", unit: "ms" },
+
+    // ── screens ──
+    "screens.corner": { help: "Which corner notification popups appear in." },
+    "screens.max":    { help: "Most popups on screen at once. Older ones go to the history." },
+    "screens.osd":    { help: "Where the volume and brightness meter shows.",
+                        about: { top: "Top of the screen.", bottom: "Bottom of the screen.", off: "Never shown." } },
+    "screens.hud":    { help: "A band with the workspace name sweeps across when you switch.",
+                        about: { "true": "Shown on every switch.", "false": "Switch silently." } },
+    "screens.breaking": { help: "Critical messages take over the screen for a moment with a big band.",
+                        about: { "true": "Critical messages flood the screen.", "false": "They show as a normal popup only." } },
+    "screens.targets": { help: "Brackets around the focused window.",
+                        about: { "true": "The focused window gets corner brackets and a tag.", "false": "No brackets." } },
+    "screens.veil":   { help: "A halftone dot screen over the windows you are not using.",
+                        about: { "true": "Other windows are dimmed with dots.", "false": "All windows look the same." } },
+    "screens.rail":   { help: "Big live numbers with two-minute traces while the overview is open.",
+                        about: { "true": "Shown in the overview.", "false": "Not shown." } },
+    "screens.wsLabels": { help: "How workspace names are written.",
+                        about: { name: "Its name, like WORK // 03.", number: "Just the number.", chinese: "Chinese numerals, like 三号区.", japanese: "Japanese district style, like 第三区画.", marathon: "Name with a district mark, like WORK // 三区." } },
+    "screens.frame":  { help: "Marks drawn in the gap around your windows. They never cover a window.",
+                        about: { none: "No marks.", corners: "Corner brackets.", ticks: "Ruler ticks along the edges.", outline: "A thin outline.",
+                                 crosshair: "Crosshairs at the middle of each edge.", letterbox: "Rules top and bottom with the screen's name and size." } },
+
+    // ── system (features.js) ──
+    "idle.enabled":         { help: "Lock, turn off screens and sleep on their own when you step away.",
+                              about: { "true": "The timers below are active.", "false": "Nothing happens when you are away." } },
+    "idle.lockAfter":       { label: "Lock after", help: "Minutes without input before the screen locks.", unit: "min", zero: "never" },
+    "idle.screensOffAfter": { label: "Screens off after", help: "Minutes without input before the screens go dark.", unit: "min", zero: "never" },
+    "idle.suspendAfter":    { label: "Sleep after", help: "Minutes without input before the computer goes to sleep.", unit: "min", zero: "never" },
+    "idle.lockBeforeSleep": { help: "Lock the screen before the computer sleeps, however it got there.",
+                              about: { "true": "You need your password after waking.", "false": "Wakes straight to the desktop." } },
+    "idle.awakeMedia":      { help: "Do not lock or sleep while sound or video is playing.",
+                              about: { "true": "Playing media keeps the screen on.", "false": "Timers run even during a video." } },
+    "idle.awakeFullscreen": { help: "Do not lock or sleep while a window is fullscreen.",
+                              about: { "true": "Fullscreen games and videos keep the screen on.", "false": "Timers run even in fullscreen." } },
+    "nightLight.mode":      { help: "Warm, less blue light on your screens.",
+                              about: { off: "Normal colors.", on: "Warm all day.", schedule: "Warm between the two times below." } },
+    "nightLight.temperature": { label: "Warmth", help: "How warm night light is. Lower is warmer and more orange.", unit: "K" },
+    "nightLight.from":      { help: "When night light starts, as HH:MM.", auto: "21:00" },
+    "nightLight.to":        { help: "When night light ends, as HH:MM.", auto: "07:00" },
+    "brightness.ddc":       { help: "Change external monitors' brightness over the cable (needs ddcutil and i2c access).",
+                              about: { "true": "Brightness keys and the widget reach external monitors.", "false": "Only laptop screens." } },
+    "brightness.step":      { label: "Brightness step", help: "How much one brightness key press changes.", unit: "%" },
+    "gameMode.quietFullscreen": { help: "Hold back notification popups while a window is fullscreen.",
+                              about: { "true": "Popups wait in the history until you leave fullscreen.", "false": "Popups show over fullscreen windows." } },
+    "gameMode.allowCritical": { help: "Let critical messages through even when popups are held back.",
+                              about: { "true": "Critical messages still show.", "false": "Everything waits." } },
+
+    // ── services ──
+    "audio.maxVolume":      { label: "Max volume", help: "How loud the volume keys and slider can go. Above 100 can distort.", unit: "%" },
+    "audio.showApps":       { help: "Show a volume slider for each app in the mixer.",
+                              about: { "true": "One slider per app playing sound.", "false": "Output and input only." } },
+    "bluetooth.scanSeconds": { label: "Scan time", help: "How long a search for new Bluetooth devices runs.", unit: "s" },
+    "bluetooth.showUnnamed": { help: "List devices that send no name.",
+                              about: { "true": "Unnamed devices show by their address.", "false": "Only named devices." } },
+    "launcher.style":       { help: "How the app launcher looks when it opens.",
+                              about: { docket: "A giant query over slanted result cards. Desktop stays in view.", reticle: "A targeting ring in the middle, results as targets on it.",
+                                       ticket: "A paper manifest down the left side, results as ticket stubs.", band: "One wide color band across the middle, results as tiles.", flood: "The original: color floods the whole screen." } },
+    "launcher.emoji":       { help: "Type : in the launcher to search emoji.",
+                              about: { "true": ": switches to emoji.", "false": ": is just a character." } },
+    "launcher.windows":     { help: "Type > in the launcher to search open windows.",
+                              about: { "true": "> switches to open windows.", "false": "> is just a character." } },
+    "notifs.group":         { help: "Group the notification history by app.",
+                              about: { "true": "One block per app.", "false": "One list, newest first." } },
+    "weather.enabled":      { help: "Fetch the weather from open-meteo.com for the weather widget.",
+                              about: { "true": "Your place name is sent to open-meteo.com.", "false": "Nothing is fetched." } },
+    "weather.place":        { help: "Town or city for the weather, as you would search it.", auto: "not set; weather stays empty" },
+    "weather.units":        { help: "Units for the weather.",
+                              about: { metric: "°C and km/h.", imperial: "°F and mph." } },
+    "weather.refreshMin":   { label: "Refresh every", help: "How often the weather is fetched again.", unit: "min" },
+
+    // ── capture ──
+    "record.dir":           { help: "Where recordings and replays are saved.", auto: "~/Videos/MRTHN" },
+    "record.fps":           { help: "Frames per second in recordings.", unit: "fps" },
+    "record.audio":         { help: "What sound goes into recordings.",
+                              about: { none: "Silent.", system: "What you hear.", "system+mic": "What you hear plus your microphone." } },
+    "record.quality":       { help: "Picture quality. Higher means bigger files.",
+                              about: { medium: "Small files.", high: "Good for most uses.", very_high: "Large files.", ultra: "Largest files, near lossless." } },
+    "record.replay":        { help: "Keep the last moments in memory so you can save them after they happen.",
+                              about: { "true": "Always recording to memory; save with the replay key.", "false": "Only records when you start it." } },
+    "record.replaySeconds": { label: "Replay length", help: "How far back a saved replay reaches.", unit: "s" },
+    "record.cursor":        { help: "Draw the mouse pointer in recordings.",
+                              about: { "true": "Pointer visible.", "false": "Pointer hidden." } },
+
+    // ── oni ──
+    "oni.enabled":          { help: "The ONI console, a chat with a language model.",
+                              about: { "true": "The ONI button and keybind open it.", "false": "ONI is off and never connects." } },
+    "oni.provider":         { help: "Which service ONI talks to.",
+                              about: { ollama: "A model running on this computer. Nothing leaves it.",
+                                       anthropic: "Anthropic's API. Your messages are sent there.", openai: "OpenAI's API. Your messages are sent there." } },
+    "oni.model":            { help: "Which model to ask.", auto: "the provider's default" },
+    "oni.endpoint":         { help: "The address ONI sends requests to.", auto: "the provider's default" },
+    "oni.keyFile":          { help: "A file holding your API key. The key itself is never shown here.", auto: "~/.config/mrthn-shl/oni.key" },
+    "oni.voice":            { help: "How ONI answers.",
+                              about: { terse: "Short, clipped answers.", plain: "Ordinary sentences.", verbose: "Long, detailed answers." } }
+};
+
+// Group titles for the features.js pages
+var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
+               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", notifs: "Notifications", weather: "Weather",
+               record: "Recording", oni: "ONI" };
+
+function help(hid) { return HELP[hid] || { help: "" }; }
+
+// "topRight" -> "TOP RIGHT", "very_high" -> "VERY HIGH", "system+mic" -> "SYSTEM + MIC"
+function words(s) {
+    return String(s).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/\+/g, " + ").toUpperCase();
+}
+function number(v, unit) {
+    var n = Math.round(v * 100) / 100;
+    if (unit === "ms" && n >= 1000) return String(Math.round(n / 100) / 10) + " S";
+    if (unit === "×") return n + "×";
+    return unit ? n + " " + unit.toUpperCase() : String(n);
+}
+// a value as the panel shows it
+function human(hid, kind, v) {
+    var h = help(hid);
+    if (kind === "bool") return v ? "ON" : "OFF";
+    if (kind === "number") return v === 0 && h.zero ? h.zero.toUpperCase() : number(v, h.unit);
+    if (v === "" || v === undefined || v === null) return "AUTO";
+    if (kind === "choice") return words(v);
+    return String(v);
+}
+// what one value means, or ""
+function about(hid, v) {
+    var a = help(hid).about;
+    return a && a[String(v)] !== undefined ? a[String(v)] : "";
+}
+// The value one ←/→ press (dir -1/+1) gives; undefined where arrows do nothing. The panel uses this
+// both to change a value and to show what the next press will do, so the preview can't drift.
+function nextValue(row, v, dir) {
+    if (row.kind === "bool") return !v;
+    if (row.kind === "choice") {
+        var i = row.choices.indexOf(v);
+        return row.choices[(i + dir + row.choices.length) % row.choices.length];
+    }
+    if (row.kind === "number") return Math.round(Math.max(row.min, Math.min(row.max, v + dir * row.step)) * 1000) / 1000;
+    return undefined;
+}
