@@ -113,6 +113,18 @@ test("window layout, strip order and focus ages", () => {
     assert.deepEqual([0, 3, 42, 720, 7300, -1].map(niri.ageText), ["now", "now", "42s", "12m", "2h", ""]);
 });
 
+test("column band: a stacked tile's spot from sizes alone", () => {
+    const t = (id, row, h, focused) => ({ id, app_id: "x", workspace_id: 1, is_focused: !!focused, layout: { pos_in_scrolling_layout: [1, row], tile_size: [800, h] } });
+    let s = niri.reduce(niri.emptyState(), { WindowsChanged: { windows: [t(1, 1, 300), t(2, 2, 500, true), t(3, 1, 1000)] } });
+    s.windows.find(w => w.id === 3).layout.col = 2;
+    // 1000 tall area from y 40: gaps (1000 - 800) / 3
+    const b = niri.columnBand(s, s.windows.find(w => w.id === 2), 40, 1000);
+    assert.equal(Math.round(b.y * 3), Math.round((40 + 200 / 3 + 300 + 200 / 3) * 3));
+    assert.equal(b.h, 500);
+    assert.equal(niri.columnBand(s, s.windows.find(w => w.id === 3), 40, 1000), null);   // lone tile
+    assert.equal(niri.columnBand(s, s.windows.find(w => w.id === 2), 40, 600), null);    // tabbed: overlap
+});
+
 test("unknown events and junk are ignored", () => {
     const s = niri.reduce(niri.emptyState(), wsEvent);
     assert.equal(niri.reduce(s, { SomeFutureEvent: { x: 1 } }), s);
@@ -456,6 +468,16 @@ test("calendar: reader output is checked and trimmed", () => {
     assert.equal(r.events[1].summary, "B late");             // newlines flattened
     assert.equal(r.events[1].start, 200000);                 // seconds -> ms
 });
+test("calendar: countdown to the next timed event", () => {
+    const M = 60000, ev = [{ start: 0, end: 86400000, allDay: true }, { start: 100 * M, end: 160 * M, allDay: false }, { start: 9000 * M, end: 9100 * M, allDay: false }];
+    assert.equal(cal.next(ev, 75 * M).label, "IN 25M");
+    assert.equal(cal.next(ev, 75 * M).soon, 1 - 25 / 60);
+    assert.equal(cal.next(ev, -25 * M).label, "IN 2H 05M");
+    assert.equal(cal.next(ev, -25 * M).soon, 0);
+    assert.equal(cal.next(ev, 120 * M).label, "NOW // 40M LEFT");
+    assert.equal(cal.next(ev, 200 * M).label, "IN 6D 2H");
+    assert.equal(cal.next(ev, 9200 * M), null);
+});
 test("calendar: busy days, upcoming and labels", () => {
     const D = (y, m, d, h = 0) => new Date(y, m, d, h).getTime();
     const ev = [
@@ -523,6 +545,16 @@ test("instrument preset is the default; bottom line modes round-trip", () => {
         assert.equal(layout.bottomMode(e), m);
     });
     assert.equal(c.screens.targets, true);
+});
+test("workspace label styles; screen choices validate", () => {
+    assert.deepEqual([1, 9, 10, 14, 20, 47, 99].map(layout.cjkNumber), ["一", "九", "十", "十四", "二十", "四十七", "九十九"]);
+    assert.deepEqual(layout.SCREEN_CHOICES.wsLabels.map(st => layout.wsLabel(st, "Work", 3)),
+        ["Work // 03", "03", "三号区", "第三区画", "Work // 三区"]);
+    assert.equal(layout.wsLabel("name", "", 12), "Sector // 12");
+    const warns = [];
+    const s = layout.validateScreens({ wsLabels: "japanese", frame: "spiral" }, w => warns.push(w));
+    assert.deepEqual([s.wsLabels, s.frame], ["japanese", "none"]);
+    assert.equal(warns.length, 1);
 });
 test("frame preset matches the old frame", () => {
     const p = layout.profileFor({ preset: "frame", monitors: {} }, "DP-2");

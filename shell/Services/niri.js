@@ -162,6 +162,20 @@ function stripOf(state, wsId) {
         .sort(function (a, b) { return a.layout.col - b.layout.col || a.layout.row - b.layout.row; });
 }
 
+// Where a tiled window sits in its column when niri gives sizes but no positions (26.04 and older):
+// its tiles fill the working area [top, top+height) with equal gaps, so the gap follows from the
+// sizes. null for a lone tile or a tabbed column (tiles overlap), where the column is the answer.
+function columnBand(state, win, top, height) {
+    if (!win || win.isFloating || !win.layout.h) return null;
+    var col = stripOf(state, win.workspaceId).filter(function (w) { return w.layout.col === win.layout.col; });
+    if (col.length < 2) return null;
+    var sum = col.reduce(function (n, w) { return n + w.layout.h; }, 0), gap = (height - sum) / (col.length + 1);
+    if (gap < 0) return null;
+    var y = top + gap;
+    for (var i = 0; i < col.length && col[i].id !== win.id; i++) y += col[i].layout.h + gap;
+    return { y: y, h: win.layout.h };
+}
+
 // Seconds since a window was last focused: the newest stamp counts as `newestAgo` seconds ago
 // (niri's clock is monotonic and QML has none, so ages are relative to the most recent focus).
 function focusAge(state, win, newestAgo) {

@@ -28,10 +28,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     // niri's positions are relative to the output; the fallback box keeps clear of the shell's edges
-    function reserved(which) {
-        const e = frame.edges[which];
-        return e.style === "none" || e.autohide === "hover" ? 0 : e.size + (e.style === "floating" || e.style === "islands" ? e.margin : 0);
-    }
+    function reserved(which) { return frame.reserved(which); }
 
     readonly property var ws: Compositor.activeWorkspace(frame.output)
     readonly property var wins: ws ? Compositor.niriState.windows.filter(w => w.workspaceId === ws.id && w.layout.onScreen) : []
@@ -40,9 +37,17 @@ PanelWindow {
     // spot, the brackets frame the working area instead and the veil stays off.
     readonly property var focusedAny: ws ? Compositor.niriState.windows.find(w => w.workspaceId === ws.id && w.isFocused) || null : null
     readonly property bool placed: !!focused
-    readonly property var box: placed ? focused.layout
-        : focusedAny ? { x: reserved("left") + 8, y: reserved("top") + 8, w: width - reserved("left") - reserved("right") - 16, h: height - reserved("top") - reserved("bottom") - 16 }
-        : null
+    // more than one tile in the focused column: the tag then says which (col.row)
+    readonly property bool stacked: !!focusedAny && !focusedAny.isFloating && Compositor.niriState.windows.some(w => w.id !== focusedAny.id && w.workspaceId === focusedAny.workspaceId && !w.isFloating && w.layout.col === focusedAny.layout.col)
+    // tiled on 26.04: the working area, narrowed to the focused tile's band when its column is stacked
+    readonly property var box: {
+        if (placed) return focused.layout;
+        if (!focusedAny) return null;
+        const top = reserved("top"), h = height - top - reserved("bottom");
+        const band = Compositor.columnBand(focusedAny, top, h);
+        const x = reserved("left") + 8, w = width - reserved("left") - reserved("right") - 16;
+        return band ? { x: x, y: band.y, w: w, h: band.h } : { x: x, y: top + 8, w: w, h: h - 16 };
+    }
     readonly property var alerted: {
         const apps = Notifs.popups.map(n => String(n.appName || "").toLowerCase()).filter(a => a);
         return wins.filter(w => apps.some(a => String(w.appId).toLowerCase().includes(a) || a.includes(String(w.appId).toLowerCase().split(".").pop())));
@@ -102,7 +107,7 @@ PanelWindow {
         // focus change: the brackets close in from wide, like a lock-on
         property real squeeze: 0
         NumberAnimation on squeeze { id: lockOn; running: false; from: 18; to: 0; duration: Theme.dur(Theme.tSlow); easing.type: Easing.OutCubic }
-        Connections { target: Compositor; function onNiriStateChanged() { if (root.focusedAny && root.focusedAny.id !== target.lastId) { target.lastId = root.focusedAny.id; lockOn.restart(); tag.opacity = 1; tagHold.restart(); } } }
+        Connections { target: Compositor; function onNiriStateChanged() { if (root.focusedAny && root.focusedAny.id !== target.lastId) { target.lastId = root.focusedAny.id; lockOn.restart(); } } }
         property var lastId: null
 
         Repeater {
@@ -121,18 +126,15 @@ PanelWindow {
             }
         }
 
-        // tag on the top edge, shown on a focus change and then gone, so it never sits on content for long
-        Timer { id: tagHold; interval: 1800; onTriggered: tag.opacity = 0 }
+        // name plate on the top edge, kept clear of the top bar; fullscreen windows cover it (top layer)
         Row {
             id: tag
             x: target.pad + 30
-            y: target.pad - height / 2
+            y: Math.max(target.pad - height / 2, root.reserved("top") - target.y)
             height: 22
-            opacity: 0
-            Behavior on opacity { NumberAnimation { duration: Theme.dur(tag.opacity > 0.5 ? Theme.tSlow : Theme.tFast) } }
             Rectangle {
                 width: idx.implicitWidth + 14; height: parent.height; color: Theme.main
-                MText { id: idx; anchors.centerIn: parent; text: root.ws && root.focusedAny ? String(root.ws.idx).padStart(2, "0") + "·" + (root.focusedAny.isFloating ? "F" : root.focusedAny.layout.col) : ""; font.family: Theme.micro; font.pixelSize: 11; color: Theme.bg }
+                MText { id: idx; anchors.centerIn: parent; text: root.ws && root.focusedAny ? String(root.ws.idx).padStart(2, "0") + "·" + (root.focusedAny.isFloating ? "F" : root.focusedAny.layout.col + (root.stacked ? "." + root.focusedAny.layout.row : "")) : ""; font.family: Theme.micro; font.pixelSize: 11; color: Theme.bg }
             }
             Rectangle {
                 width: app.implicitWidth + 16; height: parent.height; color: Theme.ink

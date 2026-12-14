@@ -50,7 +50,7 @@ function frameEdges() {
 // "frame" is exactly the look from before layouts existed.
 var PRESETS = {
     instrument: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
-        top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip"], end: ["tray", "notifications", { id: "clock", format: "", seconds: true }] }),
+        top: edge("bar", 40, { start: [{ id: "workspaceName", size: 13 }, "strip"], end: ["tray", "notifications", "settings", { id: "clock", format: "", seconds: true }] }),
         bottom: edge("bar", 22, { start: ["media"], end: ["readout"] }),
         left: none(), right: none() } },
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
@@ -78,7 +78,35 @@ function timingDefaults() {
 }
 function screenDefaults() {
     return { notifications: { corner: "topRight", max: 5 }, osd: { position: "bottom" }, hud: true, breaking: true,
-             monitor: "focused", targets: true, veil: true, rail: true };
+             monitor: "focused", targets: true, veil: true, rail: true,
+             wsLabels: "name", frame: "none" };
+}
+
+// Settings that pick one of a fixed list (first entry = default)
+var SCREEN_CHOICES = {
+    wsLabels: ["name", "number", "chinese", "japanese", "marathon"],
+    frame: ["none", "corners", "ticks", "outline", "crosshair", "letterbox"]
+};
+
+// 1..99 in CJK numerals: 3 -> 三, 10 -> 十, 14 -> 十四, 20 -> 二十, 47 -> 四十七
+function cjkNumber(n) {
+    var d = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    n = Math.floor(n);
+    if (n <= 0 || n > 99) return String(n);
+    if (n < 10) return d[n];
+    return (n >= 20 ? d[Math.floor(n / 10)] : "") + "十" + d[n % 10];
+}
+
+// A workspace's label in the chosen style: "WORK // 03", "03", "三号区", "第三区画", "WORK // 三区"
+function wsLabel(style, name, idx) {
+    var nr = String(idx).padStart(2, "0"), k = cjkNumber(idx), word = name || "Sector";
+    switch (style) {
+    case "number": return nr;
+    case "chinese": return k + "号区";
+    case "japanese": return "第" + k + "区画";
+    case "marathon": return word + " // " + k + "区";
+    default: return word + " // " + nr;
+    }
 }
 
 function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
@@ -208,6 +236,10 @@ function validateScreens(raw, warn) {
     ["hud", "breaking", "targets", "veil", "rail"].forEach(function (k) {
         if (raw[k] === undefined) return;
         if (typeof raw[k] === "boolean") s[k] = raw[k]; else warn("screens." + k + " must be true or false");
+    });
+    Object.keys(SCREEN_CHOICES).forEach(function (k) {
+        if (raw[k] === undefined) return;
+        if (SCREEN_CHOICES[k].indexOf(raw[k]) >= 0) s[k] = raw[k]; else warn("screens." + k + " must be " + SCREEN_CHOICES[k].join(", "));
     });
     if (raw.monitor !== undefined) { if (str(raw.monitor, 64)) s.monitor = raw.monitor; else warn("screens.monitor must be focused, primary or a monitor name"); }
     return s;

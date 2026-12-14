@@ -191,7 +191,7 @@ PanelWindow {
                 }
                 MText {
                     x: orbitItem.px + 18; y: orbitItem.py - implicitHeight / 2
-                    raw: String(orbitItem.modelData.idx).padStart(2, "0") + " " + (orbitItem.modelData.name || "SECTOR").toUpperCase()
+                    raw: Config.wsLabel(orbitItem.modelData.name, orbitItem.modelData.idx).toUpperCase()
                         + " (" + Compositor.windowsFor(orbitItem.modelData.id).length + ")"
                     maxLength: 40
                     font.family: Theme.micro
@@ -242,7 +242,7 @@ PanelWindow {
         Headline { text: "System"; font.pixelSize: 22 }
         ScrambleText {
             id: wsName
-            target: root.ws ? (root.ws.name || "Sector " + root.ws.idx).toUpperCase() + " (" + root.windows.length + ")" : "NO SECTOR"
+            target: root.ws ? Config.wsLabel(root.ws.name, root.ws.idx).toUpperCase() + " (" + root.windows.length + ")" : "NO SECTOR"
             maxLength: 40
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 46
             font.variableAxes: ({ "wdth": 125 })

@@ -60,6 +60,8 @@ var SCHEMA = {
         voice:          { kind: "choice", def: "terse", choices: ["terse", "plain", "verbose"], label: "Voice" }
     },
     launcher: {
+        // flood is the original full-screen one; the others leave the desktop in view
+        style:          { kind: "choice", def: "palette", choices: ["palette", "drop", "column", "flood"], label: "Look" },
         emoji:          { kind: "bool", def: true, label: "Emoji mode ( : )" },
         windows:        { kind: "bool", def: true, label: "Windows mode ( > )" }
     },

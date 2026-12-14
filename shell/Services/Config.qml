@@ -37,8 +37,13 @@ Singleton {
     readonly property var timings: fileConfig.timings || LayoutJs.timingDefaults()
     readonly property var screens: fileConfig.screens || LayoutJs.screenDefaults()
     readonly property var presets: LayoutJs.PRESET_NAMES
+    readonly property var screenChoices: LayoutJs.SCREEN_CHOICES
     // the full profile (edges, sidebar, dock) one monitor uses
     function profileFor(output) { return LayoutJs.profileFor(layout, output); }
+    function wsLabel(name, idx) { return LayoutJs.wsLabel(screens.wsLabels, name, idx); }
+    // one glyph for a workspace square: "" (plain square), "3" or "三"
+    function wsShort(idx) { return screens.wsLabels === "name" ? "" : screens.wsLabels === "number" ? String(idx) : LayoutJs.cjkNumber(idx); }
+    readonly property bool wsKanji: ["chinese", "japanese", "marathon"].indexOf(screens.wsLabels) >= 0
     readonly property var colors: fileConfig.colors || ConfigJs.defaults().colors
     readonly property string colorSource: sourceOverride || colors.source
     // ~ means the home folder; the path only ever becomes an image source, never a command

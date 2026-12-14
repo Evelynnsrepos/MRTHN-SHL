@@ -122,6 +122,27 @@ PanelWindow {
                     spacing: 2
                     Roll { value: Qt.formatTime(clock.date, "HH:mm"); family: Theme.headline; weight: Font.Black; pixelSize: 64; duration: 700 }
                     MText { text: "YR " + Qt.formatDate(clock.date, "yyyy // MM.dd // dddd").toUpperCase(); font.family: Theme.micro; color: Theme.main }
+                    // ── up next: countdown to the next timed event; the bar fills over its last hour ──
+                    Item {
+                        id: upNext
+                        readonly property var n: Config.calendar ? CalJs.next(Calendar.events, clock.date.getTime()) : null
+                        visible: !!n
+                        Layout.preferredWidth: 250; Layout.preferredHeight: 46; Layout.topMargin: 6
+                        Rectangle { width: 3; height: parent.height; color: upNext.n ? (upNext.n.event.color || Theme.accent) : Theme.accent }
+                        MText {
+                            x: 10; y: 2
+                            text: upNext.n ? upNext.n.label : ""
+                            font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 18
+                            color: upNext.n && upNext.n.soon >= 1 ? Theme.alarm : Theme.main
+                        }
+                        MText {
+                            x: 10; y: 24; width: parent.width - 10
+                            raw: upNext.n ? upNext.n.event.summary || "UNTITLED" : ""; maxLength: 120
+                            elide: Text.ElideRight; color: Theme.ink
+                        }
+                        Rectangle { x: 10; y: parent.height - 2; width: parent.width - 10; height: 2; color: Qt.alpha(Theme.main, 0.2) }
+                        Rectangle { x: 10; y: parent.height - 2; width: (parent.width - 10) * (upNext.n ? upNext.n.soon : 0); height: 2; color: Theme.main }
+                    }
                     Item { Layout.preferredHeight: 8 }
                     Grid {
                         id: cal
@@ -191,16 +212,18 @@ PanelWindow {
                         }
                     }
                     // ── next events ──
-                    Item { Layout.preferredHeight: 6; visible: Config.calendar }
+                    Item { Layout.preferredHeight: 6 }
                     MText {
-                        visible: Config.calendar
-                        text: "NEXT // " + (Calendar.error ? "NO SIGNAL" : Calendar.updated === 0 ? "SCANNING" : Calendar.events.length ? "CALENDAR" : "CLEAR")
-                        font.family: Theme.micro; color: Calendar.error ? Theme.alarm : Theme.main
+                        text: "NEXT // " + (!Config.calendar ? "NOT LINKED" : Calendar.error ? "NO SIGNAL" : Calendar.updated === 0 ? "SCANNING" : Calendar.events.length ? "CALENDAR" : "CLEAR")
+                        font.family: Theme.micro; color: Config.calendar && Calendar.error ? Theme.alarm : Theme.main
                     }
+                    // how to get events in: off in settings, or no Google account in GNOME Online Accounts yet
                     MText {
-                        visible: Config.calendar && Calendar.error !== ""
+                        visible: !Config.calendar || Calendar.error !== ""
                         Layout.preferredWidth: 240
-                        raw: Calendar.error.toUpperCase(); maxLength: 120
+                        raw: !Config.calendar ? "TURN ON SETTINGS › LOOK › CALENDAR EVENTS. GOOGLE SIGNS IN THROUGH GNOME ONLINE ACCOUNTS."
+                            : Calendar.error.toUpperCase() + (/evolution|not found|not running/i.test(Calendar.error) ? ". ADD GOOGLE IN GNOME ONLINE ACCOUNTS." : "")
+                        maxLength: 200
                         wrapMode: Text.Wrap; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.6)
                     }
                     Repeater {

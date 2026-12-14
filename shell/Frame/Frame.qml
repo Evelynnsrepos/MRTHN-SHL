@@ -5,7 +5,8 @@ import qs.Services
 
 // Everything one monitor shows around its windows, from the layout in config.json: four edges
 // (band, bar, floating bar, islands or nothing), the sidebar, the dock and the workspace-switch HUD.
-// The marks on your windows (Targets) and the overview rail (Rail) live here too.
+// The marks on your windows (Targets), the marks around the screen (ScreenFrame) and the overview
+// rail (Rail) live here too.
 // The "frame" preset is the original Marathon frame: four bands, corner squares, no bar.
 Scope {
     id: root
@@ -24,7 +25,7 @@ Scope {
 
     readonly property var workspaces: Compositor.workspacesFor(output)
     readonly property var activeWs: workspaces.find(w => w.isActive) || null
-    readonly property string wsName: activeWs ? (activeWs.name || "Sector") + " // " + String(activeWs.idx).padStart(2, "0") : ""
+    readonly property string wsName: activeWs ? Config.wsLabel(activeWs.name, activeWs.idx) : ""
     signal wsChanged()
     signal perfTick()                    // perf test: every animated widget replays
     onWsNameChanged: { wsChanged(); hud.flash(); }
@@ -38,7 +39,14 @@ Scope {
     Dock { frame: root }
     Hud { id: hud; frame: root }
     Desktop { frame: root }
+    // what each edge keeps for itself, so marks over the desktop stay clear of the bars
+    function reserved(which) {
+        const e = edges[which];
+        return e.style === "none" || e.autohide === "hover" ? 0 : e.size + (e.style === "floating" || e.style === "islands" ? e.margin : 0);
+    }
+
     Targets { frame: root }
+    ScreenFrame { frame: root }
     Rail { frame: root }
 
     function toggleSidebar() { sidebar.toggle(); }

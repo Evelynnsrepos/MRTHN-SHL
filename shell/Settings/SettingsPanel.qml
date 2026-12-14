@@ -134,7 +134,9 @@ PanelWindow {
         { label: "Breaking band", kind: "bool", get: () => Config.screens.breaking, set: v => screenSet(["breaking"], v) },
         { label: "Focus brackets", kind: "bool", get: () => Config.screens.targets, set: v => screenSet(["targets"], v) },
         { label: "Halftone on others", kind: "bool", get: () => Config.screens.veil, set: v => screenSet(["veil"], v) },
-        { label: "Rail in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) }
+        { label: "Rail in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) },
+        { label: "Workspace labels", kind: "choice", choices: Config.screenChoices.wsLabels, get: () => Config.screens.wsLabels, set: v => screenSet(["wsLabels"], v) },
+        { label: "Screen frame", kind: "choice", choices: Config.screenChoices.frame, get: () => Config.screens.frame, set: v => screenSet(["frame"], v) }
     ]
 
     readonly property var lookRows: [

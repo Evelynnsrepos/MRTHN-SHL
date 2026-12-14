@@ -50,6 +50,7 @@ Singleton {
     onNewestStampChanged: newestAt = Date.now()
     Timer { interval: 5000; repeat: true; running: root.kind === "niri"; onTriggered: root.now = Date.now() }
     function focusAge(win) { return NiriJs.focusAge(niriState, win, Math.max(0, now - newestAt) / 1000); }
+    function columnBand(win, top, height) { return kind === "niri" ? NiriJs.columnBand(niriState, win, top, height) : null; }
 
     // The active workspace on a monitor, and its tiled windows in strip order (niri only).
     function activeWorkspace(output) { return niriState.workspaces.find(w => w.output === output && w.isActive) || null; }

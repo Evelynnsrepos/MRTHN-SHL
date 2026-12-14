@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.Theme
 import qs.Services
 import qs.Effects
+import qs.Components
 
 // One screen edge from the layout: start/center/end widget slots in one of four styles.
 //   band     the Marathon frame: a black band flush to the edge, hairline on the inside
@@ -11,6 +12,9 @@ import qs.Effects
 //   floating a bar held off the edge by `margin`, with an outline
 //   islands  transparent; each non-empty slot is its own floating pill
 // autohide "hover": a 2 px strip that opens while the pointer is on it.
+// When a horizontal edge is too narrow for its widgets (a portrait monitor), the ones that don't fit
+// go behind a ⋯ chip that opens them in a menu, from the wider side first: the end slot's from the
+// left (its last one, the clock, stays), the start slot's from the right (its first one stays), then the centre.
 PanelWindow {
     id: root
     required property var frame
@@ -83,9 +87,91 @@ PanelWindow {
             anchors.topMargin: root.vertical ? (root.band ? root.frame.top + 14 : 10) : 0
             anchors.bottomMargin: root.vertical ? (root.band ? root.frame.bottom + 14 : 10) : 0
 
-            Slot { name: "start" }
-            Slot { name: "center" }
-            Slot { name: "end" }
+            Slot { id: startSlot; name: "start" }
+            Slot { id: centerSlot; name: "center" }
+            Slot { id: endSlot; name: "end" }
+            onWidthChanged: Qt.callLater(root.fit)
+
+            // the overflow chip, just before the end slot
+            Rectangle {
+                id: more
+                property bool open: false
+                visible: Object.keys(root.tucked).length > 0
+                width: moreTxt.implicitWidth + 14; height: Math.min(22, root.size - 6)
+                x: (endSlot.visible ? endSlot.x : content.width) - width - 8
+                anchors.verticalCenter: parent.verticalCenter
+                color: open ? Theme.main : "transparent"
+                border.color: Theme.main
+                MText { id: moreTxt; anchors.centerIn: parent; text: "⋯"; font.family: Theme.micro; color: more.open ? Theme.bg : Theme.main }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: more.open = !more.open }
+            }
+        }
+    }
+
+    // which widgets are tucked away: { "end:0": true, … }. Measured from the widgets' own widths,
+    // so hiding one never feeds back into the measurement.
+    property var tucked: ({})
+    function fit() {
+        if (vertical || !visible) { if (Object.keys(tucked).length) tucked = {}; return; }
+        const slots = { start: startSlot, center: centerSlot, end: endSlot };
+        const items = { start: [], center: [], end: [] };
+        for (const nm of ["start", "center", "end"]) {
+            const rep = slots[nm].rep;
+            for (let i = 0; i < rep.count; i++) {
+                const h = rep.itemAt(i);
+                if (h && !(h.item && !h.item.show)) items[nm].push({ key: nm + ":" + i, w: h.implicitWidth + 8 });
+            }
+        }
+        const out = {};
+        const sum = l => l.length ? l.reduce((n, e) => n + e.w, 0) + 24 : 0;
+        // the centre slot sits in the middle, so each side gets half of what it leaves
+        const need = () => { const s = sum(items.start), e = sum(items.end) + (Object.keys(out).length ? 48 : 0), c = sum(items.center);
+                             return c ? 2 * Math.max(s, e) + c : s + e; };
+        const take = (list, fromEnd) => { const e = fromEnd ? list.pop() : list.shift(); out[e.key] = true; };
+        while (need() > content.width) {
+            const s = sum(items.start), e = sum(items.end);
+            // the wider side gives first: the end slot from the left (its last one stays), the start
+            // slot from the right (its first one stays); then the centre
+            if (e >= s && items.end.length > 1) take(items.end, false);
+            else if (items.start.length > 1) take(items.start, true);
+            else if (items.end.length > 1) take(items.end, false);
+            else if (items.center.length) take(items.center, true);
+            else break;
+        }
+        if (JSON.stringify(out) !== JSON.stringify(tucked)) tucked = out;
+        if (!Object.keys(out).length) more.open = false;
+    }
+    onSpecChanged: Qt.callLater(fit)
+
+    PopupWindow {
+        visible: more.open && more.visible
+        onVisibleChanged: if (!visible) more.open = false
+        anchor.item: more
+        anchor.edges: root.which === "bottom" ? Edges.Top : Edges.Bottom
+        anchor.gravity: root.which === "bottom" ? Edges.Top : Edges.Bottom
+        grabFocus: true
+        color: "transparent"
+        implicitWidth: menu.implicitWidth + 24
+        implicitHeight: menu.implicitHeight + 24
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.alpha(Theme.bg, 0.96)
+            border.color: Qt.alpha(Theme.main, 0.5)
+            Rectangle { width: parent.width; height: 2; color: Theme.main; y: root.which === "bottom" ? parent.height - 2 : 0 }
+            Column {
+                id: menu
+                x: 12; y: 12
+                spacing: 10
+                Repeater {
+                    // the tucked widgets again, live, one per row
+                    model: ["start", "center", "end"].reduce((all, nm) => all.concat((root.spec[nm] || []).map((w, i) => ({ key: nm + ":" + i, w: w }))), []).filter(e => root.tucked[e.key])
+                    Item {
+                        required property var modelData
+                        implicitWidth: host.implicitWidth; implicitHeight: Math.max(host.implicitHeight, 24)
+                        WidgetHost { id: host; spec: parent.modelData.w; edge: root; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                }
+            }
         }
     }
 
@@ -93,6 +179,7 @@ PanelWindow {
         id: slot
         required property string name
         readonly property var list: root.spec[name] || []
+        readonly property alias rep: rep
         readonly property bool pill: root.style === "islands"
         readonly property int pad: pill ? 10 : 0
         visible: list.length > 0
@@ -112,8 +199,17 @@ PanelWindow {
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
             Repeater {
+                id: rep
                 model: slot.list
-                WidgetHost { required property var modelData; spec: modelData; edge: root }
+                WidgetHost {
+                    required property var modelData
+                    required property int index
+                    spec: modelData; edge: root
+                    tucked: !!root.tucked[slot.name + ":" + index]
+                    onImplicitWidthChanged: Qt.callLater(root.fit)
+                    onLoaded: Qt.callLater(root.fit)
+                    onVisibleChanged: Qt.callLater(root.fit)
+                }
             }
         }
     }

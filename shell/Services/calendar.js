@@ -42,6 +42,19 @@ function busyDays(events, year, month) {
     return out;
 }
 
+// The dashboard's countdown to the next timed event (all-day ones don't count down):
+// { event, label: "IN 25M" | "IN 2H 05M" | "NOW // 40M LEFT", soon: 0..1 over the last hour }, or null.
+function next(events, now) {
+    var e = events.filter(function (x) { return !x.allDay && x.end > now; })[0];
+    if (!e) return null;
+    var span = function (ms) {
+        var m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60);
+        return h >= 24 ? Math.floor(h / 24) + "D " + (h % 24) + "H" : h ? h + "H " + String(m % 60).padStart(2, "0") + "M" : m + "M";
+    };
+    if (e.start <= now) return { event: e, label: "NOW // " + span(e.end - now) + " LEFT", soon: 1 };
+    return { event: e, label: "IN " + span(e.start - now), soon: Math.max(0, 1 - (e.start - now) / 3600000) };
+}
+
 // "TODAY 17:00", "TUE 09:00", "TUE ALL DAY", "12.24 ALL DAY" (later than a week)
 function when(e, now) {
     var s = new Date(e.start), n = new Date(now);

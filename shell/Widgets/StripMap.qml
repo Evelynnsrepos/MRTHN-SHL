@@ -8,12 +8,13 @@ import "../Services/niri.js" as NiriJs
 // niri's scrolling strip as a live map: one block per column at its real width (scaled), stacked
 // tiles split the block, the focused window filled, and a bracket around what is on screen. Each
 // block shows the app and how long ago it was last focused. Click a block to focus that window.
-// Options: width (max px, default 900). Horizontal edges only; niri only.
+// Options: width (max px, default 900; at most 45% of the edge). Horizontal edges only; niri only.
 WidgetBase {
     id: root
     readonly property var strip: frame ? Compositor.stripFor(output) : []
     show: !vertical && Compositor.kind === "niri"
-    readonly property int maxW: opt("width", 900)
+    // never more than 45% of its edge, so a narrow (portrait) monitor keeps room for the rest
+    readonly property int maxW: Math.min(opt("width", 900), edge ? Math.round(edge.width * 0.45) : 900)
     readonly property int h: Math.max(16, thick - 14)
 
     // columns: [{ col, w, tiles: [win…] }] in strip order

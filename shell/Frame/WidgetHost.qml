@@ -11,7 +11,8 @@ Loader {
     readonly property var opts: typeof spec === "string" ? ({}) : spec
     readonly property string file: LayoutJs.widgetFile(spec)
     asynchronous: false
-    visible: !item || item.show
+    property bool tucked: false          // moved into the edge's overflow menu
+    visible: (!item || item.show) && !tucked
     Component.onCompleted: if (file) setSource(Qt.resolvedUrl("../Widgets/" + file + ".qml"), { host: root })
     onStatusChanged: if (status === Loader.Error) console.warn("[layout] widget", file, "failed to load")
 }

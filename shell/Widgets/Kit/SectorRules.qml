@@ -32,7 +32,7 @@ KitBase {
                 width: col.width
                 spacing: 3
                 MText {
-                    raw: ((ws.modelData.name || "SECTOR") + " // " + String(ws.modelData.idx).padStart(2, "0")).toUpperCase()
+                    raw: Config.wsLabel(ws.modelData.name, ws.modelData.idx).toUpperCase()
                     maxLength: 40
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13
                     color: ws.modelData.isActive ? Theme.main : Theme.ink

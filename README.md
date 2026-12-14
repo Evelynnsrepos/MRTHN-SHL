@@ -293,6 +293,7 @@ Shell keys live in niri, not in the shell. Open the editor with Mod+F2 (or `mrth
 | Mod+F1 | ONI | Mod+F4 | audio mixer |
 | Mod+F5 | Bluetooth + VPN | Mod+F6 | display + idle |
 | Mod+Ctrl+R | record screen | Mod+Ctrl+Shift+R | save replay |
+| Mod+H | hotkey hint (keymap; niri's focus-left stays on Mod+Left) | | |
 
 Night light, keep awake and brightness up/down have actions without default keys; bind them in the editor. Right click opens the matching console on the volume (MIX), Bluetooth (LINKS) and WAKE / NIGHT chips (OPTICS); right click on REC saves the replay.
 
@@ -366,7 +367,8 @@ Each monitor's layout starts from a preset and changes only what you set:
 ```
 
 - Presets: `instrument` (the default: a live map of niri's strip on top, a 22 px line of readings at the bottom, brackets on the focused window, halftone on the others, the full telemetry rail only in the overview), `frame` (four bands, corner squares, no bar), `bar` (top bar + bottom taskbar), `dock` (floating islands + dock), `sidebar` (frame + pinned sidebar), `vertical` (one bar on the left), `none`.
-- On-window marks (`screens.targets`, `screens.veil`) need niri to say where each window is. niri 26.04 does that for floating windows only; niri main (the next release) does it for tiled windows too. Until then the brackets frame the working area while a tiled window has focus, and the halftone stays off.
+- On-window marks (`screens.targets`, `screens.veil`) need niri to say where each window is. niri 26.04 does that for floating windows only; niri main (the next release) does it for tiled windows too. Until then the brackets frame the working area while a tiled window has focus (narrowed to its row when the column holds several windows), and the halftone stays off. The name plate on the brackets stays up; fullscreen windows cover it.
+- A horizontal edge too narrow for its widgets (a portrait monitor) tucks the ones that don't fit behind a ⋯ chip that opens them in a menu; the strip map never takes more than 45% of its edge.
 - `monitors["*"]` applies to every monitor, a monitor's own entry after it.
 - `edges.top|bottom|left|right`: `style` none | band | bar | floating | islands, `size`, `margin`, `opacity` (0–1), `autohide` off | hover, and `start` / `center` / `end` widget lists.
 - Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, strip (niri strip map, `width`), readout (`items`: cpu,gpu,mem,net,vol,mic), spacer (`size`), divider.
@@ -384,8 +386,10 @@ Each monitor's layout starts from a preset and changes only what you set:
 "timings": { "speed": 1, "fast": 130, "base": 240, "slow": 380, "stagger": 55, "glitch": true, "boot": "once",
              "notification": 6000, "osd": 1500, "hud": 900, "breaking": 3200, "autohide": 600 },
 "screens": { "notifications": { "corner": "topRight", "max": 5 }, "osd": { "position": "bottom" }, "hud": true, "breaking": true,
-             "targets": true, "veil": true, "rail": true }
+             "targets": true, "veil": true, "rail": true, "wsLabels": "name", "frame": "none" }
 ```
+
+`wsLabels` is how workspaces are named everywhere: name (`WORK // 03`), number (`03`), chinese (`三号区`), japanese (`第三区画`) or marathon (`WORK // 三区`); the workspace squares then carry the number too. `frame` marks the working area of every monitor, in the gap around your windows: none, corners, ticks (a ruler), outline, crosshair or letterbox (rules with the monitor's name and size).
 
 `speed` scales every animation (2 = twice as fast); fast/base/slow/stagger are the panel motion grammar in ms; `boot` is always | once (per login) | never; the rest are how long each thing stays (ms). `osd.position` is top | bottom | off. `intensity`: `full` is the default; `calm` shortens motion and never flashes or glitches; `off` is reduced motion, where everything snaps to its end state, nothing loops and the boot sequence is skipped.
 
@@ -395,7 +399,9 @@ Each monitor's layout starts from a preset and changes only what you set:
 
 System features each have a section (`idle`, `nightLight`, `brightness`, `gameMode`, `audio`, `bluetooth`, `record`, `weather`, `oni`, `launcher`, `notifs`), all editable on the SYSTEM, SERVICES, CAPTURE and ONI settings pages. On NixOS, recording needs `programs.gpu-screen-recorder.enable = true;` and DDC brightness needs `hardware.i2c.enable = true;` with your user in the `i2c` group. Weather is opt-in because it sends the place name to open-meteo.com. ONI's API key goes in its own file (default `~/.config/mrthn-shl/oni.key`, one line, `chmod 600`); it is passed to curl on stdin, never on the command line or in config.json. Ollama needs no key.
 
-`calendar: true` shows your next four events under the dashboard's month and marks days with events. They come from evolution-data-server, which syncs the accounts you add in GNOME Online Accounts (Google, Nextcloud, Microsoft and others); sign-in and tokens stay with GNOME and its keyring. Open "Online Accounts", add an account with Calendar switched on, and events show up within ten minutes.
+`launcher.style` picks the launcher's look: palette (a box in the upper middle, the default), drop (a sheet under the top bar with results as tiles), column (down the left side) or flood (the original full-screen takeover).
+
+`calendar: true` shows a countdown to your next event under the dashboard's clock (the bar under it fills over the last hour), your next four events under the month and marks days with events. They come from evolution-data-server, which syncs the accounts you add in GNOME Online Accounts (Google, Nextcloud, Microsoft and others); sign-in and tokens stay with GNOME and its keyring. Open "Online Accounts", add an account with Calendar switched on, and events show up within ten minutes.
 
 </details>
 
