@@ -136,29 +136,31 @@ PanelWindow {
             }
             // cables from the ring out to every panel; dotted when the panel has nothing to show
             Repeater {
-                model: [[hMedia, true, !!hMedia.player], [hCal, true, true], [hMsg, true, Notifs.history.length > 0],
-                        [hSys, false, true], [hWifi, false, true], [hBt, false, !!Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled], [hSound, false, true]]
+                // a plain count, so live values never rebuild (and replay) the cables
+                model: 7
                 Cable {
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: [[hMedia, true], [hCal, true], [hMsg, true], [hSys, false], [hWifi, false], [hBt, false], [hSound, false]][index]
+                    readonly property bool busy: index === 0 ? !!hMedia.player : index === 2 ? Notifs.history.length > 0
+                                               : index === 5 ? !!Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled : true
                     readonly property point to: hub.port(modelData[0], modelData[1])
                     // leave the ring on the panel's own side, above the reading fan
                     readonly property real raw: Math.atan2(to.y - hub.cy, to.x - hub.cx)
-                    readonly property real a: modelData[1] ? Math.max(Math.PI * 0.72, raw < 0 ? raw + 2 * Math.PI : raw) > Math.PI * 1.3 ? Math.PI * 1.3 : Math.max(Math.PI * 0.72, raw < 0 ? raw + 2 * Math.PI : raw)
-                                                          : Math.max(-Math.PI * 0.3, Math.min(Math.PI * 0.28, raw))
+                    readonly property real a: modelData[1] ? Math.min(Math.PI * 1.3, Math.max(Math.PI * 0.84, raw < 0 ? raw + 2 * Math.PI : raw))
+                                                          : Math.max(-Math.PI * 0.3, Math.min(Math.PI * 0.16, raw))
                     x1: hub.cx + Math.cos(a) * (hub.r + 6); y1: hub.cy + Math.sin(a) * (hub.r + 6)
                     x2: to.x; y2: to.y
-                    color: Theme.main; split: modelData[2] ? 1 : 0
+                    color: Theme.main; split: busy ? 1 : 0
                     Component.onCompleted: play(200 + index * 60, 500)
                 }
             }
             // live readings on a fan of leader lines under the core
             Repeater {
-                model: [{ l: "CPU", v: Sys.cpu, u: "%" }, { l: "MEM", v: Sys.mem, u: "%" }, { l: "GPU", v: Sys.gpu, u: "%" }, { l: "TEMP", v: Sys.temp, u: "°" }]
+                model: 4
                 Item {
                     id: rd
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: [{ l: "CPU", v: Sys.cpu, u: "%" }, { l: "MEM", v: Sys.mem, u: "%" }, { l: "GPU", v: Sys.gpu, u: "%" }, { l: "TEMP", v: Sys.temp, u: "°" }][index]
                     readonly property real tx: hub.cx + (index - 1.5) * hub.reach
                     readonly property real ty: hub.cy + hub.r + (index === 0 || index === 3 ? 40 : 80)
                     readonly property real a: Math.atan2(ty - hub.cy, tx - hub.cx)
