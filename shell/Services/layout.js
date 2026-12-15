@@ -7,6 +7,10 @@ var STYLES = ["none", "band", "bar", "floating", "islands"];
 var AUTOHIDE = ["off", "hover"];
 var SIDEBAR_MODES = ["off", "pinned", "slide"];
 var DOCK_MODES = ["off", "always", "autohide"];
+// dock looks: the cell drawn behind each icon, the running marker, where it sits along its edge, hover motion
+var DOCK_CELLS = ["box", "ticks", "plate", "ring", "bare"];
+var DOCK_MARKS = ["bar", "dot", "tick", "count"];
+var DOCK_HOVER = ["none", "grow", "lift"];
 var SLOTS = ["start", "center", "end"];
 var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "frame", "bar", "dock", "sidebar", "vertical", "none"];
 // How an edge is drawn on top of its style: plain, or one of the bar looks (Frame/Edge.qml)
@@ -38,7 +42,8 @@ function edge(style, size, slots) {
 function none() { return edge("none", 0); }
 function looked(e, look) { e.look = look; return e; }
 var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"] };
-var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true };
+var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true,
+                 look: "plain", cell: "box", marker: "bar", align: "center", hover: "none", start: [], end: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function frameEdges() {
     return {
@@ -205,6 +210,9 @@ function dockPatch(raw, warn) {
     if (raw.iconSize !== undefined) { if (num(raw.iconSize, 16, 128)) d.iconSize = Math.round(raw.iconSize); else warn("dock.iconSize must be 16-128"); }
     if (raw.running !== undefined) { if (typeof raw.running === "boolean") d.running = raw.running; else warn("dock.running must be true or false"); }
     if (raw.launcher !== undefined) { if (typeof raw.launcher === "boolean") d.launcher = raw.launcher; else warn("dock.launcher must be true or false"); }
+    function pick(key, list) { if (raw[key] !== undefined) { if (list.indexOf(raw[key]) >= 0) d[key] = raw[key]; else warn("dock." + key + " must be one of " + list.join(", ")); } }
+    pick("look", LOOKS); pick("cell", DOCK_CELLS); pick("marker", DOCK_MARKS); pick("align", SLOTS); pick("hover", DOCK_HOVER);
+    ["start", "end"].forEach(function (k) { if (raw[k] !== undefined) { var l = widgetList(raw[k], "dock." + k, warn, 12); if (l) d[k] = l; } });
     if (raw.pinned !== undefined) {
         if (!Array.isArray(raw.pinned)) warn("dock.pinned must be a list of app ids");
         else d.pinned = raw.pinned.filter(function (a) { var ok = str(a, 200); if (!ok) warn("dock.pinned: '" + short(a) + "' is not an app id"); return ok; }).slice(0, 40);

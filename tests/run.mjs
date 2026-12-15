@@ -695,6 +695,17 @@ test("bad layout values fall back with warnings", () => {
     assert.equal(r.config.screens.hud, false);
     assert.ok(r.warnings.length >= 9, r.warnings.join("|"));
 });
+test("dock looks mix and match, bad ones fall back", () => {
+    const r = config.parse(JSON.stringify({ layout: { monitors: { "*": { dock: { mode: "always", look: "console", cell: "ticks", marker: "blink",
+        align: "end", hover: "grow", start: ["clock", "rm -rf"], end: [{ id: "workspaces", look: "ring" }] } } } } }));
+    const d = layout.profileFor(r.config.layout, "DP-2").dock;
+    assert.equal(d.look, "console"); assert.equal(d.cell, "ticks"); assert.equal(d.align, "end"); assert.equal(d.hover, "grow");
+    assert.equal(d.marker, "bar");
+    assert.deepEqual(d.start, ["clock"]);
+    assert.deepEqual(d.end, [{ id: "workspaces", look: "ring" }]);
+    assert.deepEqual(d.pinned, layout.PRESETS.instrument.dock.pinned);
+    assert.ok(r.warnings.some(w => /dock.marker/.test(w)) && r.warnings.some(w => /rm -rf/.test(w)), r.warnings.join("|"));
+});
 test("settings round trip keeps layout", () => {
     const c = config.parse("{}").config;
     const r = config.withChanges(c, { layout: { preset: "dock", monitors: { "DP-2": { preset: "none" } } } });

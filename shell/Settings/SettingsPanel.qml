@@ -133,7 +133,14 @@ PanelWindow {
         { hid: "dock.iconSize", group: "Dock", label: "Icon size", kind: "number", min: 16, max: 128, step: 2, get: () => prof.dock.iconSize, set: v => secSet("dock", "iconSize", v) },
         { hid: "dock.running", group: "Dock", label: "Running apps", kind: "bool", get: () => prof.dock.running, set: v => secSet("dock", "running", v) },
         { hid: "dock.launcher", group: "Dock", label: "Launcher button", kind: "bool", get: () => prof.dock.launcher, set: v => secSet("dock", "launcher", v) },
-        { hid: "dock.pinned", group: "Dock", label: "Pinned apps", kind: "text", get: () => prof.dock.pinned.join(", "), set: v => secSet("dock", "pinned", v.split(",").map(x => x.trim()).filter(x => x)) }
+        { hid: "dock.pinned", group: "Dock", label: "Pinned apps", kind: "text", get: () => prof.dock.pinned.join(", "), set: v => secSet("dock", "pinned", v.split(",").map(x => x.trim()).filter(x => x)) },
+        { hid: "dock.align", group: "Dock // Look", label: "Position", kind: "choice", choices: LayoutJs.SLOTS, get: () => prof.dock.align, set: v => secSet("dock", "align", v) },
+        { hid: "dock.look", group: "Dock // Look", label: "Look", kind: "choice", choices: LayoutJs.LOOKS, get: () => prof.dock.look, set: v => secSet("dock", "look", v) },
+        { hid: "dock.cell", group: "Dock // Look", label: "Icon cells", kind: "choice", choices: LayoutJs.DOCK_CELLS, get: () => prof.dock.cell, set: v => secSet("dock", "cell", v) },
+        { hid: "dock.marker", group: "Dock // Look", label: "Open marker", kind: "choice", choices: LayoutJs.DOCK_MARKS, get: () => prof.dock.marker, set: v => secSet("dock", "marker", v) },
+        { hid: "dock.hover", group: "Dock // Look", label: "Hover", kind: "choice", choices: LayoutJs.DOCK_HOVER, get: () => prof.dock.hover, set: v => secSet("dock", "hover", v) },
+        { hid: "dock.start", group: "Dock // Widgets", label: "Before icons", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.dock.start, set: v => secSet("dock", "start", v) },
+        { hid: "dock.end", group: "Dock // Widgets", label: "After icons", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.dock.end, set: v => secSet("dock", "end", v) }
     ]
     readonly property var deskRows: [
         monitorRow,
