@@ -125,10 +125,17 @@ PanelWindow {
             const fw = Compositor.allWindows.find(w => w.isFocused);
             if (fw && fw.workspaceId !== null) { selWin = fw.id; selWs = fw.workspaceId; }
             else selectWs(allWs.find(w => w.isFocused) || allWs[0], 0);
-            anim.to = 1; anim.duration = Theme.dur(420); anim.restart();
-            title.play(); keys.forceActiveFocus();
+            keys.forceActiveFocus();
+            shots.take();                     // reveal() runs once the screens are captured
         } else { dragWin = null; anim.to = 0; anim.duration = Theme.dur(200); anim.restart(); }
     }
+    function reveal() {
+        if (!open || anim.to === 1) return;
+        anim.to = 1; anim.duration = Theme.dur(420); anim.restart();
+        title.play(); openFlash.flash();
+    }
+    // window previews, cut out of a capture of each screen taken just before the board shows
+    Shots { id: shots; onReady: root.reveal() }
     NumberAnimation { id: anim; target: root; property: "draw"; easing.type: Easing.OutCubic }
 
     Rectangle {
@@ -283,8 +290,8 @@ PanelWindow {
                             id: strip
                             x: label.x + label.width + 6; y: 6
                             width: row.width - x - 6; height: row.height - 12
-                            // a full-width window takes half the row; shrink everything when the row overflows
-                            function share(c) { return Math.max(0.1, (c.windows[0].layout.w || mon.geo.width / 2) / mon.geo.width) * width / 2; }
+                            // tiles keep their windows' shape (row height = screen height); shrink all when the row overflows
+                            function share(c) { return Math.max(0.1, (c.windows[0].layout.w || mon.geo.width / 2) / mon.geo.height) * height; }
                             readonly property real natural: row.cols.reduce((a, c) => a + share(c), 0) + 6 * Math.max(0, row.cols.length - 1)
                             readonly property real scale: natural > width ? width / natural : 1
                             // slot the drop lands before, from the pointer's x
@@ -339,12 +346,31 @@ PanelWindow {
                                                 width: colItem.width
                                                 height: (colItem.height - 4 * (colItem.modelData.windows.length - 1)) / colItem.modelData.windows.length
                                                 opacity: root.dragWin && root.dragWin.id === modelData.id ? 0.25 : 1
-                                                color: sel ? Theme.ink : Qt.alpha(Theme.bg, 0.6)
-                                                border.color: modelData.isUrgent ? Theme.alarm : (modelData.isFocused ? Theme.main : (colItem.floating ? Qt.alpha(Theme.palette.yellow, 0.6) : Qt.alpha(Theme.ink, 0.4)))
-                                                border.width: modelData.isFocused ? 2 : 1
+                                                color: Qt.alpha(Theme.bg, 0.6)
                                                 clip: true
+                                                Image {
+                                                    id: shot
+                                                    readonly property bool hasContent: status === Image.Ready
+                                                    anchors { fill: parent; margins: 1 }
+                                                    source: shots.url(tile.modelData.id)
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    verticalAlignment: Image.AlignTop
+                                                }
+                                                // name strip over the picture
+                                                Rectangle {
+                                                    visible: shot.hasContent
+                                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                                    height: 18
+                                                    color: tile.sel ? Theme.ink : Qt.alpha(Theme.bg, 0.8)
+                                                }
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: tile.sel && !shot.hasContent ? Theme.ink : "transparent"
+                                                    border.color: tile.sel ? Theme.palette.yellow : modelData.isUrgent ? Theme.alarm : (modelData.isFocused ? Theme.main : (colItem.floating ? Qt.alpha(Theme.palette.yellow, 0.6) : Qt.alpha(Theme.ink, 0.4)))
+                                                    border.width: tile.sel ? 3 : modelData.isFocused ? 2 : 1
+                                                }
                                                 IconImage {
-                                                    visible: !!tile.entry && tile.height > 30
+                                                    visible: !!tile.entry && tile.height > 30 && !shot.hasContent
                                                     x: 6; y: 6
                                                     implicitSize: Math.min(28, tile.height * 0.35)
                                                     source: tile.entry ? Quickshell.iconPath(tile.entry.icon, true) : ""
@@ -361,7 +387,7 @@ PanelWindow {
                                                 MText {
                                                     x: 6; y: tile.entry && tile.height > 30 ? Math.min(28, tile.height * 0.35) + 10 : 4
                                                     width: parent.width - 12
-                                                    visible: tile.width > 70 && tile.height > 44
+                                                    visible: tile.width > 70 && tile.height > 44 && !shot.hasContent
                                                     raw: tile.modelData.title
                                                     maxLength: 160
                                                     font.pixelSize: 11
@@ -405,13 +431,22 @@ PanelWindow {
         id: ghost
         property string label
         visible: root.dragWin !== null
-        width: 160; height: 44
+        width: ghostShot.hasContent ? 240 : 160
+        height: ghostShot.hasContent ? Math.min(240, 240 * ghostShot.aspect) + 20 : 44
         color: Theme.palette.yellow
+        Image {
+            id: ghostShot
+            readonly property bool hasContent: status === Image.Ready
+            readonly property real aspect: sourceSize.width > 0 ? sourceSize.height / sourceSize.width : 0.6
+            x: 2; y: 2; width: parent.width - 4; height: parent.height - 22
+            source: root.dragWin ? shots.url(root.dragWin.id) : ""
+            fillMode: Image.PreserveAspectFit
+        }
         Drag.active: root.dragWin !== null
         Drag.keys: ["mrthn-window"]
         Drag.hotSpot.x: width / 2; Drag.hotSpot.y: height / 2
         MText {
-            anchors.centerIn: parent
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: ghostShot.hasContent ? 3 : (parent.height - implicitHeight) / 2 }
             width: parent.width - 12
             raw: ghost.label
             maxLength: 40
@@ -442,5 +477,5 @@ PanelWindow {
 
     Cut { id: cut }
     // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
-    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
+    Interstitial { id: openFlash }
 }
