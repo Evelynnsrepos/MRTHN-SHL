@@ -21,6 +21,12 @@
   --arrowpanel-color: {{colors.on_surface.default.hex}} !important;
   --arrowpanel-border-color: {{colors.outline_variant.default.hex}} !important;
   --sidebar-text-color: {{colors.on_surface.default.hex}} !important;
+  /* Zen's own sidebar/toolbar text colors; left unset, Zen picks dark text over the see-through sidebar */
+  --toolbox-textcolor: {{colors.on_surface.default.hex}} !important;
+  --toolbox-textcolor-inactive: {{colors.on_surface.default.hex}} !important;
+  --lwt-text-color: {{colors.on_surface.default.hex}} !important;
+  --lwt-sidebar-text-color: {{colors.on_surface.default.hex}} !important;
+  --toolbarbutton-icon-fill: {{colors.on_surface.default.hex}} !important;
   --lwt-sidebar-background-color: {{colors.surface_dim.default.hex}} !important;
   --newtab-background-color: {{colors.background.default.hex}} !important;
   --focus-outline-color: {{colors.primary.default.hex}} !important;
@@ -29,3 +35,6 @@
 }
 #zen-main-app-wrapper, #navigator-toolbox, hbox#titlebar { background-color: {{colors.background.default.hex}} !important; }
 .tabbrowser-tab[selected] .tab-background { outline: 1px solid {{colors.primary.default.hex}} !important; }
+.tab-text, .zen-current-workspace-indicator-name, toolbarbutton#tabs-newtab-button { color: {{colors.on_surface.default.hex}} !important; }
+.zen-current-workspace-indicator-icon { fill: {{colors.on_surface.default.hex}} !important; }
+.tab-background[selected] { background: {{colors.surface_container_highest.default.hex}} !important; }
