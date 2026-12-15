@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Theme
 import qs.Services
+import qs.Components
 import qs.Widgets.Kit
 import "../Services/layout.js" as LayoutJs
 
@@ -27,13 +28,17 @@ PanelWindow {
     mask: Region { item: editing ? fullArea : null }
     Item { id: fullArea; anchors.fill: parent }
 
-    function save(index, x, y) {
+    // writes into the list this screen shows: its own if it has one, else the ALL SCREENS one, so
+    // moving a widget never forks a second list that later additions in Settings don't reach
+    function save(index, x, y, size) {
         const l = JSON.parse(JSON.stringify(Config.fileConfig.layout));
-        const own = l.monitors[frame.output] || (l.monitors[frame.output] = {});
+        const where = l.monitors[frame.output] && l.monitors[frame.output].desktop !== undefined ? frame.output : "*";
+        const own = l.monitors[where] || (l.monitors[where] = {});
         const d = JSON.parse(JSON.stringify(list));
         const e = typeof d[index] === "string" ? { id: d[index] } : d[index];
         e.x = Math.round(x / width * 1000) / 1000;
         e.y = Math.round(y / height * 1000) / 1000;
+        if (size !== undefined) e.size = Math.round(size * 100) / 100;
         d[index] = e;
         own.desktop = d;
         Config.save({ layout: l });
@@ -46,9 +51,10 @@ PanelWindow {
             required property var modelData
             required property int index
             readonly property var o: typeof modelData === "string" ? ({}) : modelData
-            readonly property real scale0: LayoutJs.clamp(o.size, 0.3, 4, 1)
+            property real live: 0                      // the size while the corner is being dragged
+            readonly property real scale0: live || LayoutJs.clamp(o.size, 0.3, 4, 1)
             x: LayoutJs.clamp(o.x, 0, 1, 0.05 + 0.3 * (index % 3)) * root.width
-            y: LayoutJs.clamp(o.y, 0, 1, 0.1 + 0.3 * Math.floor(index / 3)) * root.height
+            y: LayoutJs.clamp(o.y, 0, 1, 0.1 + 0.3 * (Math.floor(index / 3) % 3)) * root.height
             width: host.item ? host.item.implicitWidth * scale0 : 0
             height: host.item ? host.item.implicitHeight * scale0 : 0
             KitHost {
@@ -70,6 +76,26 @@ PanelWindow {
             DragHandler {
                 enabled: root.editing
                 onActiveChanged: if (!active) root.save(slot.index, slot.x, slot.y)
+            }
+            // resize: drag the corner square; the widget scales from its top left
+            Rectangle {
+                visible: root.editing
+                width: 18; height: 18
+                x: parent.width - width / 2; y: parent.height - height / 2
+                color: Theme.main
+                MText { anchors.centerIn: parent; text: "⤡"; font.pixelSize: 12; color: Theme.bg }
+                DragHandler {
+                    id: grip
+                    target: null
+                    property real from: 1
+                    property real baseW: 1
+                    onActiveChanged: {
+                        if (active) { from = slot.scale0; baseW = Math.max(1, slot.width / slot.scale0); }
+                        else if (slot.live) { root.save(slot.index, slot.x, slot.y, slot.live); slot.live = 0; }
+                    }
+                    onTranslationChanged: if (active) slot.live = Math.max(0.3, Math.min(4, from + translation.x / baseW))
+                }
+                HoverHandler { cursorShape: Qt.SizeFDiagCursor }
             }
         }
     }

@@ -375,7 +375,7 @@ Each monitor's layout starts from a preset and changes only what you set:
 - `sidebar`: `mode` off | pinned | slide, `side` left | right, `width`, `widgets` (field kit below), `look` plain | plate | wire | ruler | console, `card` box | ticks | plate | bare.
 - `dock`: `mode` off | always | autohide, `edge`, `iconSize`, `pinned` (desktop-file ids like `firefox`), `running`, `launcher`. Its looks mix and match like the bars: `look` (the bar looks plain | plate | wire | slant | ruler | console), `cell` box | ticks | plate | ring | bare, `marker` bar | dot | tick | count, `align` start | center | end, `hover` none | grow | lift, and bar widgets in `start` / `end` slots around the icons.
 - `desktop`: field-kit widgets on the wallpaper, under windows, each with `x`, `y` (share of the screen, 0–1), `size` (scale) and `width`. `mrthn-shl ipc desktop edit` lets you drag them; dropping saves.
-- Field kit: `spectrum` (`style` bars | ring | horizon), `orbitClock`, `telemetryFan`, `telemetryArcs` (`show`: "cpu,ram,gpu,temp,disk"), `harness`, `sectorRules`, `wordWall` (`text`), `target` (`source` battery | cpu | ram | volume), `lattice`, `ticker` (`text`), `media`, `notifications` (`count`), `toggles`.
+- Field kit: `spectrum` (`style` bars | ring | horizon), `orbitClock`, `telemetryFan`, `telemetryArcs` (`show`: "cpu,ram,gpu,temp,disk"), `harness`, `sectorRules`, `wordWall` (`text`), `target` (`source` battery | cpu | ram | volume), `lattice`, `ticker` (`text`), `media`, `notifications` (`count`), `toggles`, `weather`, `agenda` (`count`), `graph` (`style` cpu | ram | gpu | net). In desktop edit mode, drag a widget to move it and its corner square to resize it.
 
 </details>
 

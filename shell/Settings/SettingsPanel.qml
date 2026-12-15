@@ -76,7 +76,12 @@ PanelWindow {
                 fRow("oni", "endpoint", v => v || dflt().endpoint + " (DEFAULT)"),
                 fRow("oni", "keyFile"), fRow("oni", "voice")];
     }
-    onPageChanged: { current = 0; mode = ""; flash = ""; }
+    onPageChanged: {
+        current = 0; mode = ""; flash = "";
+        // desktop widgets: a screen with its own list ignores the ALL SCREENS one, so edit that screen's
+        const own = Config.fileConfig.layout.monitors[root.screen ? root.screen.name : ""];
+        if (pages[page] === "Desktop widgets" && own && own.desktop !== undefined) target = root.screen.name;
+    }
 
     // ── layout pages: rows read and write layout.monitors[target] ──
     readonly property var monitors: ["*"].concat(Quickshell.screens.map(s => s.name))
@@ -126,7 +131,7 @@ PanelWindow {
         { hid: "side.width", group: "Sidebar", label: "Width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
         { hid: "side.look", group: "Sidebar // Look", label: "Look", kind: "choice", choices: LayoutJs.SIDEBAR_LOOKS, get: () => prof.sidebar.look, set: v => secSet("sidebar", "look", v) },
         { hid: "side.card", group: "Sidebar // Look", label: "Cards", kind: "choice", choices: LayoutJs.CARD_LOOKS, get: () => prof.sidebar.card, set: v => secSet("sidebar", "card", v) },
-        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
+        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", kit: true, catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
     ]
     readonly property var dockRows: [
         monitorRow,
@@ -146,7 +151,7 @@ PanelWindow {
     ]
     readonly property var deskRows: [
         monitorRow,
-        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
+        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", kit: true, catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
         { hid: "desk.move", group: "Desktop", label: "Move widgets", kind: "bool", get: () => !!panels && panels.desktopEdit, set: v => { if (panels) panels.desktopEdit = v; if (v) open = false; return []; } }
     ]
     function tRow(label, key, min, max, step, group) { return { hid: "timings." + key, group: group, label: label, kind: "number", min: min, max: max, step: step, get: () => Config.timings[key], set: v => timingSet(key, v) }; }
@@ -239,7 +244,7 @@ PanelWindow {
     function listEdit(r, fn) { const l = value(r).slice(); fn(l); write(r, l); }
     function chipName(w) { const lk = LayoutJs.widgetLook(w); return wname(w) + (lk ? " · " + lk.toUpperCase() : ""); }
     // bar widgets take a look of their own over the bar's (mix and match); kit widgets only where they have styles
-    function looksFor(r, w) { return r.catalog === LayoutJs.WIDGETS || !!LayoutJs.KIT_STYLES[LayoutJs.widgetId(w)]; }
+    function looksFor(r, w) { return !r.kit || !!LayoutJs.KIT_STYLES[LayoutJs.widgetId(w)]; }
     function textOk(r, t) {
         if (r.kind === "color" && t !== "" && !PaletteJs.isColor(t)) { flash = "REFUSED // USE #RRGGBB OR #AARRGGBB"; cut.cut(2); return false; }
         return true;
@@ -258,7 +263,7 @@ PanelWindow {
         if (looksFor(r, w)) {
             const cur = LayoutJs.widgetLook(w);
             ["" ].concat(LayoutJs.widgetLooks(w)).forEach(lk => items.push({
-                label: lk ? SetJs.words(lk) : (r.catalog === LayoutJs.WIDGETS ? "THE BAR'S LOOK" : "BARS"), note: lk ? SetJs.about(LayoutJs.widgetId(w) === "workspaces" ? "screens.wsLook" : r.catalog === LayoutJs.WIDGETS ? "layout.look" : "", lk) : (r.catalog === LayoutJs.WIDGETS ? "Follows the look of the bar it sits in." : "The first style."), on: lk === cur,
+                label: lk ? SetJs.words(lk) : (!r.kit ? "THE BAR'S LOOK" : LayoutJs.widgetId(w) === "graph" ? "CPU" : "BARS"), note: lk ? SetJs.about(LayoutJs.widgetId(w) === "workspaces" ? "screens.wsLook" : !r.kit ? "layout.look" : "", lk) : (!r.kit ? "Follows the look of the bar it sits in." : "The first style."), on: lk === cur,
                 act: () => listEdit(r, x => { let s = x[i]; for (let n = 0; n < 12 && LayoutJs.widgetLook(s) !== lk; n++) s = LayoutJs.stepLook(s, 1); x[i] = s; }) }));
         }
         if (i > 0) items.push({ label: "◄ MOVE LEFT", note: "", act: () => listEdit(r, x => { const t = x[i]; x[i] = x[i - 1]; x[i - 1] = t; }) });
@@ -267,7 +272,7 @@ PanelWindow {
         openMenu(item, items, 300);
     }
     function addMenu(item, r) {
-        const kit = r.catalog === LayoutJs.KIT;
+        const kit = !!r.kit;     // a flag: the catalog object is copied on its way through the row, so === never matches
         openMenu(item, Object.keys(r.catalog).map(id => ({ label: wname(id), note: SetJs.widgetAbout(id, kit), act: () => listEdit(r, x => x.push(id)) })), 420);
     }
     function pickWallpaper() {

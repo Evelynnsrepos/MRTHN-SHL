@@ -34,7 +34,8 @@ var WIDGETS = {
 var KIT = {
     spectrum: "Spectrum", orbitClock: "OrbitClock", telemetryFan: "TelemetryFan", telemetryArcs: "TelemetryArcs",
     harness: "Harness", sectorRules: "SectorRules", wordWall: "WordWall", target: "Target", lattice: "Lattice",
-    ticker: "Ticker", media: "MediaCard", notifications: "NotifList", toggles: "Toggles"
+    ticker: "Ticker", media: "MediaCard", notifications: "NotifList", toggles: "Toggles",
+    weather: "WeatherCard", agenda: "Agenda", graph: "Graph"
 };
 
 function edge(style, size, slots) {
@@ -122,7 +123,7 @@ var SCREEN_CHOICES = {
 // Bars mix and match: one widget can take its own look ({ id: "clock", look: "plate" }) over its bar's.
 // The workspace indicator takes the workspace looks, every other widget the bar looks; unset = the bar's.
 // Kit widgets with styles of their own step their `style` the same way (unset = their first style).
-var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"] };          // unset = bars
+var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"], graph: ["ram", "gpu", "net"] };          // unset = bars / cpu
 function lookKey(w) { return KIT_STYLES[widgetId(w)] ? "style" : "look"; }
 function widgetLooks(w) { var id = widgetId(w); return KIT_STYLES[id] || (id === "workspaces" ? SCREEN_CHOICES.wsLook : LOOKS); }
 function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w[lookKey(w)]) < 0 ? "" : w[lookKey(w)]; }

@@ -330,6 +330,8 @@ var KIT_WIDGETS = {
     harness: "Your network links as cables, lit while data flows.", sectorRules: "Each workspace as a bank of lines, one per window.",
     wordWall: "The song or workspace name repeated in tilted rows.", target: "A value inside closing target marks.",
     lattice: "The month as a grid of marks, event days ticked.", ticker: "A running headline band with recent messages under it.",
-    media: "What is playing, big, with cover art.", notifications: "Your recent messages.", toggles: "Quick switches: Wi-Fi, Bluetooth, quiet, mute, mic."
+    media: "What is playing, big, with cover art.", notifications: "Your recent messages.", toggles: "Quick switches: Wi-Fi, Bluetooth, quiet, mute, mic.",
+    weather: "The temperature big, with the next days as bars. Needs weather on.", agenda: "Your next events down a timeline. Needs the calendar on.",
+    graph: "The last minute of CPU, RAM, GPU or download as a trace."
 };
 function widgetAbout(id, kit) { return (kit ? KIT_WIDGETS : BAR_WIDGETS)[id] || ""; }
