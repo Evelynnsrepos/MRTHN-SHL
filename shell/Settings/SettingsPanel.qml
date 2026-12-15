@@ -28,6 +28,7 @@ PanelWindow {
     property bool fresh: false              // the old value is shown but the first key replaces it (like a selected field)
     property string flash: ""
     property int pickIndex: 0
+    property point hoverAt: Qt.point(-1, -1)  // last pointer spot over the picker: arrow keys scroll tiles under a still pointer
     property int page: 0
     property string target: "*"             // which monitor the layout pages edit ("*" = all)
     property int listIndex: 0               // mode "list": cursor in a widget list; == length means "+"
@@ -1212,7 +1213,7 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         // hovering selects, so the color preview follows the pointer too
-                        onPositionChanged: root.pickIndex = tile.index
+                        onPositionChanged: mouse => { const p = mapToItem(null, mouse.x, mouse.y); if (p.x !== root.hoverAt.x || p.y !== root.hoverAt.y) { root.hoverAt = p; root.pickIndex = tile.index; } }
                         onClicked: { if (tile.sel) root.pickWallpaper(); else root.pickIndex = tile.index; }
                     }
                 }
