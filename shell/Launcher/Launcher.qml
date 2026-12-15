@@ -37,7 +37,7 @@ PanelWindow {
     readonly property var selected: results[current] || null
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-    visible: open || flood.level > 0 || look.opacity > 0
+    visible: open || flood.level > 0 || lookLoader.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -381,7 +381,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         visible: !root.floods
-        color: Qt.alpha(Theme.bg, 0.35 * look.opacity)
+        color: Qt.alpha(Theme.bg, 0.35 * lookLoader.opacity)
         MouseArea { anchors.fill: parent; enabled: root.open && !root.floods; onClicked: root.close() }
     }
     // typing lands here; the looks draw the query themselves
@@ -394,7 +394,7 @@ PanelWindow {
         Keys.onPressed: event => root.nav(event)
     }
     Loader {
-        id: look
+        id: lookLoader
         anchors.fill: parent
         opacity: root.open && !root.floods ? 1 : 0
         visible: opacity > 0
