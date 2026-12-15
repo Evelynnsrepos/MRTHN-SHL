@@ -515,6 +515,23 @@ test("calendar: ISO week numbers", () => {
     assert.equal(cal.week(new Date(2027, 0, 1)), 53);     // 2026 has 53 weeks
     assert.equal(cal.week(new Date(2025, 11, 29)), 1);    // Monday of 2026's week 1
 });
+test("calendar: the day line holds today's timed events, placed by start time", () => {
+    const d = (h, m) => new Date(2026, 11, 15, h, m).getTime();
+    const ev = [{ summary: "Stand-up", start: d(10, 30), end: d(11, 0), allDay: false },
+                { summary: "Birthday", start: d(0, 0), end: d(24, 0), allDay: true },
+                { summary: "Raid", start: d(19, 30), end: d(22, 0), allDay: false },
+                { summary: "Tomorrow", start: d(33, 0), end: d(34, 0), allDay: false }];
+    const line = cal.dayLine(ev, d(16, 42));
+    assert.deepEqual(line.map(e => [e.summary, e.time, e.done]), [["Stand-up", "10:30", true], ["Raid", "19:30", false]]);
+    assert.equal(line[0].at, 10.5 / 24);
+});
+test("features: old dashboard style names still load", () => {
+    const c = {}, w = [];
+    feat.validateInto(c, { dashboard: { style: "column" } }, m => w.push(m));
+    assert.equal(c.dashboard.style, "trajectory");
+    assert.deepEqual(w, []);
+});
+
 
 test("calendar: busy days, upcoming and labels", () => {
     const D = (y, m, d, h = 0) => new Date(y, m, d, h).getTime();

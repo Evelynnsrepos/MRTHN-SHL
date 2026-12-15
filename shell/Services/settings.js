@@ -195,7 +195,7 @@ var HELP = {
                               about: { docket: "A giant query over slanted result cards. Desktop stays in view.", reticle: "A targeting ring in the middle, results as targets on it.",
                                        ticket: "A paper manifest down the left side, results as ticket stubs.", band: "One wide color band across the middle, results as tiles.", flood: "The original: color floods the whole screen." } },
     "dashboard.style":      { help: "How the dashboard (Mod+S) looks when it opens.",
-                              about: { board: "Every tile at once over the whole screen, quick switches along the bottom.", column: "A column on the right, your windows stay in view; tabs for messages, calendar, system, network and sound." } },
+                              about: { hub: "A clock core in a turning ring, wired to big panels on both sides; live readings on leader lines under it.", trajectory: "A huge clock and your day as one line across the screen: solid behind you, dotted ahead, events as targets on it.", flood: "The screen floods your main color: a giant black clock, the weekday as a tilted word wall, black plates on top." } },
     "settingsPanel.mode":   { help: "How much of the screen this settings window takes.",
                               about: { full: "The whole screen, dimmed behind.", side: "A panel on the right; your wallpaper and bars stay in view, so changes show as you make them." } },
     "launcher.emoji":       { help: "Type : in the launcher to search emoji.",

@@ -68,6 +68,17 @@ function when(e, now) {
     return label + " " + (e.allDay ? "ALL DAY" : pad(s.getHours()) + ":" + pad(s.getMinutes()));
 }
 
+// The trajectory dashboard's day line: today's timed events as { at: 0..1 of the day, time: "HH:MM",
+// summary, done } in start order (all-day ones have no place on the line).
+function dayLine(events, now) {
+    var n = new Date(now), day0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(), day1 = day0 + 86400000;
+    var pad = function (x) { return (x < 10 ? "0" : "") + x; };
+    return events.filter(function (e) { return !e.allDay && e.start >= day0 && e.start < day1; }).map(function (e) {
+        var s = new Date(e.start);
+        return { at: (e.start - day0) / 86400000, time: pad(s.getHours()) + ":" + pad(s.getMinutes()), summary: e.summary, done: e.end <= now };
+    });
+}
+
 // ISO week number (weeks start on Monday; week 1 holds the year's first Thursday)
 function week(d) {
     var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));

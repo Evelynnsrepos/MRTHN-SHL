@@ -66,7 +66,8 @@ var SCHEMA = {
         windows:        { kind: "bool", def: true, label: "Windows mode ( > )" }
     },
     dashboard: {
-        style:          { kind: "choice", def: "board", choices: ["board", "column"], label: "Dashboard" }
+        style:          { kind: "choice", def: "hub", choices: ["hub", "trajectory", "flood"], label: "Dashboard",
+                          legacy: { board: "hub", column: "trajectory" } }
     },
     settingsPanel: {
         mode:           { kind: "choice", def: "full", choices: ["full", "side"], label: "Settings window" }
@@ -106,7 +107,8 @@ function validateInto(c, raw, warn) {
         for (var k in r) {
             var f = SCHEMA[sec][k];
             if (!f) { warn("unknown setting " + sec + "." + String(k).slice(0, 32)); continue; }
-            if (validValue(f, r[k])) c[sec][k] = f.kind === "text" ? r[k].trim() : r[k];
+            var v = f.legacy && f.legacy.hasOwnProperty(r[k]) ? f.legacy[r[k]] : r[k];     // an old name of a choice
+            if (validValue(f, v)) c[sec][k] = f.kind === "text" ? v.trim() : v;
             else warn(sec + "." + k + " has a bad value, using " + JSON.stringify(f.def));
         }
     });
