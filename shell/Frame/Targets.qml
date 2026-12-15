@@ -38,8 +38,8 @@ PanelWindow {
     readonly property var ws: Compositor.activeWorkspace(frame.output)
     readonly property var wins: ws ? Compositor.niriState.windows.filter(w => w.workspaceId === ws.id && w.layout.onScreen) : []
     readonly property var focused: wins.find(w => w.isFocused) || null
-    // niri 26.04 and older report positions for floating windows only. Without the focused window's
-    // spot, the brackets frame the working area instead and the veil stays off.
+    // niri 26.04 and older report positions for floating windows only: the frame rebuilds tiled
+    // spots from sizes (Frame.tileBox); the veil still needs niri's own.
     readonly property var focusedAny: ws ? Compositor.niriState.windows.find(w => w.workspaceId === ws.id && w.isFocused) || null : null
     readonly property bool placed: !!focused
     // more than one tile in the focused column: the tag then says which (col.row)
@@ -48,6 +48,8 @@ PanelWindow {
     readonly property var box: {
         if (placed) return focused.layout;
         if (!focusedAny) return null;
+        const t = frame.tileBox(focusedAny);
+        if (t) return t;
         const top = reserved("top"), h = height - top - reserved("bottom");
         const band = Compositor.columnBand(focusedAny, top, h);
         const x = reserved("left") + 8, w = width - reserved("left") - reserved("right") - 16;
@@ -64,6 +66,13 @@ PanelWindow {
     onShapeChanged: { settled = false; settle.restart(); }
     Timer { id: settle; interval: 420; onTriggered: root.settled = true }
 
+    // is the strip [x0, x1) on screen and clear of the other windows here? (marks that sit beside the window)
+    function free(x0, x1) {
+        if (x0 < 0 || x1 > width) return false;
+        const boxes = frame.tiled ? Object.keys(frame.tiled.boxes).map(k => frame.tiled.boxes[k]) : [];
+        const others = wins.map(w => w.layout).concat(boxes).filter(b => !box || b.x !== box.x || b.y !== box.y);
+        return !others.some(b => b.x < x1 && b.x + b.w > x0);
+    }
     function short(appId) { const p = String(appId || "?").split("."); return p[p.length - 1]; }
 
     // ── veil: halftone dots over every other window on screen ──
@@ -226,19 +235,19 @@ PanelWindow {
         // ── ledger: a heavy rule down the left edge, a ragged rule bank beside it, the name sideways ──
         Rectangle { visible: target.look === "ledger"; x: target.pad - 3; y: target.pad; width: 3; height: target.height - target.pad * 2; color: Theme.main }
         Rectangle { visible: target.look === "ledger"; x: target.width - target.pad; y: target.pad; width: 1; height: target.height - target.pad * 2; color: Qt.alpha(Theme.main, 0.4) }
+        // the bank and the name go outside the window, on whichever side has room; with none they stay off
+        readonly property int ledgerSide: root.free(target.x - 64, target.x) ? -1 : root.free(target.x + target.width, target.x + target.width + 64) ? 1 : 0
         RuleBank {
-            visible: target.look === "ledger"
-            readonly property bool inside: target.x < 70
-            x: inside ? target.pad + 2 : target.pad - 3 - width; y: target.pad + 40
+            visible: target.look === "ledger" && target.ledgerSide !== 0
+            x: target.ledgerSide < 0 ? target.pad - 3 - width : target.width - target.pad + 3; y: target.pad + 40
             width: 54
             rows: Math.max(1, Math.floor((target.height - target.pad * 2 - 48) / 22) + 1)
-            pitch: 22; from: inside ? "left" : "right"
-            opacity: inside ? 0.5 : 1
+            pitch: 22; from: target.ledgerSide < 0 ? "right" : "left"
             color: Theme.main
         }
         MText {
-            visible: target.look === "ledger"
-            x: target.x < 70 ? target.pad + 8 : target.pad - 12 - height; y: target.height - target.pad - 8
+            visible: target.look === "ledger" && target.ledgerSide !== 0
+            x: target.ledgerSide < 0 ? target.pad - 12 - height : target.width - target.pad + 12; y: target.height - target.pad - 8
             transformOrigin: Item.TopLeft
             rotation: -90
             raw: root.focusedAny ? root.short(root.focusedAny.appId).toUpperCase() : ""
@@ -256,7 +265,7 @@ PanelWindow {
              : target.look === "ledger" || target.look === "cable" ? target.pad + 10
              : Math.max(target.pad - height / 2, root.reserved("top") - target.y)
             // reticle: the plate sits beside the window when there's room, else inside its top-right corner
-            readonly property bool room: root.width - (target.x + target.width + 60) > 280
+            readonly property bool room: root.free(target.x + target.width, target.x + target.width + 340)
             height: 22
             Rectangle {
                 width: idx.implicitWidth + 14; height: parent.height; color: Theme.main

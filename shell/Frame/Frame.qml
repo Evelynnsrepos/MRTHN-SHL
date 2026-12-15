@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Theme
 import qs.Services
+import "../Services/niri.js" as NiriJs
 
 // Everything one monitor shows around its windows, from the layout in config.json: four edges
 // (band, bar, floating bar, islands or nothing), the sidebar, the dock and the workspace-switch HUD.
@@ -43,6 +44,25 @@ Scope {
     function reserved(which) {
         const e = edges[which];
         return e.style === "none" || e.autohide === "hover" ? 0 : e.size + (e.style === "floating" || e.style === "islands" ? e.margin : 0);
+    }
+
+    // niri 26.04 and older give tiled windows a size but no spot: rebuild the spots (niri.js
+    // stripLayout), remembering each workspace's scroll between updates
+    property var views: ({})
+    readonly property var tiled: {
+        const ws = activeWs;
+        if (!ws || Compositor.kind !== "niri") return null;
+        const l = reserved("left"), t = reserved("top");
+        const area = { x: l, y: t, w: screen.width - l - reserved("right"), h: screen.height - t - reserved("bottom") };
+        const r = NiriJs.stripLayout(Compositor.niriState, ws, area, views[ws.id]);
+        if (r) views[ws.id] = r.view;
+        return r;
+    }
+    // a window's tile on this monitor: niri's own spot when it gives one, else the rebuilt one
+    function tileBox(win) {
+        if (!win) return null;
+        if (win.layout.onScreen) return win.layout;
+        return tiled && tiled.boxes[win.id] || null;
     }
 
     Targets { frame: root }

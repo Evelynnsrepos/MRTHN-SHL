@@ -35,15 +35,8 @@ PanelWindow {
     readonly property var win: ws ? Compositor.niriState.windows.find(w => w.workspaceId === ws.id && w.isFocused) || null : null
     readonly property string app: win ? String(win.appId || "?").split(".").pop().toUpperCase() : ""
     readonly property string title: win ? String(win.title || "") : ""
-    // the focused window's horizontal span: its own spot when niri gives one, else its column's share
-    readonly property var span: {
-        if (!win) return null;
-        if (win.layout && win.layout.onScreen) return { x: win.layout.x, w: win.layout.w };
-        const cols = Compositor.niriState.windows.filter(w => w.workspaceId === ws.id && !w.isFloating).map(w => w.layout.col);
-        const n = Math.max(1, Math.max.apply(null, cols.concat([1])));
-        const c = Math.max(1, win.layout.col || 1), aw = width - frame.reserved("left") - frame.reserved("right");
-        return { x: frame.reserved("left") + aw * (c - 1) / n, w: aw / n };
-    }
+    // the focused window's horizontal span (niri's spot, or the frame's rebuilt one)
+    readonly property var span: { const b = frame.tileBox(win); return b ? { x: b.x, w: b.w } : null; }
     readonly property var net: Sys.nets[0] || null
     readonly property string netText: net ? "↓" + SysJs.human(net.rx) + " ↑" + SysJs.human(net.tx) : "NO LINK"
     readonly property string sysText: "CPU " + Sys.cpu + "%  RAM " + Sys.mem + "%" + (Sys.gpu >= 0 ? "  GPU " + Sys.gpu + "%" : "") + (Sys.temp >= 0 ? "  " + Sys.temp + "°" : "")
@@ -224,12 +217,12 @@ PanelWindow {
         Rectangle {
             visible: root.look === "lattice"
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: 22; color: Theme.alarm
+            height: 11; color: Theme.alarm   // fits the gap under your windows
             clip: true
             Marquee {
                 anchors.fill: parent
                 text: root.tickerText
-                size: 14; speed: 60; color: Theme.bg
+                size: 9; speed: 60; color: Theme.bg
             }
         }
 
@@ -289,24 +282,31 @@ PanelWindow {
             }
         }
 
-        // corner readings: ruler puts them inside the corners, lattice on the top and left marks
+        // readings: one line on a plate in the gap between the frame and your windows, so they never
+        // cover a window. Ruler: one per corner, past the corner square; lattice: along the top marks.
         Repeater {
             model: root.look === "ruler" ? root.corners : root.look === "lattice" ? root.marks : []
-            Column {
+            Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool lat: root.look === "lattice"
                 readonly property bool r: !lat && index % 2 === 1
                 readonly property bool b: !lat && index > 1
-                x: lat ? (index < 3 ? 110 * (index + 1) + 8 : 8) : r ? area.width - width - 20 : 20
-                y: lat ? (index < 3 ? 12 : 110 * (index - 2) + 8) : b ? area.height - height - 18 : 18
-                MText { anchors.right: parent.r ? parent.right : undefined; text: parent.modelData[0]; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
-                MText {
-                    anchors.right: parent.r ? parent.right : undefined
-                    raw: parent.modelData[1]; maxLength: 40
-                    font.family: parent.modelData[2] ? Theme.kanji : Theme.headline; font.weight: Font.Black
-                    font.pixelSize: parent.lat ? 12 : parent.index === 1 ? 18 : 12
-                    color: Theme.ink
+                x: lat ? 110 * (index + 1) + 10 : r ? area.width - width - 16 : 16
+                y: b ? area.height - height : 0
+                width: line.implicitWidth + 10; height: 11
+                color: Theme.bg
+                Row {
+                    id: line
+                    x: 5; anchors.verticalCenter: parent.verticalCenter
+                    spacing: 5
+                    MText { text: parent.parent.modelData[0]; font.family: Theme.micro; font.pixelSize: 9; color: Theme.main }
+                    MText {
+                        raw: parent.parent.modelData[1]; maxLength: 40
+                        font.family: parent.parent.modelData[2] ? Theme.kanji : Theme.headline; font.weight: Font.Black
+                        font.pixelSize: 10
+                        color: Theme.ink
+                    }
                 }
             }
         }

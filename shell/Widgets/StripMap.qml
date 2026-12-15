@@ -25,9 +25,9 @@ WidgetBase {
             if (last && last.col === w.layout.col) { last.tiles.push(w); last.w = Math.max(last.w, w.layout.w); }
             else out.push({ col: w.layout.col, w: w.layout.w, tiles: [w], onScreen: false });
         }
-        // niri releases up to 26.04 only place floating windows; then the bracket marks the focused column
-        const known = strip.some(t => t.layout.onScreen);
-        for (const c of out) c.onScreen = c.tiles.some(t => known ? t.layout.onScreen : t.isFocused);
+        // niri's spots, or the frame's rebuilt ones on 26.04 and older
+        const sw = frame ? frame.screen.width : 0;
+        for (const c of out) c.onScreen = c.tiles.some(t => { const b = frame ? frame.tileBox(t) : null; return b ? b.x + b.w > 0 && b.x < sw : t.isFocused; });
         return out;
     }
     readonly property real total: cols.reduce((s, c) => s + c.w, 0) || 1
@@ -106,7 +106,7 @@ WidgetBase {
         id: view
         visible: root.firstOn >= 0
         x: root.firstOn >= 0 ? root.blockX(root.firstOn) - 4 : 0
-        width: root.lastOn >= 0 ? root.blockX(root.lastOn) + root.cols[root.lastOn].w * root.scale - x + 4 : 0
+        width: root.lastOn >= 0 && root.cols[root.lastOn] ? root.blockX(root.lastOn) + root.cols[root.lastOn].w * root.scale - x + 4 : 0
         y: 1; height: root.h + 8
         Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }

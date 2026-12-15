@@ -126,6 +126,25 @@ test("column band: a stacked tile's spot from sizes alone", () => {
     assert.equal(niri.columnBand(s, s.windows.find(w => w.id === 2), 40, 600), null);    // tabbed: overlap
 });
 
+test("strip layout: tiled spots rebuilt from sizes and the view's scroll", () => {
+    const t = (id, col, w, focused) => ({ id, app_id: "x", workspace_id: 1, is_focused: !!focused, layout: { pos_in_scrolling_layout: [col, 1], tile_size: [w, 1048] } });
+    let s = niri.reduce(niri.emptyState(), { WindowsChanged: { windows: [t(1, 1, 1000, true), t(2, 2, 1000), t(3, 3, 1000)] } });
+    const ws = { id: 1, activeWindowId: 1 }, area = { x: 30, y: 20, w: 2500, h: 1080 };
+    // gap from the full-height tile: (1080 - 1048) / 2
+    let r = niri.stripLayout(s, ws, area);
+    assert.equal(r.gap, 16);
+    assert.deepEqual(r.boxes[1], { x: 46, y: 36, w: 1000, h: 1048 });
+    assert.equal(r.boxes[2].x, 46 + 1016);
+    // column 3 is cut off on the right: the view moves right just enough
+    r = niri.stripLayout(s, { id: 1, activeWindowId: 3 }, area, r.view);
+    assert.equal(r.boxes[3].x + 1000 + 16, 30 + 2500);
+    // back to column 2: fully visible, so the view stays
+    const v = r.view;
+    r = niri.stripLayout(s, { id: 1, activeWindowId: 2 }, area, v);
+    assert.equal(r.view, v);
+    assert.equal(niri.stripLayout(s, { id: 9 }, area), null);
+});
+
 test("unknown events and junk are ignored", () => {
     const s = niri.reduce(niri.emptyState(), wsEvent);
     assert.equal(niri.reduce(s, { SomeFutureEvent: { x: 1 } }), s);

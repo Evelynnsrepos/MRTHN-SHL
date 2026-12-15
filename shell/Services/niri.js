@@ -176,6 +176,50 @@ function columnBand(state, win, top, height) {
     return { y: y, h: win.layout.h };
 }
 
+// Where niri puts the tiled windows of a workspace, for releases (26.04 and older) that report
+// tile sizes but not positions. Columns sit left to right `gap` apart; the view scrolls the way
+// niri's default does (center-focused-column "never"): it stays put while the active column is
+// fully visible, else moves the shorter way until it is. `view` is the previous scroll (the strip
+// x at the working area's left edge), undefined the first time. area: the working area on screen.
+// Returns { view, gap, boxes: { windowId: { x, y, w, h } } } or null for an empty strip.
+function stripLayout(state, ws, area, view) {
+    var tiles = stripOf(state, ws.id);
+    if (!tiles.length || area.w <= 0 || area.h <= 0) return null;
+    var cols = [];
+    tiles.forEach(function (w) {
+        var c = cols[cols.length - 1];
+        if (c && c.col === w.layout.col) { c.tiles.push(w); c.w = Math.max(c.w, w.layout.w); }
+        else cols.push({ col: w.layout.col, w: w.layout.w, tiles: [w] });
+    });
+    // the gap from a lone full-height tile (area.h - 2 gaps tall), else niri's default 16
+    var gap = 16;
+    for (var i = 0; i < cols.length; i++) {
+        var g = (area.h - cols[i].tiles[0].layout.h) / 2;
+        if (cols[i].tiles.length === 1 && g >= 0 && g <= 100) { gap = g; break; }
+    }
+    var xs = [], x = 0;
+    cols.forEach(function (c) { xs.push(x); x += c.w + gap; });
+    var active = 0;
+    cols.forEach(function (c, k) {
+        if (c.tiles.some(function (w) { return ws.activeWindowId !== null && ws.activeWindowId !== undefined ? w.id === ws.activeWindowId : w.isFocused; })) active = k;
+    });
+    if (typeof view !== "number" || !isFinite(view)) view = xs[0] - gap;
+    var cx = xs[active], cw = cols[active].w;
+    if (area.w <= cw) view = cx;
+    else {
+        var pad = Math.min(gap, (area.w - cw) / 2), l = cx - pad, r = cx + cw + pad;
+        if (!(view <= l && r <= view + area.w)) view = Math.abs(view - l) <= Math.abs(view + area.w - r) ? l : r - area.w;
+    }
+    var boxes = {};
+    cols.forEach(function (c, k) {
+        c.tiles.forEach(function (w) {
+            var band = c.tiles.length > 1 ? columnBand(state, w, area.y, area.h) : null;
+            boxes[w.id] = { x: area.x + xs[k] - view, y: band ? band.y : area.y + gap, w: w.layout.w, h: band ? band.h : w.layout.h };
+        });
+    });
+    return { view: view, gap: gap, boxes: boxes };
+}
+
 // Seconds since a window was last focused: the newest stamp counts as `newestAgo` seconds ago
 // (niri's clock is monotonic and QML has none, so ages are relative to the most recent focus).
 function focusAge(state, win, newestAgo) {
