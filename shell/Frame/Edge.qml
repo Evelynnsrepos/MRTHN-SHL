@@ -179,6 +179,10 @@ PanelWindow {
     // which widgets are tucked away: { "end:0": true, … }. Measured from the widgets' own widths,
     // so hiding one never feeds back into the measurement.
     property var tucked: ({})
+    // a tucked widget is hidden, and some report a smaller width while hidden (their hidden parts
+    // drop out); measuring that would untuck it, then tuck it again, many times a second. So a tucked
+    // widget keeps the width it had while shown.
+    property var shownWidth: ({})
     function fit() {
         if (vertical || !visible) { if (Object.keys(tucked).length) tucked = {}; return; }
         const slots = { start: startSlot, center: centerSlot, end: endSlot };
@@ -187,7 +191,10 @@ PanelWindow {
             const rep = slots[nm].rep;
             for (let i = 0; i < rep.count; i++) {
                 const h = rep.itemAt(i);
-                if (h && !(h.item && !h.item.show)) items[nm].push({ key: nm + ":" + i, w: h.implicitWidth + 8 });
+                const key = nm + ":" + i;
+                if (!h || (h.item && !h.item.show)) continue;
+                if (!tucked[key] || shownWidth[key] === undefined) shownWidth[key] = h.implicitWidth;
+                items[nm].push({ key: key, w: shownWidth[key] + 8 });
             }
         }
         const out = {};
@@ -209,7 +216,7 @@ PanelWindow {
         if (JSON.stringify(out) !== JSON.stringify(tucked)) tucked = out;
         if (!Object.keys(out).length) more.open = false;
     }
-    onSpecChanged: Qt.callLater(fit)
+    onSpecChanged: { shownWidth = ({}); Qt.callLater(fit); }
 
     PopupWindow {
         visible: more.open && more.visible

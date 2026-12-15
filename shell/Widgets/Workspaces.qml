@@ -27,7 +27,7 @@ WidgetBase {
         id: traj
         visible: root.look === "trajectory"
         readonly property int pitch: 30
-        implicitWidth: Math.max(0, root.list.length - 1) * pitch + 24 + (lab.visible ? lab.implicitWidth + 10 : 0)
+        implicitWidth: Math.max(0, root.list.length - 1) * pitch + 24 + (root.bare ? 0 : lab.implicitWidth + 10)
         implicitHeight: 22
         Shape {
             ShapePath {
