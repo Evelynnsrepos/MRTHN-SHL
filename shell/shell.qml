@@ -23,6 +23,7 @@ import qs.Mixer
 import qs.Links
 import qs.Optics
 import qs.Oni
+import qs.Switcher
 
 // MRTHN-SHL: the layout from config.json on every monitor (edges, sidebar, dock, desktop widgets), notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -69,6 +70,7 @@ ShellRoot {
     LockScreen { id: lockScreen }
     Overview { id: overviewPanel; onOpenChanged: if (open) root.solo(overviewPanel) }
     Dashboard { id: dashboardPanel; onOpenChanged: if (open) root.solo(dashboardPanel) }
+    Switcher { id: switcherPanel; shots: overviewPanel.shots || null }
     AreaPicker { id: picker }
     ClipPanel { id: clipPanel; onOpenChanged: if (open) root.solo(clipPanel) }
     PolkitPrompt {}
@@ -101,6 +103,8 @@ ShellRoot {
         function power(): void { powerMenu.toggle(); }
         function overview(): void { overviewPanel.toggle(); }
         function dashboard(): void { dashboardPanel.toggle(); }
+        // alt-tab: "next" or "prev" through the windows, most recently used first
+        function switcher(dir: string): void { switcherPanel.step(dir === "prev" ? -1 : 1); }
         function screenshot(): void { picker.start(); }
         function clipboard(): void { clipPanel.toggle(); }
         function keybinds(): void { keybindPanel.toggle(); }

@@ -273,3 +273,11 @@ function columnsOf(windows) {
     floating.forEach(function (w) { out.push({ col: 0, floating: true, windows: [w] }); });
     return out;
 }
+
+// Windows most recently focused first (the alt-tab order): the focused one leads, then by niri's
+// focus timestamp; windows never focused keep their id order at the end.
+function mru(windows) {
+    return (windows || []).slice().sort(function (a, b) {
+        return (!!b.isFocused - !!a.isFocused) || (b.focusStamp - a.focusStamp) || (a.id - b.id);
+    });
+}

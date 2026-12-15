@@ -505,6 +505,11 @@ test("calendar: countdown to the next timed event", () => {
     assert.equal(cal.next(ev, 200 * M).label, "IN 6D 2H");
     assert.equal(cal.next(ev, 9200 * M), null);
 });
+test("niri: alt-tab order is most recently focused first", () => {
+    const w = [{ id: 1, focusStamp: 5 }, { id: 2, focusStamp: 9 }, { id: 3, focusStamp: 0 }, { id: 4, focusStamp: 7, isFocused: true }, { id: 5, focusStamp: 0 }];
+    assert.deepEqual(niri.mru(w).map(x => x.id), [4, 2, 1, 3, 5]);
+    assert.deepEqual(niri.mru(null), []);
+});
 test("calendar: ISO week numbers", () => {
     assert.equal(cal.week(new Date(2026, 11, 15)), 51);
     assert.equal(cal.week(new Date(2027, 0, 1)), 53);     // 2026 has 53 weeks

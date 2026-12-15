@@ -15,6 +15,7 @@ import qs.Effects
 // Tab next monitor, F float, X/Del close, Enter jump, Esc close. Titles are untrusted plain text.
 PanelWindow {
     id: root
+    property alias shots: shots
     property bool open: false
     property real draw: 0
     property int selWin: -1                  // selected window id; -1 = none (selWs is the empty row)

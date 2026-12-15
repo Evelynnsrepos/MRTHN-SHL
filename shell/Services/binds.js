@@ -12,6 +12,9 @@ var ACTIONS = [
     { id: "launcher",      label: "Launcher",              args: ["launcher"],                 def: "Mod+D" },
     { id: "overview",      label: "Overview",              args: ["overview"],                 def: "Mod+A" },
     { id: "dashboard",     label: "Dashboard",             args: ["dashboard"],                def: "Mod+S" },
+    // takes Alt+Tab from niri's own switcher in the Marathon session; Mod+Tab stays niri's
+    { id: "switcher",      label: "Window switcher",       args: ["switcher", "next"],         def: "Alt+Tab" },
+    { id: "switcherBack",  label: "Window switcher back",  args: ["switcher", "prev"],         def: "Alt+Shift+Tab" },
     { id: "notifications", label: "Message history",       args: ["notifications", "toggle"],  def: "Mod+N" },
     { id: "dnd",           label: "Do not disturb",        args: ["notifications", "dnd"],     def: "Mod+Shift+N" },
     { id: "clipboard",     label: "Clipboard history",     args: ["clipboard"],                def: "Mod+Ctrl+V" },
