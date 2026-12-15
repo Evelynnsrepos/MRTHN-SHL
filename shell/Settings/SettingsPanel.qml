@@ -423,8 +423,10 @@ PanelWindow {
     WlrLayershell.namespace: "mrthn-settings"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    // side panel: only the panel takes clicks, the desktop beside it stays usable
-    mask: Region { item: root.side ? sheet : null }
+    // side panel: only the panel takes clicks, the desktop beside it stays usable. Full mode has no
+    // mask (a Region without an item is empty and would let every click through).
+    mask: root.side ? sideMask : null
+    Region { id: sideMask; item: sheet }
 
     function toggle() { open = !open; }
     onOpenChanged: {
@@ -441,7 +443,6 @@ PanelWindow {
         sortField: FolderListModel.Name
     }
 
-    Rectangle { anchors.fill: parent; visible: !root.side; color: Theme.bg; opacity: 0.9 * root.life }
     MouseArea { anchors.fill: parent; enabled: !root.side; onClicked: if (root.menu) root.menu = null; else root.open = false }
 
     Item {
