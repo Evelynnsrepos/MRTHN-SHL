@@ -77,8 +77,9 @@ PanelWindow {
                 content.show(360);
                 word.play(); status.play();
                 input.forceActiveFocus();
-            } else compactInput.forceActiveFocus();
-        } else if (content.progress > 0 || flood.level > 0) {
+            } else { intro = 0; playIntro(1); compactInput.forceActiveFocus(); }
+        } else if (!floods) playIntro(0);
+        else if (content.progress > 0 || flood.level > 0) {
             content.hide(160);
             flood.drain(240);
         }
@@ -376,6 +377,22 @@ PanelWindow {
         event.accepted = true;
     }
     function pick(i) { root.current = i; root.run(); }
+
+    // motion the looks share: intro runs 0→1 as the launcher opens and back to 0 as it closes,
+    // stage(i, n) staggers part i of n on it, and lock runs 0→1 after every change of pick
+    property real intro: 0
+    property real lock: 1
+    NumberAnimation { id: introAnim; target: root; property: "intro"; easing.type: Easing.OutCubic }
+    NumberAnimation { id: lockAnim; target: root; property: "lock"; from: 0; to: 1; duration: Theme.dur(280); easing.type: Easing.OutCubic }
+    onCurrentChanged: if (open) lockAnim.restart()
+    function stage(i, n) { const s = n > 0 ? Math.min(1, i / n) * 0.55 : 0; return Math.max(0, Math.min(1, (intro - s) / 0.45)); }
+    function playIntro(to) {
+        introAnim.stop();
+        introAnim.to = to;
+        introAnim.duration = Theme.dur(to ? 640 : 160);
+        introAnim.easing.type = to ? Easing.OutCubic : Easing.InCubic;
+        introAnim.start();
+    }
 
     // a click outside closes; a light dim says the keyboard is taken
     Rectangle {

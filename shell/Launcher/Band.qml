@@ -15,11 +15,16 @@ Item {
     readonly property real bh: 250
     readonly property real pad: Math.max(40, width * 0.06)
     readonly property var sel: l ? l.selected : null
+    // motion from the launcher: intro 0→1 as it opens, st(i, n) staggers part i of n on it, lock 0→1 after each pick change
+    readonly property real intro: l ? l.intro : 1
+    readonly property real lock: l ? l.lock : 1
+    function st(i, n) { return l ? l.stage(i, n) : 1; }
 
     Rectangle {
         id: band
         x: 0; y: root.by; width: root.width; height: root.bh
         color: Theme.main
+        transform: Translate { x: -(1 - root.intro) * root.width }      // the band sweeps in from the left
         clip: true
         WordWall {
             anchors.fill: parent
@@ -53,6 +58,7 @@ Item {
     Rectangle {
         id: strip
         x: 0; y: root.by + root.bh; width: root.width; height: 180
+        transform: Translate { x: (1 - root.st(2, 4)) * root.width }   // the strip follows from the right
         color: Qt.alpha(Theme.bg, 0.95)
         visible: !!root.l && !root.l.calcMode
         MouseArea { anchors.fill: parent }
@@ -68,6 +74,12 @@ Item {
                     readonly property bool on: index === root.l.current
                     width: Math.min(300, (root.width - root.pad * 2) / Math.max(4, root.l.results.length + 1)); height: 180
                     color: on ? Theme.ink : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.dur(Theme.tFast) } }
+                    readonly property real s: root.st(index + 4, root.l.results.length + 6)
+                    opacity: s
+                    transform: Translate { y: (1 - tile.s) * 40 }
+                    // a bar runs under the new pick
+                    Rectangle { visible: tile.on; anchors.bottom: parent.bottom; width: parent.width * root.lock; height: 5; color: Theme.main }
                     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.alpha(Theme.main, 0.25) }
                     MText { x: 20; y: 20; text: root.l.code(tile.index) + (tile.on ? " · ⏎ " + root.l.verb : ""); font.family: Theme.micro; color: tile.on ? Theme.bg : Qt.alpha(Theme.ink, 0.45) }
                     Rectangle {
@@ -115,6 +127,7 @@ Item {
     Rectangle {
         x: 0; y: root.by + root.bh + (strip.visible ? strip.height : 0); width: root.width; height: 30
         color: Theme.bg
+        opacity: root.st(5, 6)
         clip: true
         MText {
             id: tick

@@ -16,10 +16,14 @@ Item {
     readonly property real ty: (l ? l.topClear : 0) + 20
     readonly property real tw: Math.min(520, width * 0.4)
     readonly property real th: Math.min(780, height - ty - 40)
+    // motion from the launcher: intro 0→1 as it opens, st(i, n) staggers part i of n on it, lock 0→1 after each pick change
+    readonly property real intro: l ? l.intro : 1
+    readonly property real lock: l ? l.lock : 1
+    function st(i, n) { return l ? l.stage(i, n) : 1; }
 
     Rectangle {
         id: sheet
-        x: root.tx; y: root.ty; width: root.tw; height: root.th
+        x: root.tx; y: root.ty; width: root.tw; height: root.th * root.intro      // the ticket prints out downwards
         color: root.paper
         clip: true
         // tear edge
@@ -77,6 +81,10 @@ Item {
                     x: on ? -14 : 0
                     width: parent.width + (on ? 28 : 0); height: on ? 84 : 62
                     color: on ? root.ink : "transparent"
+                    Behavior on height { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
+                    Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
+                    // a punch mark slides across the new pick
+                    Rectangle { visible: row.on; x: parent.width * root.lock - width; width: 18; height: parent.height; color: Theme.main; opacity: 1 - root.lock }
                     Rectangle { visible: !row.on; width: parent.width; height: 1; color: root.ink }
                     Rectangle {
                         id: ico
@@ -131,7 +139,9 @@ Item {
         }
         // stamp
         Rectangle {
+            readonly property real slam: Math.max(0, Math.min(1, (root.intro - 0.75) / 0.25))   // stamped on last
             x: parent.width - width - 40; y: 62
+            opacity: slam; scale: 1 + (1 - slam) * 1.8
             rotation: 8
             width: stamp.implicitWidth + 20; height: stamp.implicitHeight + 8
             color: "transparent"; border.color: Theme.palette.red; border.width: 3

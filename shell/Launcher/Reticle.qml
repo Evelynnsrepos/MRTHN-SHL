@@ -16,15 +16,22 @@ Item {
     readonly property real r: Math.min(380, height * 0.35)
     readonly property real rt: r * 0.79                       // where the targets sit
     readonly property int n: l ? l.results.length : 0
-    function ang(i) { return (-40 + i * 360 / Math.max(1, n)) * Math.PI / 180; }
+    // the targets swing round into place as it opens
+    function ang(i) { return (-40 + i * 360 / Math.max(1, n) - (1 - intro) * 120) * Math.PI / 180; }
+    // motion from the launcher: intro 0→1 as it opens, st(i, n) staggers part i of n on it, lock 0→1 after each pick change
+    readonly property real intro: l ? l.intro : 1
+    readonly property real lock: l ? l.lock : 1
+    function st(i, n) { return l ? l.stage(i, n) : 1; }
+
 
     // the disc the ring sits on
-    Rectangle { x: root.cx - root.r - 12; y: root.cy - root.r - 12; width: (root.r + 12) * 2; height: width; radius: width / 2; color: Qt.alpha(Theme.bg, 0.94) }
+    Rectangle { x: root.cx - root.r - 12; y: root.cy - root.r - 12; width: (root.r + 12) * 2; height: width; radius: width / 2; color: Qt.alpha(Theme.bg, 0.94); opacity: root.intro; scale: 0.7 + 0.3 * root.intro }
     Repeater {
         model: [[1, 1, 0.9], [0.79, 1, 0.3], [0.5, 1, 0.22]]
         Rectangle {
             required property var modelData
-            readonly property real rr: root.r * modelData[0]
+            required property int index
+            readonly property real rr: root.r * modelData[0] * (0.5 + 0.5 * root.st(2 - index, 3))
             x: root.cx - rr; y: root.cy - rr; width: rr * 2; height: rr * 2; radius: rr
             color: "transparent"; border.color: Theme.main; border.width: modelData[0] === 1 ? 2 : 1; opacity: modelData[2]
         }
@@ -36,6 +43,7 @@ Item {
             required property int index
             x: root.cx; y: root.cy
             rotation: index * 5
+            opacity: root.st(index, 72)            // the ticks sweep on round the ring
             Rectangle { x: -1; y: -root.r; width: 2; height: index % 9 === 0 ? 20 : 8; color: Theme.main }
             MText {
                 visible: index % 9 === 0
@@ -72,16 +80,18 @@ Item {
             readonly property real ty: root.cy + Math.sin(root.ang(index)) * root.rt
             readonly property color c: on ? Theme.palette.yellow : Theme.main
             readonly property bool east: Math.cos(root.ang(index)) >= 0
+            readonly property real s: root.st(index + 2, root.n + 2)
             Shape {
                 ShapePath {
                     strokeColor: t.c; strokeWidth: 2; fillColor: "transparent"
                     strokeStyle: t.on ? ShapePath.SolidLine : ShapePath.DashLine; dashPattern: [1.5, 3]
                     startX: root.cx; startY: root.cy
-                    PathLine { x: t.tx; y: t.ty }
+                    PathLine { x: root.cx + (t.tx - root.cx) * t.s; y: root.cy + (t.ty - root.cy) * t.s }
                 }
             }
             Rectangle {
-                readonly property real s: t.on ? 36 : 20
+                readonly property real s: t.on ? 36 + (1 - root.lock) * 44 : 20      // the lock closes in on a new pick
+                opacity: t.s
                 x: t.tx - s / 2; y: t.ty - s / 2; width: s; height: s; radius: s / 2
                 color: t.on ? Theme.bg : "transparent"; border.color: t.c; border.width: 2
                 Rectangle { x: parent.s / 2 - 1; y: -8; width: 2; height: parent.s + 16; color: t.c }
@@ -90,6 +100,7 @@ Item {
             // label outside the ring, on the target's side
             Rectangle {
                 id: tag
+                opacity: t.s
                 readonly property real gx: root.cx + Math.cos(root.ang(t.index)) * (root.r + 60)
                 x: t.east ? gx : gx - width
                 y: root.cy + Math.sin(root.ang(t.index)) * (root.r + 30) - height / 2
@@ -125,7 +136,7 @@ Item {
             }
         }
     }
-    Rectangle { x: root.cx - 8; y: root.cy - 8; width: 16; height: 16; radius: 8; color: Theme.main }
+    Rectangle { x: root.cx - 8; y: root.cy - 8; width: 16; height: 16; radius: 8; color: Theme.main; scale: 1 + (1 - root.lock) * 0.8 }
 
     // the core: kanji twin, the query, the lock line
     MText {

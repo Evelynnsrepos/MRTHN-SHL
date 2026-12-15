@@ -17,6 +17,10 @@ Item {
     readonly property real y0: Math.round(Math.max(l ? l.topClear + 50 : 60, height * 0.11))
     readonly property var sel: l ? l.selected : null
     readonly property var win: l ? l.windowOf(sel) : null
+    // motion from the launcher: intro 0→1 as it opens, st(i, n) staggers part i of n on it, lock 0→1 after each pick change
+    readonly property real intro: l ? l.intro : 1
+    readonly property real lock: l ? l.lock : 1
+    function st(i, n) { return l ? l.stage(i, n) : 1; }
 
     // rule bank: ragged full-width rules, the video's 22 px pitch
     Repeater {
@@ -24,7 +28,7 @@ Item {
         Rectangle {
             required property int index
             x: root.x0; y: root.y0 + index * 22
-            width: root.w * [1, 0.78, 0.95, 0.51, 1, 0.88, 0.65][index % 7]; height: 2
+            width: root.w * [1, 0.78, 0.95, 0.51, 1, 0.88, 0.65][index % 7] * root.st(index, 30); height: 2
             color: Theme.main; opacity: 0.16
         }
     }
@@ -35,6 +39,7 @@ Item {
             required property int index
             x: root.x0 - 14 + (index % 2) * (root.w + 6); y: root.y0 - 14 + (index > 1 ? 30 * 22 + 6 : 0)
             width: 22; height: 22; color: "transparent"; border.color: Theme.main; border.width: 2
+            opacity: root.st(index, 4); scale: 2.5 - 1.5 * opacity
             Rectangle { x: 9; y: 9; width: 2; height: 2; color: Theme.main }
         }
     }
@@ -46,7 +51,8 @@ Item {
     }
     // the query, huge, with a block caret
     Row {
-        x: root.x0 + 40; y: root.y0 + 26
+        x: root.x0 + 40 - (1 - root.intro) * 120; y: root.y0 + 26
+        opacity: root.intro
         spacing: 10
         MText {
             id: q
@@ -89,7 +95,10 @@ Item {
             x: root.x0 + 40 + off
             y: root.y0 + 176 + index * 76 + (index > root.l.current ? 76 : 0)     // the pick takes two rows
             width: root.w - 80 - off * 0.6; height: h
-            opacity: on ? 1 : Math.max(0.45, 1 - rank * 0.12)
+            // cards deal in from the right, one after another
+            readonly property real s: root.st(index + 3, 10)
+            opacity: (on ? 1 : Math.max(0.45, 1 - rank * 0.12)) * s
+            transform: Translate { x: (1 - card.s) * 220 }
             Behavior on y { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
             Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
             Shape {
@@ -99,7 +108,13 @@ Item {
                     strokeColor: Theme.main; strokeWidth: 2
                     PathPolyline { path: [Qt.point(card.h * root.k, 0), Qt.point(card.width, 0), Qt.point(card.width - card.h * root.k, card.h), Qt.point(0, card.h), Qt.point(card.h * root.k, 0)] }
                 }
+                // the pick flashes as it locks on
+                ShapePath {
+                    fillColor: card.on ? Qt.alpha(Theme.ink, (1 - root.lock) * 0.8) : "transparent"; strokeColor: "transparent"
+                    PathPolyline { path: [Qt.point(card.h * root.k, 0), Qt.point(card.width, 0), Qt.point(card.width - card.h * root.k, card.h), Qt.point(0, card.h), Qt.point(card.h * root.k, 0)] }
+                }
             }
+            Behavior on height { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
             Rectangle {
                 id: icoBox
                 x: card.h * root.k * 0.5 + 22; anchors.verticalCenter: parent.verticalCenter
@@ -166,23 +181,27 @@ Item {
             required property int index
             readonly property real tx: root.ox + 150 + index * 10
             readonly property real ty: root.oy - 70 + index * 62
+            // leaders shoot out again on every new pick, one after another
+            readonly property real d: Math.max(0, Math.min(1, root.lock * 1.6 - index * 0.3)) * root.st(4, 5)
             Shape {
                 ShapePath {
                     strokeColor: Theme.palette.yellow; strokeWidth: 2; fillColor: "transparent"
                     strokeStyle: index === 2 ? ShapePath.DashLine : ShapePath.SolidLine
                     dashPattern: [2, 3]
                     startX: root.ox; startY: root.oy
-                    PathLine { x: fact.tx; y: fact.ty }
+                    PathLine { x: root.ox + (fact.tx - root.ox) * fact.d; y: root.oy + (fact.ty - root.oy) * fact.d }
                 }
             }
             Rectangle {
+                opacity: fact.d; scale: 2 - fact.d
                 x: parent.tx - 15; y: parent.ty - 15; width: 30; height: 30; radius: 15
                 color: "transparent"; border.color: Theme.palette.yellow; border.width: 2
                 Rectangle { x: 14; y: -8; width: 2; height: 46; color: Theme.palette.yellow }
                 Rectangle { y: 14; x: -8; height: 2; width: 46; color: Theme.palette.yellow }
             }
             MText {
-                x: parent.tx + 36; y: parent.ty - height / 2
+                x: parent.tx + 36 + (1 - fact.d) * 30; y: parent.ty - height / 2
+                opacity: fact.d
                 raw: modelData; maxLength: 60; width: Math.min(implicitWidth, root.width - x - 30); elide: Text.ElideRight
                 font.family: Theme.micro; font.capitalization: Font.AllUppercase; color: Theme.palette.yellow
             }
@@ -191,6 +210,7 @@ Item {
 
     MText {
         x: root.x0 + 40; y: root.y0 + 30 * 22 + 14
+        opacity: root.st(9, 10)
         text: "= CALC   : GLYPH   > WINDOW   ↑↓ SELECT   ⏎ " + (root.l ? root.l.verb : "") + "   ESC ABORT"
         font.family: Theme.micro; color: Theme.main
     }
