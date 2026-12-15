@@ -6,6 +6,7 @@ import qs.Services
 import qs.Components
 import qs.Effects
 import QtQuick.Shapes
+import "../Services/niri.js" as NiriJs
 
 // The shell marks your windows instead of framing the screen: registration brackets and a label
 // tag on the focused window, a halftone veil over the other windows on screen, and an alarm tag on
@@ -77,11 +78,11 @@ PanelWindow {
 
     // ── veil: halftone dots over every other window on screen ──
     Repeater {
-        model: Config.screens.veil && root.focused ? root.wins.filter(w => !w.isFocused) : []
+        model: Config.screens.veil && root.focused ? NiriJs.veilRects(root.wins) : []
         Pattern {
             required property var modelData
-            x: modelData.layout.x; y: modelData.layout.y
-            width: modelData.layout.w; height: modelData.layout.h
+            x: modelData.x; y: modelData.y
+            width: modelData.w; height: modelData.h
             kind: "dots"; cell: 4
             fg: Qt.alpha(Theme.bg, 0.55)
             opacity: root.settled ? 1 : 0

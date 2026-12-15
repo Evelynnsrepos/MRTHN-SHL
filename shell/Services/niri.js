@@ -281,3 +281,36 @@ function mru(windows) {
         return (!!b.isFocused - !!a.isFocused) || (b.focusStamp - a.focusStamp) || (a.id - b.id);
     });
 }
+
+// rect minus each hole: the pieces left over (up to four per hole), as {x, y, w, h}
+function cut(rect, holes) {
+    var out = [rect];
+    holes.forEach(function (h) {
+        var next = [];
+        out.forEach(function (r) {
+            var x0 = Math.max(r.x, h.x), y0 = Math.max(r.y, h.y), x1 = Math.min(r.x + r.w, h.x + h.w), y1 = Math.min(r.y + r.h, h.y + h.h);
+            if (x0 >= x1 || y0 >= y1) { next.push(r); return; }
+            if (r.y < y0) next.push({ x: r.x, y: r.y, w: r.w, h: y0 - r.y });                       // above
+            if (y1 < r.y + r.h) next.push({ x: r.x, y: y1, w: r.w, h: r.y + r.h - y1 });            // below
+            if (r.x < x0) next.push({ x: r.x, y: y0, w: x0 - r.x, h: y1 - y0 });                    // left
+            if (x1 < r.x + r.w) next.push({ x: x1, y: y0, w: r.x + r.w - x1, h: y1 - y0 });         // right
+        });
+        out = next;
+    });
+    return out;
+}
+// Where the halftone veil goes: over the unfocused windows, but never over a window stacked above
+// them. Floating windows sit above tiled ones, and the focused floating one above other floating
+// ones, so a dialog over its parent stays readable. wins: on-screen windows with layout x/y/w/h.
+function veilRects(wins) {
+    var box = function (w) { return { x: w.layout.x, y: w.layout.y, w: w.layout.w, h: w.layout.h }; };
+    var floating = wins.filter(function (w) { return w.isFloating; });
+    var focused = wins.filter(function (w) { return w.isFocused; })[0];
+    var out = [];
+    wins.forEach(function (w) {
+        if (w.isFocused) return;
+        var above = w.isFloating ? (focused && focused.isFloating ? [focused] : []) : floating.concat(focused ? [focused] : []);
+        out = out.concat(cut(box(w), above.map(box)));
+    });
+    return out;
+}

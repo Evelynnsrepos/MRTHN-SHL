@@ -174,6 +174,21 @@ test("refresh rates from an Outputs reply", () => {
     assert.deepEqual(niri.refreshRates(null), {});
 });
 
+test("veil never covers a window stacked above (a dialog over its parent)", () => {
+    const L = (x, y, w, h) => ({ x: x, y: y, w: w, h: h, onScreen: true });
+    const parent = { id: 1, isFloating: false, isFocused: false, layout: L(0, 0, 1000, 800) };
+    const dialog = { id: 2, isFloating: true, isFocused: true, layout: L(300, 200, 400, 300) };
+    const other = { id: 3, isFloating: false, isFocused: false, layout: L(1010, 0, 500, 800) };
+    const rects = niri.veilRects([parent, dialog, other]);
+    const covers = (px, py) => rects.some(r => px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h);
+    assert.ok(!covers(500, 350), "dialog stays clear");
+    assert.ok(covers(100, 100) && covers(900, 700) && covers(1200, 400), "the rest is veiled");
+    assert.equal(rects.reduce((n, r) => n + r.w * r.h, 0), 1000 * 800 - 400 * 300 + 500 * 800);
+    // focus back on the parent: the unfocused dialog above it is veiled, the parent is not
+    const back = niri.veilRects([{ ...parent, isFocused: true }, { ...dialog, isFocused: false }]);
+    assert.deepEqual(back, [{ x: 300, y: 200, w: 400, h: 300 }]);
+});
+
 // --- config ---
 test("config defaults and validation", () => {
     assert.equal(config.parse("").config.channel, "LIME");
