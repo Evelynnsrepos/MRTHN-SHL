@@ -68,6 +68,9 @@ var SCHEMA = {
     dashboard: {
         style:          { kind: "choice", def: "board", choices: ["board", "column"], label: "Dashboard" }
     },
+    settingsPanel: {
+        mode:           { kind: "choice", def: "full", choices: ["full", "side"], label: "Settings window" }
+    },
     notifs: {
         group:          { kind: "bool", def: true, label: "Group history by app" }
     }

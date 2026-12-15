@@ -833,6 +833,11 @@ test("settings: every row and every feature setting has plain words, none left o
     const pages = /readonly property var pages: \[([^\]]*)\]/.exec(qml)[1].split(",").length;
     assert.equal(sets.PAGES.length, pages);
 });
+test("settings: every widget has a line in the add menus, none left over", () => {
+    assert.deepEqual(Object.keys(sets.BAR_WIDGETS).sort(), Object.keys(layout.WIDGETS).sort());
+    assert.deepEqual(Object.keys(sets.KIT_WIDGETS).sort(), Object.keys(layout.KIT).sort());
+    assert.equal(sets.widgetAbout("clock", false), "The time.");
+});
 
 test("settings: values as people read them", () => {
     assert.equal(sets.human("idle.lockAfter", "number", 0), "NEVER");

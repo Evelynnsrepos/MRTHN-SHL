@@ -13,40 +13,43 @@ import "../Services/layout.js" as LayoutJs
 import "../Services/features.js" as FeaturesJs
 import "../Services/settings.js" as SetJs
 
-// Settings screen. A schematic of the screen on the left: click a part (bars, dock, alerts, …) or Tab /
-// Shift+Tab, and its settings open beside it. The selected setting gets a brief on the right in plain words
-// (settings.js): what it does, what it is now, and what each key will change it to. ↑↓ pick a line, ←→ or Enter change it, Del puts a value back to automatic,
-// Esc steps back / closes. Widget lists: Enter edits the list (←→ pick, Shift+←→ move, Del remove,
-// Enter on + opens the catalog). Every change is written to config.json at once (the same file you can
-// edit by hand) and applies live. The wallpaper line opens a picker over the wallpaper folder.
+// Settings, mouse first. Categories down the left (with a search over every setting), the picked
+// category's settings on the right in plain words: a menu for each choice that says what every option
+// does, switches, sliders, fields, and the widget zones of each bar as chips (click one for its look,
+// to move it or remove it; + opens a menu of every widget with a line on what it shows). Every change
+// is written to config.json at once (the same file you can edit by hand) and applies live.
+// settingsPanel.mode picks the whole screen or a side panel that keeps the desktop in view.
 PanelWindow {
     id: root
     property bool open: false
     property int current: 0
-    property string mode: ""                // "" | "edit" (typing a color/text) | "pick" (wallpaper grid)
-    property string buffer: ""
-    property bool fresh: false              // the old value is shown but the first key replaces it (like a selected field)
+    property string mode: ""                // "" | "pick" (wallpaper grid)
+    property string query: ""               // search over every page
+    property var menu: null                 // the open menu: { x, y, w, items: [{ label, note, on, act }] }
+    readonly property bool side: (Config.fileConfig.settingsPanel ? Config.fileConfig.settingsPanel.mode : "full") === "side"
     property string flash: ""
     property int pickIndex: 0
     property point hoverAt: Qt.point(-1, -1)  // last pointer spot over the picker: arrow keys scroll tiles under a still pointer
     property int page: 0
     property string target: "*"             // which monitor the layout pages edit ("*" = all)
-    property int listIndex: 0               // mode "list": cursor in a widget list; == length means "+"
-    property int catIndex: 0                // mode "catalog"
     property var panels                     // shell.qml's panels (desktop edit mode)
-    property real selY: 0                   // middle of the selected row, in the list's coordinates (the leader starts there)
-    property real zoneX: 0                  // right middle of the clicked schematic part, in the board's coordinates
-    property real zoneY: 0
-    function openPart(p, edge) {
-        if (mode !== "") return;
-        page = p;
-        if (edge) edgeSel = edge;
-    }
     signal rowHit()
 
-    // one part per area of the screen schematic (and the boxes under it), in Tab order; settings.js PAGES has one line each
-    readonly property var pages: ["BARS", "SIDEBAR", "DOCK", "DESKTOP", "WALLPAPER", "WINDOWS", "ALERTS", "METER", "LAUNCHER", "COLORS", "MOTION", "AWAY", "SERVICES", "CAPTURE", "ONI"]
-    readonly property var rows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows][page]
+    // the categories down the left; settings.js PAGES has one line each
+    readonly property var pages: ["Bars", "Sidebar", "Dock", "Desktop widgets", "Wallpaper", "Windows", "Alerts", "Volume meter", "Launcher", "Colors", "Motion", "Away", "Services", "Recording", "ONI"]
+    readonly property var pageRows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows]
+    // search: every setting whose name, help or group holds the words (view-only lines left out)
+    readonly property var rows: {
+        const q = query.trim().toLowerCase();
+        if (!q) return pageRows[page];
+        const out = [], seen = {};
+        pageRows.forEach(list => list.forEach(r => {
+            if (!r || r.view || seen[r.hid]) return;
+            const hay = (r.label + " " + groupOf(r) + " " + SetJs.help(r.hid).help).toLowerCase();
+            if (q.split(/\s+/).every(w => hay.indexOf(w) >= 0)) { seen[r.hid] = true; out.push(r); }
+        }));
+        return out;
+    }
     // feature settings come straight from features.js's schema: one row per setting
     function fRow(sec, key, show) {
         const f = FeaturesJs.SCHEMA[sec][key];
@@ -223,60 +226,40 @@ PanelWindow {
         cut.cut(2);
         rowHit();
     }
-    function step(dir) {
-        const r = rows[current], v = SetJs.nextValue(r, value(r), dir);
-        if (v !== undefined) write(r, v);
-    }
-    function activate() {
-        const r = rows[current];
-        if (r.kind === "choice") step(1);
-        else if (r.kind === "bool") write(r, !value(r));
-        else if (r.kind === "wallpaper") { mode = "pick"; pickIndex = Math.max(0, wallFiles.indexOf("file://" + Config.wallpaper)); title.play(); }
-        else if (r.kind === "widgets") { mode = "list"; listIndex = 0; title.play(); }
-        else { mode = "edit"; buffer = String(value(r) ?? "") || (r.kind === "color" ? "#" : ""); fresh = !!value(r); title.play(); }
-    }
-    function commitEdit() {
-        const r = rows[current];
-        if (r.kind === "color" && !PaletteJs.isColor(buffer)) { flash = "REFUSED // USE #RRGGBB OR #AARRGGBB"; cut.cut(2); return; }
-        if (r.kind === "number") {
-            const n = Number(buffer);
-            if (buffer.trim() === "" || !isFinite(n) || n < r.min || n > r.max) { flash = "REFUSED // " + r.min + " TO " + r.max; cut.cut(2); return; }
-            mode = ""; write(r, n); buffer = ""; return;
-        }
-        mode = ""; write(r, buffer.trim()); buffer = "";
-    }
-    // widget lists
-    readonly property var listVal: mode === "list" || mode === "catalog" ? value(rows[current]) : []
-    readonly property var catalogIds: mode === "catalog" ? Object.keys(rows[current].catalog) : []
-    function listMove(dir) {
-        const l = listVal.slice(), i = listIndex, j = i + dir;
-        if (i >= l.length || j < 0 || j >= l.length) return;
-        const t = l[i]; l[i] = l[j]; l[j] = t;
-        listIndex = j;
-        write(rows[current], l);
-    }
-    function listRemove() {
-        if (listIndex >= listVal.length) return;
-        const l = listVal.slice(); l.splice(listIndex, 1);
-        write(rows[current], l);
-        listIndex = Math.min(listIndex, l.length);
-    }
-    // bar widgets take a look of their own over the bar's (mix and match); kit widgets only where they have styles
-    readonly property bool listLooks: (mode === "list" || mode === "catalog") && !!rows[current] && (rows[current].catalog === LayoutJs.WIDGETS
-        || rows[current].catalog === LayoutJs.KIT && listIndex < listVal.length && !!LayoutJs.KIT_STYLES[LayoutJs.widgetId(listVal[listIndex])])
-    function listLook(dir) {
-        if (!listLooks || listIndex >= listVal.length) return;
-        const l = listVal.slice(); l[listIndex] = LayoutJs.stepLook(l[listIndex], dir);
-        write(rows[current], l);
-    }
+    // widget lists: one change to a copy of the list, then save it
+    function listEdit(r, fn) { const l = value(r).slice(); fn(l); write(r, l); }
     function chipName(w) { const lk = LayoutJs.widgetLook(w); return wname(w) + (lk ? " · " + lk.toUpperCase() : ""); }
-    function catalogAdd(i) {
-        const id = catalogIds[i];
-        if (!id) return;
-        const l = listVal.slice(); l.splice(listIndex, 0, id);
-        mode = "list";
-        write(rows[current], l);
-        listIndex++;
+    // bar widgets take a look of their own over the bar's (mix and match); kit widgets only where they have styles
+    function looksFor(r, w) { return r.catalog === LayoutJs.WIDGETS || !!LayoutJs.KIT_STYLES[LayoutJs.widgetId(w)]; }
+    function textOk(r, t) {
+        if (r.kind === "color" && t !== "" && !PaletteJs.isColor(t)) { flash = "REFUSED // USE #RRGGBB OR #AARRGGBB"; cut.cut(2); return false; }
+        return true;
+    }
+    // a menu next to `item`: the row's choices, each with what it does
+    function openMenu(item, items, w) {
+        const p = item.mapToItem(sheet, 0, item.height + 4);
+        menu = { x: p.x, y: p.y, w: Math.max(w || 0, item.width), items: items };
+    }
+    function choiceMenu(item, r) {
+        const v = value(r);
+        openMenu(item, r.choices.map(c => ({ label: r.show ? r.show(c) : SetJs.human(r.hid, "choice", c), note: SetJs.about(r.hid, c), on: c === v, act: () => write(r, c) })), 380);
+    }
+    function chipMenu(item, r, i) {
+        const l = value(r), w = l[i], items = [];
+        if (looksFor(r, w)) {
+            const cur = LayoutJs.widgetLook(w);
+            ["" ].concat(LayoutJs.widgetLooks(w)).forEach(lk => items.push({
+                label: lk ? SetJs.words(lk) : (r.catalog === LayoutJs.WIDGETS ? "THE BAR'S LOOK" : "BARS"), note: lk ? SetJs.about(LayoutJs.widgetId(w) === "workspaces" ? "screens.wsLook" : r.catalog === LayoutJs.WIDGETS ? "layout.look" : "", lk) : (r.catalog === LayoutJs.WIDGETS ? "Follows the look of the bar it sits in." : "The first style."), on: lk === cur,
+                act: () => listEdit(r, x => { let s = x[i]; for (let n = 0; n < 12 && LayoutJs.widgetLook(s) !== lk; n++) s = LayoutJs.stepLook(s, 1); x[i] = s; }) }));
+        }
+        if (i > 0) items.push({ label: "◄ MOVE LEFT", note: "", act: () => listEdit(r, x => { const t = x[i]; x[i] = x[i - 1]; x[i - 1] = t; }) });
+        if (i < l.length - 1) items.push({ label: "MOVE RIGHT ►", note: "", act: () => listEdit(r, x => { const t = x[i]; x[i] = x[i + 1]; x[i + 1] = t; }) });
+        items.push({ label: "REMOVE", note: "Takes it off; add it again with +.", alarm: true, act: () => listEdit(r, x => x.splice(i, 1)) });
+        openMenu(item, items, 300);
+    }
+    function addMenu(item, r) {
+        const kit = r.catalog === LayoutJs.KIT;
+        openMenu(item, Object.keys(r.catalog).map(id => ({ label: wname(id), note: SetJs.widgetAbout(id, kit), act: () => listEdit(r, x => x.push(id)) })), 420);
     }
     function pickWallpaper() {
         if (wallFiles.count === 0) return;
@@ -290,163 +273,155 @@ PanelWindow {
         rowHit();
     }
 
-    // one clickable part of the schematic. Solid when it is on, hollow when off, filled when its settings are open.
-    component Zone: Rectangle {
-        id: zone
-        property int part: 0
-        property string edge: ""                // the edge bands also pick which edge the BARS lines edit
-        property string label: ""
-        property bool ghost: false
-        property bool vertical: false
-        property int labelAt: Qt.AlignCenter
-        readonly property bool active: root.page === part && (edge === "" || edge === root.edgeSel)
-        readonly property bool hot: zHover.containsMouse
-        function report() {
-            if (!active) return;
-            const p = mapToItem(board, width, height / 2);
-            root.zoneX = p.x; root.zoneY = p.y;
-        }
-        onActiveChanged: if (active) { Qt.callLater(report); zRet.play(0, 320); }
-        onXChanged: Qt.callLater(report)
-        onYChanged: Qt.callLater(report)
-        onWidthChanged: Qt.callLater(report)
-        Component.onCompleted: report()
-        Connections { target: root; function onOpenChanged() { Qt.callLater(zone.report); } }
-        // moves follow the setting, so a change shows where it lands
-        Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
-        Behavior on y { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
-        property real fill: 0.14
-        color: active ? Theme.main : root.page === part ? Qt.alpha(Theme.main, 0.35) : ghost ? "transparent" : Qt.alpha(Theme.main, hot ? 0.3 : fill)
-        border.color: hot ? Theme.accent : Qt.alpha(Theme.main, ghost ? 0.35 : 0.8)
-        border.width: hot ? 2 : 1
+    // ── controls ──
+    // a choice: the value now in a box; click for the menu of every option with what it does
+    component ChoiceBox: Rectangle {
+        id: cb
+        required property var row
+        implicitWidth: 260; implicitHeight: 34
+        color: cbHover.containsMouse ? Qt.alpha(Theme.main, 0.12) : Qt.alpha(Theme.bg, 0.6)
+        border.color: Theme.main
         MText {
-            visible: zone.label !== ""
-            anchors.centerIn: zone.labelAt === Qt.AlignCenter ? parent : undefined
-            anchors.left: zone.labelAt !== Qt.AlignCenter ? parent.left : undefined
-            anchors.top: zone.labelAt !== Qt.AlignCenter ? parent.top : undefined
-            anchors.leftMargin: scr.u * 22
-            anchors.topMargin: scr.t + scr.u * 1.5
-            rotation: zone.vertical ? -90 : 0
-            text: zone.label + (zone.ghost ? " · OFF" : "")
-            font.family: Theme.micro; font.pixelSize: 9
-            color: zone.active ? Theme.bg : zone.ghost ? Qt.alpha(Theme.main, 0.6) : Theme.main
+            anchors { left: parent.left; leftMargin: 12; right: arrow.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            raw: root.shown(cb.row); maxLength: 80
+            font.family: Theme.micro; font.pixelSize: 12; font.letterSpacing: 1
         }
-        Reticle { id: zRet; anchors.fill: parent; visible: zone.active; rings: 2; gap: 5; lineWidth: 1; color: Theme.accent }
-        MouseArea { id: zHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openPart(zone.part, zone.edge) }
+        MText { id: arrow; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: "▾"; color: Theme.main }
+        MouseArea {
+            id: cbHover
+            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onClicked: root.choiceMenu(cb, cb.row)
+            onWheel: wheel => { const c = cb.row.choices, i = c.indexOf(root.value(cb.row)); root.write(cb.row, c[(i + (wheel.angleDelta.y > 0 ? c.length - 1 : 1)) % c.length]); }
+        }
     }
-    // a part with no place on the screen (colors, motion, …): a plug under the schematic with its state now
-    component Plug: Rectangle {
-        id: plug
-        property int part: 0
-        property string label: ""
-        property string sub: ""
-        property bool swatch: false
-        readonly property bool active: root.page === part
-        width: (schem.width - 12) / 3; height: 44
-        color: active ? Theme.main : plugHover.containsMouse ? Qt.alpha(Theme.main, 0.2) : "transparent"
-        border.color: plugHover.containsMouse ? Theme.accent : Qt.alpha(Theme.main, 0.6)
-        function report() {
-            if (!active) return;
-            const p = mapToItem(board, width, height / 2);
-            root.zoneX = p.x; root.zoneY = p.y;
-        }
-        // after the layout settles: the panel sizes itself only once it is shown
-        onActiveChanged: Qt.callLater(report)
-        onXChanged: Qt.callLater(report)
-        onYChanged: Qt.callLater(report)
-        onWidthChanged: Qt.callLater(report)
-        Connections { target: root; function onOpenChanged() { Qt.callLater(plug.report); } }
-        Column {
-            x: 7; anchors.verticalCenter: parent.verticalCenter
-            spacing: 3
-            MText { text: plug.label; font.family: Theme.micro; font.pixelSize: 11; color: plug.active ? Theme.bg : Theme.main }
-            Row {
-                spacing: 4
-                Row {
-                    visible: plug.swatch
-                    anchors.verticalCenter: parent.verticalCenter
-                    Repeater { model: ["bg", "main", "accent", "ink"]; Rectangle { required property string modelData; width: 8; height: 8; color: Theme[modelData]; border.color: Qt.alpha(Theme.ink, 0.4) } }
-                }
-                MText { width: plug.width - 14 - (plug.swatch ? 36 : 0); elide: Text.ElideRight; text: plug.sub; font.family: Theme.micro; font.pixelSize: 9; color: plug.active ? Theme.bg : Qt.alpha(Theme.ink, 0.7) }
-            }
-        }
-        MouseArea { id: plugHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openPart(plug.part, "") }
-    }
-
-    // one line of the brief: a key block, the value that key gives, and what that value means
-    component Plate: RowLayout {
-        id: plate
-        property bool now: false
-        property string key: ""
-        property string value: ""
-        property string note: ""
-        property var swatch: null              // a channel's colors, so a channel change shows what it will look like
-        Layout.fillWidth: true
-        spacing: 14
+    component Switch: Rectangle {
+        id: sw
+        required property var row
+        readonly property bool on: !!root.value(row)
+        implicitWidth: 58; implicitHeight: 28
+        color: on ? Theme.main : "transparent"
+        border.color: on ? Theme.main : Qt.alpha(Theme.ink, 0.5)
         Rectangle {
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: plate.now ? 8 : 3
-            implicitWidth: 96; implicitHeight: 22
-            color: plate.now ? Theme.main : "transparent"
-            border.color: plate.now ? Theme.main : Theme.accent
-            MText { anchors.centerIn: parent; text: plate.key; font.family: Theme.micro; font.pixelSize: 11; color: plate.now ? Theme.bg : Theme.accent }
+            width: 20; height: 20; y: 4
+            x: sw.on ? sw.width - width - 4 : 4
+            color: sw.on ? Theme.bg : Qt.alpha(Theme.ink, 0.7)
+            Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            MText {
-                Layout.fillWidth: true
-                raw: plate.value
-                maxLength: 160
-                font.family: Theme.headline; font.weight: Font.Black
-                font.pixelSize: plate.now ? 32 : 20
-                font.variableAxes: ({ "wdth": 125 })
-                color: plate.now ? Theme.ink : Theme.accent
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.write(sw.row, !sw.on) }
+    }
+    // a number: drag or click along the track, scroll for one step, the value read out beside it
+    component Slider: Row {
+        id: sl
+        required property var row
+        readonly property real v: Number(root.value(row)) || 0
+        readonly property real f: (v - row.min) / Math.max(1e-9, row.max - row.min)
+        spacing: 12
+        Item {
+            width: 200; height: 28
+            Rectangle { y: 13; width: parent.width; height: 2; color: Qt.alpha(Theme.main, 0.3) }
+            Rectangle { y: 13; width: parent.width * sl.f; height: 2; color: Theme.main }
+            Rectangle { x: parent.width * sl.f - 6; y: 6; width: 12; height: 16; color: Theme.ink }
+            MouseArea {
+                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                function at(mx) {
+                    const r = sl.row, raw = r.min + Math.max(0, Math.min(1, mx / width)) * (r.max - r.min);
+                    return Math.round(Math.round(raw / r.step) * r.step * 1000) / 1000;
+                }
+                onPressed: mouse => root.write(sl.row, at(mouse.x))
+                onPositionChanged: mouse => { if (pressed) { const n = at(mouse.x); if (n !== sl.v) root.write(sl.row, n); } }
+                onWheel: wheel => root.write(sl.row, SetJs.nextValue(sl.row, sl.v, wheel.angleDelta.y > 0 ? 1 : -1))
             }
-            Row {
-                visible: !!plate.swatch
-                spacing: 0
-                Repeater {
-                    model: ["bg", "main", "accent", "ink"]
-                    Rectangle {
-                        required property string modelData
-                        width: plate.now ? 44 : 30; height: plate.now ? 14 : 10
-                        color: plate.swatch ? plate.swatch[modelData] : "transparent"
-                        border.color: Qt.alpha(Theme.ink, 0.3)
-                    }
+        }
+        MText { anchors.verticalCenter: parent.verticalCenter; width: 90; raw: root.shown(sl.row); maxLength: 30; font.family: Theme.micro; font.pixelSize: 12 }
+    }
+    // text and colors: type, Enter saves; × puts it back to automatic
+    component Field: Row {
+        id: fd
+        required property var row
+        spacing: 8
+        Rectangle {
+            visible: fd.row.kind === "color"
+            width: 34; height: 34
+            color: PaletteJs.isColor(input.text) ? input.text : "transparent"
+            border.color: Qt.alpha(Theme.ink, 0.4)
+        }
+        Rectangle {
+            width: fd.row.kind === "color" ? 160 : 260; height: 34
+            color: Qt.alpha(Theme.bg, 0.6)
+            border.color: input.activeFocus ? Theme.accent : Theme.main
+            TextInput {
+                id: input
+                anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                verticalAlignment: TextInput.AlignVCenter
+                clip: true
+                color: Theme.ink; selectionColor: Theme.main; selectedTextColor: Theme.bg
+                font.family: Theme.mono; font.pixelSize: 13
+                maximumLength: fd.row.kind === "color" ? 9 : 400
+                text: String(root.value(fd.row) ?? "")
+                onAccepted: { const t = text.trim(); if (root.textOk(fd.row, t)) root.write(fd.row, t); focus = false; }
+                Keys.onEscapePressed: { text = String(root.value(fd.row) ?? ""); focus = false; }
+            }
+            MText {
+                visible: !input.text && !input.activeFocus
+                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                raw: "auto: " + (SetJs.help(fd.row.hid).auto || "default"); maxLength: 80
+                color: Qt.alpha(Theme.ink, 0.4); font.pixelSize: 12
+            }
+        }
+        Chip { visible: root.clearable(fd.row) && !!root.value(fd.row); anchors.verticalCenter: parent.verticalCenter; label: "×"; onClicked: root.write(fd.row, "") }
+    }
+    // a bar zone or a widget column: the widgets as chips, + adds one
+    component Zone: Flow {
+        id: zn
+        required property var row
+        readonly property var list: root.value(row) || []
+        spacing: 6
+        Repeater {
+            model: zn.list
+            Rectangle {
+                id: chip
+                required property var modelData
+                required property int index
+                width: chipText.implicitWidth + 22; height: 30
+                color: chipHover.containsMouse ? Qt.alpha(Theme.main, 0.18) : Qt.alpha(Theme.bg, 0.6)
+                border.color: LayoutJs.widgetLook(modelData) ? Theme.accent : Theme.main
+                MText { id: chipText; anchors.centerIn: parent; raw: root.chipName(chip.modelData); maxLength: 60; font.family: Theme.micro; font.pixelSize: 11 }
+                MouseArea {
+                    id: chipHover
+                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: root.chipMenu(chip, zn.row, chip.index)
+                    onWheel: wheel => { if (root.looksFor(zn.row, chip.modelData)) root.listEdit(zn.row, x => x[chip.index] = LayoutJs.stepLook(x[chip.index], wheel.angleDelta.y > 0 ? -1 : 1)); }
                 }
             }
-            MText {
-                visible: plate.note !== ""
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                raw: plate.note
-                maxLength: 240
-                color: Qt.alpha(Theme.ink, 0.65)
-            }
+        }
+        Rectangle {
+            id: plus
+            width: 30; height: 30
+            color: plusHover.containsMouse ? Theme.main : "transparent"
+            border.color: Theme.main
+            MText { anchors.centerIn: parent; text: "+"; font.pixelSize: 16; color: plusHover.containsMouse ? Theme.bg : Theme.main }
+            MouseArea { id: plusHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.addMenu(plus, zn.row) }
         }
     }
 
     screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
-    visible: open || stage.progress > 0 || flood.level > 0
+    property real life: open ? 1 : 0
+    Behavior on life { NumberAnimation { duration: Theme.dur(root.open ? Theme.tBase : Theme.tFast); easing.type: Easing.OutCubic } }
+    visible: open || life > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
+    exclusionMode: side ? ExclusionMode.Normal : ExclusionMode.Ignore      // the side panel sits beside the bars, not over them
     WlrLayershell.namespace: "mrthn-settings"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // side panel: only the panel takes clicks, the desktop beside it stays usable
+    mask: Region { item: root.side ? sheet : null }
 
     function toggle() { open = !open; }
     onOpenChanged: {
-        mode = ""; buffer = ""; flash = "";
+        mode = ""; flash = ""; menu = null; query = "";
         if (open && panels) panels.desktopEdit = false;
-        if (open) { collapse.reset(); flood.flood(220); intro.restart(); keys.forceActiveFocus(); }
-        else { intro.stop(); collapse.run(); flood.drain(160); }
-    }
-    SequentialAnimation {
-        id: intro
-        PauseAnimation { duration: Theme.dur(200) }
-        ScriptAction { script: { stage.show(Theme.tSlow); title.play(); flood.drain(380); } }
+        if (open) keys.forceActiveFocus();
     }
 
     FolderListModel {
@@ -457,697 +432,241 @@ PanelWindow {
         sortField: FolderListModel.Name
     }
 
-    Flood { id: flood; anchors.fill: parent; color: Theme.main; dir: "up" }
+    Rectangle { anchors.fill: parent; visible: !root.side; color: Theme.bg; opacity: 0.9 * root.life }
+    MouseArea { anchors.fill: parent; enabled: !root.side; onClicked: if (root.menu) root.menu = null; else root.open = false }
 
-    Wipe {
-        id: stage
+    Item {
+        id: keys
         anchors.fill: parent
-        dir: "down"
-        progress: 0
-        barColor: Theme.accent
-
-        Rectangle { anchors.fill: parent; color: Qt.alpha(Theme.bg, 0.96) }
-        Scanlines { anchors.fill: parent; strength: 0.1 }
-        MouseArea { anchors.fill: parent; onClicked: if (root.mode === "") root.open = false }
-
-        // huge sideways word
-        Item {
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-            width: title.implicitHeight * 0.8
-            clip: true
-            ScrambleText {
-                id: title
-                anchors.centerIn: parent
-                rotation: -90
-                target: root.mode === "pick" ? "ARCHIVE" : root.mode === "edit" ? "INPUT" : root.mode === "catalog" ? "CATALOG" : root.mode === "list" ? "ARRANGE" : "CONFIG"
-                font.family: Theme.headline; font.weight: Font.Black
-                font.pixelSize: Math.min(200, root.height * 0.18)
-                font.variableAxes: ({ "wdth": 125 })
-                color: root.mode === "" ? Theme.main : Theme.accent
-            }
+        focus: root.open
+        Keys.onPressed: event => {
+            const k = event.key;
+            if (k === Qt.Key_Escape) {
+                if (root.menu) root.menu = null;
+                else if (root.mode === "pick") root.mode = "";
+                else if (root.query) root.query = "";
+                else root.open = false;
+            } else if (root.mode === "pick" && wallFiles.count) {
+                const n = wallFiles.count, cols = grid.columns;
+                if (k === Qt.Key_Return || k === Qt.Key_Enter) root.pickWallpaper();
+                else if (k === Qt.Key_Right) root.pickIndex = Math.min(n - 1, root.pickIndex + 1);
+                else if (k === Qt.Key_Left) root.pickIndex = Math.max(0, root.pickIndex - 1);
+                else if (k === Qt.Key_Down) root.pickIndex = Math.min(n - 1, root.pickIndex + cols);
+                else if (k === Qt.Key_Up) root.pickIndex = Math.max(0, root.pickIndex - cols);
+                else return;
+            } else if (k === Qt.Key_Tab) root.page = (root.page + 1) % root.pages.length;
+            else if (k === Qt.Key_Backtab) root.page = (root.page + root.pages.length - 1) % root.pages.length;
+            else if (event.text && event.text.charCodeAt(0) > 32 && !(event.modifiers & Qt.ControlModifier)) { search.forceActiveFocus(); search.text += event.text; }
+            else return;
+            event.accepted = true;
         }
+    }
 
-        Item {
-            id: keys
-            anchors.fill: parent
-            focus: root.open
-            Keys.onPressed: event => {
-                event.accepted = true;
-                const k = event.key;
-                if (root.mode === "edit") {
-                    const r = root.rows[root.current];
-                    const max = r.kind === "color" ? 9 : 200;
-                    if (k === Qt.Key_Escape) { root.mode = ""; root.buffer = ""; }
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.commitEdit();
-                    else if (k === Qt.Key_Backspace) root.buffer = root.fresh ? "" : root.buffer.slice(0, -1);
-                    else if (event.text && event.text.charCodeAt(0) >= 32
-                             && (r.kind !== "color" || /^[#0-9A-Fa-f]$/.test(event.text))) {
-                        if (root.fresh) root.buffer = "";
-                        if (root.buffer.length < max) root.buffer += event.text;
-                    } else return;
-                    root.fresh = false;
-                    return;
+    // the window itself: the whole screen (centered sheet) or a panel on the right
+    Rectangle {
+        id: sheet
+        readonly property real full: Math.min(root.width - 80, 1500)
+        width: root.side ? Math.min(660, root.width * 0.45) : full
+        height: root.side ? root.height - 24 : Math.min(root.height - 80, 1000)
+        x: root.side ? root.width - width - 12 + (1 - root.life) * 60 : (root.width - width) / 2
+        y: root.side ? 12 : (root.height - height) / 2 + (1 - root.life) * 20
+        opacity: root.life
+        color: Qt.alpha(Theme.bg, root.side ? 0.95 : 0.98)
+        border.color: Qt.alpha(Theme.main, 0.5)
+        MouseArea { anchors.fill: parent; onClicked: { root.menu = null; keys.forceActiveFocus(); } }
+
+        // ── categories ──
+        Column {
+            id: rail
+            x: 18; y: 18
+            width: root.side ? 170 : 250
+            spacing: 4
+            Headline { text: "Settings"; font.pixelSize: root.side ? 20 : 34 }
+            Item { width: 1; height: 8 }
+            Rectangle {
+                width: parent.width; height: 34
+                color: "transparent"; border.color: search.activeFocus ? Theme.accent : Qt.alpha(Theme.main, 0.6)
+                TextInput {
+                    id: search
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true; maximumLength: 60
+                    color: Theme.ink; font.family: Theme.mono; font.pixelSize: 13
+                    text: root.query
+                    onTextChanged: root.query = text
+                    Keys.onEscapePressed: { root.query = ""; keys.forceActiveFocus(); }
                 }
-                if (root.mode === "list") {
-                    const n = root.listVal.length;
-                    const shift = event.modifiers & Qt.ShiftModifier;
-                    if (k === Qt.Key_Escape) root.mode = "";
-                    else if ((k === Qt.Key_Right || k === Qt.Key_L) && shift) root.listMove(1);
-                    else if ((k === Qt.Key_Left || k === Qt.Key_H) && shift) root.listMove(-1);
-                    else if (k === Qt.Key_Right || k === Qt.Key_L) root.listIndex = Math.min(n, root.listIndex + 1);
-                    else if (k === Qt.Key_Left || k === Qt.Key_H) root.listIndex = Math.max(0, root.listIndex - 1);
-                    else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) root.listRemove();
-                    else if (k === Qt.Key_Up || k === Qt.Key_K) root.listLook(-1);
-                    else if (k === Qt.Key_Down || k === Qt.Key_J) root.listLook(1);
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (root.listIndex >= n) { root.mode = "catalog"; root.catIndex = 0; } }
-                    return;
-                }
-                if (root.mode === "catalog") {
-                    const n = root.catalogIds.length, cols = 6;
-                    if (k === Qt.Key_Escape) root.mode = "list";
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) root.catalogAdd(root.catIndex);
-                    else if (k === Qt.Key_Right || k === Qt.Key_L) root.catIndex = Math.min(n - 1, root.catIndex + 1);
-                    else if (k === Qt.Key_Left || k === Qt.Key_H) root.catIndex = Math.max(0, root.catIndex - 1);
-                    else if (k === Qt.Key_Down || k === Qt.Key_J) root.catIndex = Math.min(n - 1, root.catIndex + cols);
-                    else if (k === Qt.Key_Up || k === Qt.Key_K) root.catIndex = Math.max(0, root.catIndex - cols);
-                    return;
-                }
-                if (root.mode === "pick") {
-                    const n = wallFiles.count, cols = grid.columns;
-                    if (k === Qt.Key_Escape) root.mode = "";
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.pickWallpaper();
-                    else if (n === 0) return;
-                    else if (k === Qt.Key_Right || k === Qt.Key_L) root.pickIndex = Math.min(n - 1, root.pickIndex + 1);
-                    else if (k === Qt.Key_Left || k === Qt.Key_H) root.pickIndex = Math.max(0, root.pickIndex - 1);
-                    else if (k === Qt.Key_Down || k === Qt.Key_J) root.pickIndex = Math.min(n - 1, root.pickIndex + cols);
-                    else if (k === Qt.Key_Up || k === Qt.Key_K) root.pickIndex = Math.max(0, root.pickIndex - cols);
-                    return;
-                }
-                if (k === Qt.Key_Escape) root.open = false;
-                else if (k === Qt.Key_Tab) root.page = (root.page + 1) % root.pages.length;
-                else if (k === Qt.Key_Backtab) root.page = (root.page + root.pages.length - 1) % root.pages.length;
-                else if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(root.rows.length - 1, root.current + 1);
-                else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1);
-                else if (k === Qt.Key_Right || k === Qt.Key_L) root.step(1);
-                else if (k === Qt.Key_Left || k === Qt.Key_H) root.step(-1);
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) root.activate();
-                else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) {
-                    const r = root.rows[root.current];
-                    if (root.clearable(r)) root.write(r, "");
-                }
+                MText { visible: !search.text; anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } text: "Search settings"; color: Qt.alpha(Theme.ink, 0.45); font.pixelSize: 12 }
             }
-        }
-
-        // ── the board: header and page tabs on top, grouped rows on the left, and on the right the
-        // brief for the selected row: what it does, what it is now, what each key changes it to ──
-        Item {
-            id: board
-            visible: root.mode !== "pick" && root.mode !== "catalog"
-            x: Math.max(220, root.width * 0.14)
-            y: root.height * 0.07
-            width: Math.min(root.width - x - 60, 1560)
-            height: root.height - y - 30
-
-            ColumnLayout {
-                id: head
-                width: parent.width
-                spacing: 6
-                RowLayout {
-                    Layout.fillWidth: true
-                    Headline { text: "System config"; font.pixelSize: 30 }
-                    Item { Layout.fillWidth: true }
-                    MText {
-                        raw: "FILE // " + Config.path
-                        maxLength: 200
-                        Layout.maximumWidth: 420
-                        elide: Text.ElideMiddle
-                        font.family: Theme.micro
-                        color: Theme.main
-                    }
-                }
-                MText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: root.mode === "list" ? "←→ PICK A WIDGET   " + (root.listLooks ? "↑↓ OR SCROLL ITS LOOK   " : "") + "SHIFT+←→ MOVE IT   DEL REMOVE IT   ENTER ON + ADD ONE   ESC DONE"
-                        : root.mode === "edit" ? "TYPE THE NEW VALUE   ENTER SAVE   ESC KEEP THE OLD ONE"
-                        : "CLICK A PART OF THE SCREEN (OR TAB)   ↑↓ PICK A SETTING   ←→ CHANGE IT   ENTER EDIT   DEL BACK TO AUTO   ESC CLOSE"
-                    font.family: Theme.micro
-                    color: Qt.alpha(Theme.ink, 0.6)
-                }
-            }
-
-            // ── the schematic: a drawing of your screen as the config has it now. Click a part and its
-            // settings open beside it; changes move the drawing too (popup corner, dock edge, bars) ──
-            Column {
-                id: schem
-                anchors { top: head.bottom; topMargin: 18 }
-                width: board.width * 0.27
-                spacing: 10
-
-                RowLayout {
-                    width: parent.width
-                    Rectangle {
-                        implicitWidth: scrTag.implicitWidth + 16; implicitHeight: 18
-                        color: Theme.main
-                        MText { id: scrTag; anchors.centerIn: parent; text: "SCHEMATIC // " + (root.target === "*" ? "ALL SCREENS" : root.target); font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
-                    }
-                    Item { Layout.fillWidth: true }
-                    MText { visible: root.page !== 9 && root.page !== 10; text: "LIVE"; font.family: Theme.micro; font.pixelSize: 10; color: Theme.accent }
-                }
-
-                Item {
-                    id: scr
-                    readonly property real u: width / 100          // one schematic unit
-                    readonly property real t: u * 4                // edge band thickness
-                    readonly property var p: root.prof
-                    width: parent.width; height: width * 9 / 16
-
-                    // the wallpaper is everything no other part covers
-                    Zone {
-                        part: 4; label: "WALLPAPER"; ghost: !Config.fileConfig.background
-                        anchors.fill: parent
-                        fill: 0.04
-                        labelAt: Qt.AlignTop | Qt.AlignLeft       // above the windows, where nothing else sits
-                        MarkGrid { anchors.fill: parent; pitch: 26; color: Theme.main; opacity: 0.25; z: -1 }
-                    }
-                    Zone {
-                        part: 3; label: "DESK"; ghost: !scr.p.desktop.length
-                        x: scr.t + scr.u * 3; y: scr.t + scr.u * 5; width: scr.u * 13; height: scr.u * 24
-                    }
-                    // two windows; the focused one wears the brackets when they are on
-                    Zone {
-                        id: wins
-                        part: 5; label: ""
-                        x: scr.u * 22; y: scr.u * 11; width: scr.u * 52; height: scr.u * 33
-                        Rectangle { x: 0; y: scr.u * 3; width: parent.width * 0.52; height: parent.height - scr.u * 3; color: "transparent"; border.color: Qt.alpha(Theme.ink, 0.5); opacity: Config.screens.veil ? 0.45 : 1 }
-                        Rectangle {
-                            id: focusWin
-                            x: parent.width * 0.56; y: 0; width: parent.width * 0.44; height: parent.height - scr.u * 5
-                            color: "transparent"; border.color: Theme.ink
-                            Repeater {
-                                model: Config.screens.targets ? 4 : 0
-                                Rectangle {
-                                    required property int index
-                                    width: 7; height: 7; color: "transparent"; border.color: Theme.accent; border.width: 2
-                                    x: index % 2 ? focusWin.width - 3 : -4; y: index > 1 ? focusWin.height - 3 : -4
-                                }
-                            }
-                        }
-                        MText { anchors { left: parent.left; top: parent.top; margins: 3 } text: "WINDOWS"; font.family: Theme.micro; font.pixelSize: 9; color: wins.active ? Theme.bg : Theme.main }
-                    }
-                    Zone {
-                        part: 1; label: "SIDEBAR"; ghost: scr.p.sidebar.mode === "off"
-                        x: scr.p.sidebar.side === "left" ? scr.t : parent.width - scr.t - width
-                        y: scr.t; width: scr.u * 17; height: parent.height - scr.t * 2
-                        vertical: true
-                    }
-                    Zone {
-                        readonly property string e: scr.p.dock.edge
-                        readonly property bool side: e === "left" || e === "right"
-                        part: 2; label: "DOCK"; ghost: scr.p.dock.mode === "off"
-                        width: side ? scr.u * 5 : scr.u * 26; height: side ? scr.u * 26 : scr.u * 5
-                        x: e === "left" ? scr.t + scr.u : e === "right" ? parent.width - scr.t - scr.u - width : (parent.width - width) / 2
-                        y: e === "top" ? scr.t + scr.u : e === "bottom" ? parent.height - scr.t - scr.u - height : (parent.height - height) / 2
-                        vertical: side
-                    }
-                    Zone {
-                        readonly property string pos: Config.screens.osd.position
-                        part: 7; label: "METER"; ghost: pos === "off"
-                        width: scr.u * 18; height: scr.u * 4
-                        x: parent.width * 0.62 - width / 2
-                        y: pos === "top" ? scr.t + scr.u * 2 : parent.height - scr.t - scr.u * 12
-                    }
-                    Zone {
-                        part: 8; label: "LAUNCHER"
-                        x: scr.u * 34; y: scr.u * 20; width: scr.u * 26; height: scr.u * 8
-                    }
-                    Zone {
-                        readonly property string c: Config.screens.notifications.corner
-                        part: 6; label: "ALERTS"
-                        width: scr.u * 15; height: scr.u * 10
-                        x: c.indexOf("Left") > 0 ? scr.t + scr.u * 2 : parent.width - scr.t - scr.u * 2 - width
-                        y: c.indexOf("top") === 0 ? scr.t + scr.u * 2 : parent.height - scr.t - scr.u * 2 - height
-                    }
-                    // colors and motion change every part: the whole drawing is marked
-                    Rectangle {
-                        visible: root.page === 9 || root.page === 10
-                        anchors { fill: parent; margins: -5 }
-                        z: 3
-                        color: "transparent"
-                        border.color: Theme.accent; border.width: 2
-                        Rectangle {
-                            anchors { right: parent.right; bottom: parent.top; bottomMargin: -2 }
-                            width: allTag.implicitWidth + 12; height: 16
-                            color: Theme.accent
-                            MText { id: allTag; anchors.centerIn: parent; text: "CHANGES THE WHOLE SCREEN"; font.family: Theme.micro; font.pixelSize: 9; color: Theme.bg }
-                        }
-                    }
-                    // the four edge bands; "none" ones are drawn hollow so you can still click to add a bar
-                    Repeater {
-                        model: LayoutJs.EDGES
-                        Zone {
-                            required property string modelData
-                            readonly property bool h: modelData === "top" || modelData === "bottom"
-                            part: 0; edge: modelData; label: modelData.toUpperCase()
-                            ghost: !scr.p.edges[modelData] || scr.p.edges[modelData].style === "none"
-                            vertical: !h
-                            x: modelData === "right" ? parent.width - scr.t : 0
-                            y: modelData === "bottom" ? parent.height - scr.t : h ? 0 : scr.t
-                            width: h ? parent.width : scr.t
-                            height: h ? scr.t : parent.height - scr.t * 2
-                        }
-                    }
-                }
-
-                // the parts with no place on the screen: plugs under the schematic
-                Grid {
-                    width: parent.width
-                    columns: 3
-                    spacing: 6
-                    Plug { part: 9; label: "COLORS"; sub: Config.colorSource === "wallpaper" ? "FROM WALLPAPER" : SetJs.words(Config.fileConfig.channel); swatch: true }
-                    Plug { part: 10; label: "MOTION"; sub: SetJs.words(Config.fileConfig.intensity) + " · " + SetJs.human("timings.speed", "number", Config.timings.speed) }
-                    Plug { part: 11; label: "AWAY"; sub: Config.fileConfig.idle.enabled ? "LOCK " + SetJs.human("idle.lockAfter", "number", Config.fileConfig.idle.lockAfter) : "TIMERS OFF" }
-                    Plug { part: 12; label: "SERVICES"; sub: "WEATHER " + (Config.fileConfig.weather.enabled ? "ON" : "OFF") }
-                    Plug { part: 13; label: "CAPTURE"; sub: "REPLAY " + (Config.fileConfig.record.replay ? "ON" : "OFF") }
-                    Plug { part: 14; label: "ONI"; sub: Config.fileConfig.oni.enabled ? SetJs.words(Config.fileConfig.oni.provider) : "OFF" }
-                }
-            }
-
-            // a leader from the clicked part to its settings
-            Leader {
-                id: zoneLead
-                z: 2
-                x1: root.zoneX; y1: root.zoneY
-                x2: list.x - 4; y2: list.y + 22
-                color: Theme.main
-                Connections { target: root; function onPageChanged() { zoneLead.play(0, 260); } function onOpenChanged() { if (root.open) zoneLead.play(Theme.dur(420), 320); } }
-            }
-
-            ColumnLayout {
-                id: list
-                anchors { top: head.bottom; topMargin: 18 }
-                x: schem.width + 36
-                width: board.width * 0.4
-                spacing: 0
-
-                // the part's name and what it covers
-                ScrambleText {
-                    id: partHead
-                    Layout.fillWidth: true
-                    target: "// " + root.pages[root.page]
-                    font.family: Theme.headline; font.weight: Font.Black
-                    font.pixelSize: 34
-                    font.variableAxes: ({ "wdth": 125 })
-                    color: Theme.main
-                    onTargetChanged: play()
-                }
-                MText {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 4
-                    wrapMode: Text.Wrap
-                    text: SetJs.PAGES[root.page] || ""
-                    font.pixelSize: 15
-                    color: Qt.alpha(Theme.ink, 0.8)
-                }
-
-                Repeater {
-                    model: root.rows
-                    ColumnLayout {
-                        id: slot
-                        required property var modelData
-                        required property int index
-                        readonly property string grp: root.groupOf(modelData)
-                        readonly property bool newGroup: grp !== "" && (index === 0 || root.groupOf(root.rows[index - 1]) !== grp)
-                        Layout.fillWidth: true
-                        spacing: 0
-                        onYChanged: row.report()
-
-                        // group header: a filled tag and a rule
-                        Item {
-                            visible: slot.newGroup
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: visible ? 30 : 0
-                            Rectangle {
-                                id: gTag
-                                anchors { bottom: parent.bottom; bottomMargin: 5 }
-                                width: gText.implicitWidth + 16; height: 18
-                                color: Theme.main
-                                MText { id: gText; anchors.centerIn: parent; text: slot.grp.toUpperCase(); font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
-                            }
-                            Rectangle { anchors { left: gTag.right; right: parent.right; verticalCenter: gTag.verticalCenter } height: 1; color: Qt.alpha(Theme.main, 0.45) }
-                        }
-
-                        Rectangle {
-                            id: row
-                            readonly property bool sel: slot.index === root.current
-                            readonly property bool editing: sel && root.mode === "edit"
-                            readonly property var val: { Config.fileConfig; root.target; root.edgeSel; return root.value(slot.modelData); }
-                            readonly property string kind: slot.modelData.kind
-                            // switches and short choice lists show every option; long lists show the one in use
-                            readonly property var chips: kind === "bool" ? [false, true] : kind === "choice" && slot.modelData.choices.length <= 5 ? slot.modelData.choices : []
-                            function report() { if (sel) root.selY = slot.y + y + height / 2; }
-                            onSelChanged: report()
-                            onYChanged: report()
-                            onHeightChanged: report()
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: sel ? 46 : 30
-                            Behavior on Layout.preferredHeight { NumberAnimation { duration: Theme.dur(Theme.tFast); easing.type: Easing.OutCubic } }
-                            color: sel ? (editing ? Theme.accent : Theme.ink) : "transparent"
-                            Behavior on color { ColorAnimation { duration: Theme.dur(Theme.tFast) } }
-                            opacity: 0
-                            transform: Translate { id: shift; x: 60 }
-                            Connections { target: root; function onOpenChanged() { if (root.open) rowIn.restart(); } }
-                            Component.onCompleted: { report(); if (root.open) rowIn.restart(); }      // a page switch builds new rows
-                            SequentialAnimation {
-                                id: rowIn
-                                ScriptAction { script: { row.opacity = 0; shift.x = 60; } }
-                                PauseAnimation { duration: Theme.dur(260 + slot.index * 28) }
-                                ParallelAnimation {
-                                    NumberAnimation { target: shift; property: "x"; to: 0; duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic }
-                                    NumberAnimation { target: row; property: "opacity"; to: 1; duration: Theme.dur(180) }
-                                }
-                            }
-
-                            Rectangle { visible: !row.sel; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Qt.alpha(Theme.main, 0.18) }
-                            MText {
-                                x: 14; anchors.verticalCenter: parent.verticalCenter
-                                text: "C" + (root.page + 1) + "-" + String(slot.index + 1).padStart(2, "0")
-                                font.family: Theme.micro
-                                color: row.sel ? Theme.bg : Theme.main
-                            }
-                            MText {
-                                x: 70; anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, values.x - x - 12)
-                                text: slot.modelData.label.toUpperCase()
-                                font.family: row.sel ? Theme.headline : Theme.mono
-                                font.weight: row.sel ? Font.Black : Font.Normal
-                                font.pixelSize: row.sel ? 20 : 13
-                                color: row.sel ? Theme.bg : Theme.ink
-                            }
-                            // value: every option as a chip, a swatch + hex for colors, plain text otherwise
-                            Row {
-                                id: values
-                                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                spacing: 5
-                                Repeater {
-                                    model: row.chips
-                                    Rectangle {
-                                        required property var modelData
-                                        readonly property bool on: row.kind === "bool" ? !!row.val === modelData : row.val === modelData
-                                        width: chipText.implicitWidth + 14; height: 22
-                                        color: on ? (row.sel ? Theme.bg : Theme.main) : "transparent"
-                                        border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
-                                        MText {
-                                            id: chipText
-                                            anchors.centerIn: parent
-                                            text: row.kind === "bool" ? (parent.modelData ? "ON" : "OFF") : root.shown(slot.modelData, parent.modelData)
-                                            font.family: Theme.micro; font.pixelSize: 11
-                                            color: parent.on ? (row.sel ? Theme.ink : Theme.bg) : (row.sel ? Theme.bg : Theme.main)
-                                        }
-                                    }
-                                }
-                                Rectangle {
-                                    visible: row.kind === "color"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 22; height: 22
-                                    border.color: row.sel ? Theme.bg : Theme.ink
-                                    // the color in use right now, pinned or automatic
-                                    color: row.editing && PaletteJs.isColor(root.buffer) ? root.buffer : (Theme[slot.modelData.key] || "transparent")
-                                }
-                                Repeater {
-                                    model: row.kind === "widgets" ? row.val.length + (row.sel && root.mode === "list" ? 1 : 0) : 0
-                                    Rectangle {
-                                        required property int index
-                                        readonly property bool plus: index >= row.val.length
-                                        readonly property bool cur: row.sel && root.mode === "list" && index === root.listIndex
-                                        width: wText.implicitWidth + 12; height: 22
-                                        color: cur ? Theme.accent : "transparent"
-                                        border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
-                                        MText { id: wText; anchors.centerIn: parent; text: parent.plus ? "+" : root.chipName(row.val[parent.index]); font.family: Theme.micro; font.pixelSize: 10; color: parent.cur ? Theme.bg : (row.sel ? Theme.bg : Theme.main) }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            enabled: root.mode === "list" && row.sel
-                                            onClicked: { root.listIndex = parent.index; if (parent.plus) { root.mode = "catalog"; root.catIndex = 0; } }
-                                            onWheel: wheel => { if (parent.plus) return; root.listIndex = parent.index; root.listLook(wheel.angleDelta.y > 0 ? -1 : 1); }
-                                        }
-                                    }
-                                }
-                                MText {
-                                    visible: row.chips.length === 0 && (row.kind !== "widgets" || row.val.length === 0)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    raw: row.editing ? (root.fresh ? "[" + root.buffer + "]" : root.buffer + "▌")
-                                        : (row.sel && row.kind !== "text" && row.kind !== "color" && row.kind !== "wallpaper" && row.kind !== "widgets" ? "◄ " + root.shown(slot.modelData) + " ►" : root.shown(slot.modelData))
-                                    maxLength: 120
-                                    width: Math.min(implicitWidth, 380)
-                                    elide: Text.ElideLeft
-                                    font.family: Theme.micro
-                                    color: row.sel ? Theme.bg : (row.val !== "" && row.val !== undefined ? Theme.ink : Qt.alpha(Theme.ink, 0.45))
-                                }
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: { if (root.mode !== "") return; if (row.sel) root.activate(); else root.current = slot.index; }
-                            }
-                            Cut { id: rowCut }
-                            Connections { target: root; function onRowHit() { if (row.sel) rowCut.cut(3); } }
-                        }
-                    }
-                }
-
-                // the last change, before ▶ after, in a block you can't miss
-                Item { Layout.preferredHeight: 12 }
+            Item { width: 1; height: 8 }
+            Repeater {
+                model: root.pages
                 Rectangle {
-                    visible: root.flash !== ""
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: flashText.implicitHeight + 14
-                    color: root.flash.indexOf("REFUSED") === 0 ? Theme.alarm : Theme.accent
-                    ScrambleText {
-                        id: flashText
-                        x: 10; anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 20
-                        target: root.flash
-                        maxLength: 160
-                        font.family: Theme.micro
-                        color: Theme.bg
-                        onTargetChanged: if (target) play()
-                    }
-                }
-                MText {
-                    visible: Config.warnings.length > 0
-                    Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    wrapMode: Text.Wrap
-                    raw: "FILE WARNINGS // " + Config.warnings.join(" / ")
-                    maxLength: 400
-                    font.family: Theme.micro
-                    color: Theme.alarm
-                }
-            }
-
-            // a leader from the selected row to its brief
-            Leader {
-                id: lead
-                z: 2
-                x1: list.x + list.width + 8; y1: list.y + root.selY
-                x2: brief.x; y2: brief.y + 27
-                color: Theme.accent
-                Connections {
-                    target: root
-                    function onCurrentChanged() { lead.play(0, 220); }
-                    function onPageChanged() { lead.play(200, 300); }
-                    function onOpenChanged() { if (root.open) lead.play(Theme.dur(500), 360); }
-                }
-            }
-
-            Frame {
-                id: brief
-                readonly property var r: root.rows[root.current]
-                readonly property var h: r ? SetJs.help(r.hid) : ({})
-                readonly property var v: { Config.fileConfig; root.target; root.edgeSel; return r ? root.value(r) : undefined; }
-                readonly property bool steps: !!r && (r.kind === "choice" || r.kind === "bool" || r.kind === "number")
-                readonly property var nextV: steps ? SetJs.nextValue(r, v, 1) : undefined
-                readonly property var prevV: steps && r.kind !== "bool" ? SetJs.nextValue(r, v, -1) : undefined
-                readonly property bool chan: !!r && r.hid === "look.channel"
-                // the one line under a plate: what that value means, or that the arrows hit the end of the range
-                function note(x) {
-                    if (r.kind === "number" && x === v) return "Already at the " + (x >= r.max ? "top" : "bottom") + " of its range.";
-                    return SetJs.about(r.hid, x);
-                }
-                visible: !!r
-                anchors { top: list.top; topMargin: 14 }
-                x: list.x + list.width + 50
-                width: board.width - x
-                height: briefCol.implicitHeight + 40
-                color: Qt.alpha(Theme.bg, 0.92)
-                border.width: 1
-                border.color: Qt.alpha(Theme.main, 0.35)
-                markColor: Theme.main
-                mark: 10
-                MarkGrid { anchors.fill: parent; pitch: 64; color: Theme.main; opacity: 0.14 }
-                RuleBank {
-                    id: briefRules
-                    anchors { top: parent.bottom; topMargin: 18; right: parent.right }
-                    width: parent.width * 0.6
-                    rows: 6; pitch: 9; lineWidth: 2; seed: root.current + root.page * 31
-                    from: "right"
-                    color: Qt.alpha(Theme.main, 0.5)
-                    Connections { target: root; function onCurrentChanged() { briefRules.play(0, 400); } function onOpenChanged() { if (root.open) briefRules.play(Theme.dur(500), 600); } }
-                }
-                Cut { id: briefCut }
-                Connections { target: root; function onRowHit() { briefCut.cut(2); } }
-
-                ColumnLayout {
-                    id: briefCol
-                    x: 20; y: 18
-                    width: parent.width - 40
-                    spacing: 10
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Rectangle {
-                            implicitWidth: codeText.implicitWidth + 16; implicitHeight: 18
-                            color: Theme.accent
-                            MText { id: codeText; anchors.centerIn: parent; text: brief.r ? "C" + (root.page + 1) + "-" + String(root.current + 1).padStart(2, "0") + " // " + root.groupOf(brief.r).toUpperCase() : ""; font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
-                        }
-                        Item { Layout.fillWidth: true }
-                        MText { text: "BRIEF"; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.5) }
-                    }
-                    ScrambleText {
-                        id: briefHead
-                        Layout.fillWidth: true
-                        target: brief.r ? brief.r.label.toUpperCase() : ""
-                        maxLength: 80
-                        wrapMode: Text.Wrap
-                        font.family: Theme.headline; font.weight: Font.Black
-                        font.pixelSize: 40
-                        font.variableAxes: ({ "wdth": 125 })
-                        color: Theme.main
-                        onTargetChanged: play()
-                    }
+                    id: cat
+                    required property string modelData
+                    required property int index
+                    readonly property bool sel: !root.query && root.page === index
+                    width: rail.width; height: 32
+                    color: sel ? Theme.main : catHover.containsMouse ? Qt.alpha(Theme.main, 0.15) : "transparent"
                     MText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        raw: brief.h.help || ""
-                        maxLength: 300
-                        font.pixelSize: 16
+                        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                        text: cat.modelData.toUpperCase()
+                        font.family: Theme.headline; font.weight: Font.Bold; font.pixelSize: 13
+                        color: cat.sel ? Theme.bg : Theme.ink
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Qt.alpha(Theme.main, 0.4) }
-
-                    Plate {
-                        now: true
-                        key: "NOW"
-                        swatch: brief.chan ? Theme.channels[brief.v] : null
-                        value: brief.r ? root.shown(brief.r) : ""
-                        note: brief.r ? (brief.r.kind === "color" && !brief.v ? "Automatic: " + (brief.h.auto || "") + "." : brief.r.kind === "text" && !brief.v && brief.h.auto ? "Automatic: " + brief.h.auto + "." : SetJs.about(brief.r.hid, brief.v)) : ""
-                    }
-                    // what each key does from here
-                    Plate {
-                        visible: root.mode === "edit"
-                        key: "ENTER"
-                        value: "SAVE " + (root.buffer || "EMPTY")
-                        note: brief.r && brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : brief.r && brief.r.kind === "number" ? "Any number from " + brief.r.min + " to " + brief.r.max + "." : ""
-                    }
-                    Plate { visible: root.mode === "edit"; key: "ESC"; value: "KEEP " + (brief.r ? root.shown(brief.r) : "") }
-                    Plate {
-                        visible: root.mode === "" && brief.steps
-                        key: brief.r && brief.r.kind === "bool" ? "ENTER ◄►" : brief.prevV === brief.nextV ? "ENTER ◄►" : "ENTER ►"
-                        value: brief.steps ? root.shown(brief.r, brief.nextV) : ""
-                        note: brief.steps ? brief.note(brief.nextV) : ""
-                        swatch: brief.chan ? Theme.channels[brief.nextV] : null
-                    }
-                    Plate {
-                        visible: root.mode === "" && brief.prevV !== undefined && brief.prevV !== brief.nextV
-                        key: "◄"
-                        value: brief.prevV !== undefined ? root.shown(brief.r, brief.prevV) : ""
-                        note: brief.prevV !== undefined ? brief.note(brief.prevV) : ""
-                        swatch: brief.chan ? Theme.channels[brief.prevV] : null
-                    }
-                    Plate {
-                        visible: root.mode === "" && !!brief.r && !brief.steps
-                        key: "ENTER"
-                        value: !brief.r ? "" : brief.r.kind === "color" ? "TYPE A COLOR" : brief.r.kind === "wallpaper" ? "OPEN THE PICKER" : brief.r.kind === "widgets" ? "ARRANGE THE LIST" : "TYPE A NEW VALUE"
-                        note: !brief.r ? "" : brief.r.kind === "wallpaper" ? "Shows the images in " + Config.wallpaperDir + "." : brief.r.kind === "widgets" ? "Move, remove and add widgets one by one." + (brief.r.catalog === LayoutJs.WIDGETS ? " Each one can take its own look over the bar's: ↑↓ or scroll on it." : "") : brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : ""
-                    }
-                    Plate {
-                        visible: root.mode === "" && root.clearable(brief.r)
-                        key: "DEL"
-                        value: "BACK TO AUTO"
-                        note: brief.h.auto ? "Uses " + brief.h.auto + "." : ""
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Qt.alpha(Theme.main, 0.4) }
-                    MText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        raw: !brief.r ? "" : brief.r.view ? "Only picks what the lines below edit. Nothing is saved."
-                            : "Applies at once" + (root.rows[0] === root.monitorRow ? " to " + (root.target === "*" ? "every screen without its own settings" : "screen " + root.target) : "") + ". Saved in config.json."
-                        maxLength: 200
-                        font.family: Theme.micro
-                        color: Qt.alpha(Theme.ink, 0.6)
-                    }
-                    MText {
-                        visible: !!brief.r && brief.r.kind === "number"
-                        Layout.fillWidth: true
-                        raw: brief.r && brief.r.kind === "number" ? "RANGE // " + root.shown(brief.r, brief.r.min) + " TO " + root.shown(brief.r, brief.r.max) + " // STEP " + brief.r.step : ""
-                        maxLength: 120
-                        font.family: Theme.micro
-                        color: Qt.alpha(Theme.ink, 0.6)
-                    }
+                    MouseArea { id: catHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.query = ""; root.page = cat.index; root.mode = ""; root.menu = null; } }
                 }
             }
         }
-
-        // widget catalog: every widget the list can take; Enter adds the picked one at the cursor
-        Item {
-            visible: root.mode === "catalog"
-            x: Math.max(220, root.width * 0.14)
-            y: root.height * 0.1
-            width: Math.min(root.width - x - 60, 1100)
-            Headline { id: catHead; text: "Widget catalog"; font.pixelSize: 30 }
-            MText {
-                anchors { top: catHead.bottom; topMargin: 4 }
-                text: "ADD TO // " + (root.rows[root.current] ? root.rows[root.current].label.toUpperCase() : "") + "   ARROWS // MOVE   ENTER // ADD   ESC // BACK"
-                font.family: Theme.micro
-                color: Qt.alpha(Theme.ink, 0.6)
-            }
-            Grid {
-                y: 70
-                columns: 6
-                spacing: 8
+        // full screen or side panel, and where the file lives
+        Column {
+            anchors { left: rail.left; bottom: parent.bottom; bottomMargin: 18 }
+            width: rail.width
+            spacing: 6
+            MText { text: "WINDOW"; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+            Row {
                 Repeater {
-                    model: root.catalogIds
+                    model: [["full", "FULL"], ["side", "SIDE"]]
                     Rectangle {
-                        required property string modelData
-                        required property int index
-                        readonly property bool sel: index === root.catIndex
-                        width: 170; height: 40
-                        color: sel ? Theme.main : "transparent"
-                        border.color: Qt.alpha(Theme.main, sel ? 1 : 0.4)
-                        MText { anchors.centerIn: parent; text: root.wname(parent.modelData); font.family: Theme.micro; font.pixelSize: 11; color: parent.sel ? Theme.bg : Theme.ink }
-                        MouseArea { anchors.fill: parent; onClicked: root.catalogAdd(parent.index) }
+                        required property var modelData
+                        readonly property bool sel: (modelData[0] === "side") === root.side
+                        width: rail.width / 2; height: 28
+                        color: sel ? Theme.main : "transparent"; border.color: Theme.main
+                        MText { anchors.centerIn: parent; text: parent.modelData[1]; font.family: Theme.micro; font.pixelSize: 11; color: parent.sel ? Theme.bg : Theme.main }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Config.save({ settingsPanel: { mode: parent.modelData[0] } }) }
+                    }
+                }
+            }
+            MText { width: parent.width; raw: Config.path; maxLength: 200; elide: Text.ElideMiddle; font.family: Theme.micro; font.pixelSize: 9; color: Qt.alpha(Theme.ink, 0.45) }
+        }
+
+        // ── the picked category ──
+        Item {
+            id: content
+            x: rail.x + rail.width + (root.side ? 18 : 36)
+            y: 18
+            width: sheet.width - x - 18
+            height: sheet.height - 36
+            readonly property bool narrow: width < 720
+            visible: root.mode === ""
+
+            Headline { id: pageHead; text: root.query ? "Search" : root.pages[root.page]; font.pixelSize: root.side ? 26 : 34 }
+            MText {
+                id: pageNote
+                anchors { top: pageHead.bottom; topMargin: 4 }
+                width: parent.width
+                wrapMode: Text.Wrap
+                raw: root.query ? (root.rows.length ? root.rows.length + " settings match “" + root.query + "”." : "Nothing matches “" + root.query + "”.") : SetJs.PAGES[root.page]
+                maxLength: 300
+                color: Qt.alpha(Theme.ink, 0.65)
+            }
+            MText {
+                id: flashLine
+                anchors { top: pageNote.bottom; topMargin: 6 }
+                width: parent.width
+                raw: root.flash; maxLength: 200
+                font.family: Theme.micro; font.pixelSize: 10
+                color: root.flash.indexOf("REFUSED") === 0 ? Theme.alarm : Theme.main
+            }
+            Flickable {
+                id: flick
+                anchors { top: flashLine.bottom; topMargin: 10; left: parent.left; right: parent.right; bottom: parent.bottom }
+                clip: true
+                contentHeight: rowsCol.implicitHeight + 40
+                boundsBehavior: Flickable.StopAtBounds
+                onContentYChanged: root.menu = null
+                Column {
+                    id: rowsCol
+                    width: flick.width
+                    spacing: 0
+                    Repeater {
+                        model: root.rows
+                        Item {
+                            id: line
+                            required property var modelData
+                            required property int index
+                            readonly property var r: modelData
+                            readonly property string grp: root.groupOf(r)
+                            readonly property bool newGroup: index === 0 || root.groupOf(root.rows[index - 1]) !== grp
+                            readonly property bool wide: r.kind === "widgets" || content.narrow
+                            readonly property string now: r.kind === "choice" || r.kind === "bool" ? SetJs.about(r.hid, root.value(r)) : ""
+                            width: rowsCol.width
+                            height: (newGroup ? 40 : 0) + body.height + 20
+                            MText {
+                                visible: line.newGroup
+                                y: 14
+                                raw: line.grp.toUpperCase(); maxLength: 60
+                                font.family: Theme.micro; font.pixelSize: 11; font.letterSpacing: 2
+                                color: Theme.main
+                            }
+                            Rectangle { visible: line.newGroup; y: 34; width: parent.width; height: 1; color: Qt.alpha(Theme.main, 0.35) }
+                            Item {
+                                id: body
+                                y: (line.newGroup ? 40 : 0) + 10
+                                width: parent.width
+                                height: line.wide ? text.height + 10 + ctl.height : Math.max(text.height, ctl.height)
+                                Column {
+                                    id: text
+                                    width: line.wide ? parent.width : parent.width - ctl.width - 24
+                                    spacing: 3
+                                    MText { width: parent.width; raw: line.r.label; maxLength: 80; font.family: Theme.headline; font.weight: Font.Bold; font.pixelSize: 15 }
+                                    MText { width: parent.width; wrapMode: Text.Wrap; raw: SetJs.help(line.r.hid).help || (line.r.view ? "Picks what the settings below change." : ""); maxLength: 300; font.pixelSize: 12; color: Qt.alpha(Theme.ink, 0.6) }
+                                    MText { visible: line.now !== ""; width: parent.width; wrapMode: Text.Wrap; raw: "Now: " + line.now; maxLength: 300; font.pixelSize: 12; color: Theme.main }
+                                }
+                                Loader {
+                                    id: ctl
+                                    x: line.wide ? 0 : parent.width - width
+                                    y: line.wide ? text.height + 10 : 0
+                                    width: line.r.kind === "widgets" ? parent.width : implicitWidth
+                                    sourceComponent: ({ choice: choiceC, bool: switchC, number: sliderC, text: fieldC, color: fieldC, widgets: zoneC, wallpaper: wallC })[line.r.kind] || null
+                                    Component { id: choiceC; ChoiceBox { row: line.r } }
+                                    Component { id: switchC; Switch { row: line.r } }
+                                    Component { id: sliderC; Slider { row: line.r } }
+                                    Component { id: fieldC; Field { row: line.r } }
+                                    Component { id: zoneC; Zone { row: line.r; width: body.width } }
+                                    Component {
+                                        id: wallC
+                                        Rectangle {
+                                            implicitWidth: 260; implicitHeight: 110
+                                            color: "transparent"; border.color: Theme.main
+                                            Image {
+                                                anchors { fill: parent; margins: 3; bottomMargin: 26 }
+                                                source: Config.wallpaper ? "file://" + Config.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
+                                                sourceSize: Qt.size(320, 180); fillMode: Image.PreserveAspectCrop; asynchronous: true
+                                            }
+                                            MText { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 } raw: "CHANGE · " + root.shown(line.r); maxLength: 80; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.mode = "pick"; root.pickIndex = Math.max(0, wallFiles.indexOf("file://" + Config.wallpaper)); keys.forceActiveFocus(); } }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.alpha(Theme.ink, 0.07) }
+                        }
                     }
                 }
             }
         }
 
-        // wallpaper picker: the folder's images as a grid, the selected one stands out
+        // ── wallpaper picker: the folder's images as a grid; click one to use it ──
         Item {
             visible: root.mode === "pick"
-            x: Math.max(220, root.width * 0.14)
-            y: root.height * 0.08
-            width: root.width - x - 60
-            height: root.height - y - 60
+            x: content.x; y: content.y; width: content.width; height: content.height
 
-            Headline { id: pickHead; text: "Wallpaper archive"; font.pixelSize: 30 }
-            MText {
-                anchors { top: pickHead.bottom; topMargin: 4 }
-                raw: wallFiles.count + " FILES // " + Config.wallpaperDir + "   ARROWS // MOVE   ENTER // USE   ESC // BACK"
-                maxLength: 300
-                width: parent.width
-                font.family: Theme.micro
-                color: Qt.alpha(Theme.ink, 0.6)
+            Row {
+                id: pickHead
+                spacing: 14
+                Chip { anchors.verticalCenter: parent.verticalCenter; label: "◄ BACK"; onClicked: root.mode = "" }
+                Headline { text: "Wallpaper"; font.pixelSize: root.side ? 26 : 34 }
             }
-            // the colors this image would give (colors from wallpaper), for the selected or hovered tile
+            MText {
+                id: pickNote
+                anchors { top: pickHead.bottom; topMargin: 4 }
+                width: parent.width
+                raw: wallFiles.count + " images in " + Config.wallpaperDir + ". Click one to use it."
+                maxLength: 300
+                color: Qt.alpha(Theme.ink, 0.65)
+            }
+            // the colors the pointed-at image would give (colors from wallpaper)
             ColorQuantizer {
                 id: previewQ
                 source: root.mode === "pick" && wallFiles.count ? "file://" + String(wallFiles.get(root.pickIndex, "filePath")).split("/").map(encodeURIComponent).join("/") : ""
@@ -1155,42 +674,32 @@ PanelWindow {
                 rescaleSize: 128
             }
             Row {
-                readonly property var pal: PaletteJs.fromSwatches(previewQ.colors)
-                anchors { right: parent.right; top: parent.top }
-                spacing: 6
-                MText { anchors.verticalCenter: parent.verticalCenter; text: Config.colorSource === "wallpaper" ? "COLORS //" : "COLORS IF FROM WALLPAPER //"; font.family: Theme.micro; color: Qt.alpha(Theme.ink, 0.6) }
+                id: pal
+                readonly property var p: PaletteJs.fromSwatches(previewQ.colors)
+                anchors { top: pickNote.bottom; topMargin: 8 }
+                spacing: 4
+                MText { anchors.verticalCenter: parent.verticalCenter; text: Config.colorSource === "wallpaper" ? "COLORS  " : "COLORS IF FROM WALLPAPER  "; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
                 Repeater {
                     model: ["bg", "main", "accent", "ink"]
-                    Column {
-                        required property string modelData
-                        spacing: 2
-                        Rectangle {
-                            width: 46; height: 28
-                            color: parent.parent.pal ? parent.parent.pal[parent.modelData] : "transparent"
-                            border.color: Qt.alpha(Theme.ink, 0.4)
-                        }
-                        MText { text: parent.modelData.toUpperCase(); font.family: Theme.micro; font.pixelSize: 9; color: Qt.alpha(Theme.ink, 0.6) }
-                    }
+                    Rectangle { required property string modelData; width: 40; height: 18; color: pal.p ? pal.p[modelData] : "transparent"; border.color: Qt.alpha(Theme.ink, 0.4) }
                 }
             }
             MText {
                 visible: wallFiles.count === 0
                 anchors.centerIn: parent
-                raw: "NO IMAGES IN " + Config.wallpaperDir + "  //  SET wallpaperDir IN config.json"
+                raw: "No images in " + Config.wallpaperDir + ". Set the folder under Wallpaper."
                 maxLength: 300
-                font.family: Theme.micro
                 color: Theme.alarm
             }
             GridView {
                 id: grid
                 readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
-                anchors { fill: parent; topMargin: 64 }
+                anchors { top: pal.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: parent.bottom }
                 clip: true
-                cellWidth: 300; cellHeight: 190
+                cellWidth: root.side ? 230 : 280; cellHeight: root.side ? 150 : 180
                 model: wallFiles
                 currentIndex: root.pickIndex
                 highlightFollowsCurrentItem: false
-                // keep the keyboard selection on screen
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
                 delegate: Item {
                     id: tile
@@ -1198,13 +707,14 @@ PanelWindow {
                     required property string filePath
                     required property string fileName
                     readonly property bool sel: index === root.pickIndex
+                    readonly property bool inUse: !!Config.colors.wallpaper && filePath === Config.wallpaper
                     width: grid.cellWidth; height: grid.cellHeight
                     Rectangle {
                         anchors { fill: parent; margins: tile.sel ? 2 : 8 }
                         Behavior on anchors.margins { NumberAnimation { duration: Theme.dur(Theme.tFast) } }
                         color: Theme.bg
-                        border.color: tile.sel ? Theme.accent : Qt.alpha(Theme.main, 0.35)
-                        border.width: tile.sel ? 3 : 1
+                        border.color: tile.inUse ? Theme.main : tile.sel ? Theme.accent : Qt.alpha(Theme.main, 0.35)
+                        border.width: tile.sel || tile.inUse ? 3 : 1
                         Image {
                             anchors { fill: parent; margins: 3; bottomMargin: 24 }
                             source: "file://" + tile.filePath.split("/").map(encodeURIComponent).join("/")
@@ -1215,25 +725,72 @@ PanelWindow {
                         }
                         MText {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 5 }
-                            raw: (Config.colors.wallpaper && tile.filePath === Config.wallpaper ? "IN USE // " : "") + tile.fileName
+                            raw: (tile.inUse ? "IN USE · " : "") + tile.fileName
                             maxLength: 120
-                            font.family: Theme.micro; font.pixelSize: 11
+                            font.family: Theme.micro; font.pixelSize: 10
                             color: tile.sel ? Theme.accent : Theme.ink
                         }
                     }
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        // hovering selects, so the color preview follows the pointer too
+                        cursorShape: Qt.PointingHandCursor
+                        // pointing selects (the colors follow); only a real move counts, so arrow keys win when tiles scroll under a still pointer
                         onPositionChanged: mouse => { const p = mapToItem(null, mouse.x, mouse.y); if (p.x !== root.hoverAt.x || p.y !== root.hoverAt.y) { root.hoverAt = p; root.pickIndex = tile.index; } }
-                        onClicked: { if (tile.sel) root.pickWallpaper(); else root.pickIndex = tile.index; }
+                        onClicked: { root.pickIndex = tile.index; root.pickWallpaper(); }
+                    }
+                }
+            }
+        }
+
+        // ── the open menu, over everything in the sheet ──
+        Rectangle {
+            id: menuBox
+            visible: !!root.menu
+            z: 100
+            readonly property var m: root.menu || ({ x: 0, y: 0, w: 300, items: [] })
+            width: Math.min(m.w, sheet.width - 24)
+            height: Math.min(menuList.contentHeight + 12, 460, sheet.height - 24)
+            x: Math.max(12, Math.min(m.x, sheet.width - width - 12))
+            // below the control when it fits, else above it
+            y: m.y + height < sheet.height - 12 ? m.y : Math.max(12, m.y - height - 44)
+            color: Theme.bg
+            border.color: Theme.main
+            MouseArea { anchors.fill: parent }
+            ListView {
+                id: menuList
+                anchors { fill: parent; margins: 6 }
+                clip: true
+                model: menuBox.m.items
+                boundsBehavior: Flickable.StopAtBounds
+                delegate: Rectangle {
+                    id: opt
+                    required property var modelData
+                    width: menuList.width
+                    height: optCol.implicitHeight + 14
+                    color: optHover.containsMouse ? Qt.alpha(Theme.main, 0.18) : opt.modelData.on ? Qt.alpha(Theme.main, 0.08) : "transparent"
+                    Rectangle { visible: !!opt.modelData.on; width: 3; height: parent.height; color: Theme.main }
+                    Column {
+                        id: optCol
+                        x: 12; y: 7
+                        width: parent.width - 24
+                        spacing: 2
+                        MText {
+                            width: parent.width
+                            raw: opt.modelData.label + (opt.modelData.on ? "  ✓" : ""); maxLength: 80
+                            font.family: Theme.headline; font.weight: Font.Bold; font.pixelSize: 13
+                            color: opt.modelData.alarm ? Theme.alarm : opt.modelData.on ? Theme.main : Theme.ink
+                        }
+                        MText { visible: !!opt.modelData.note; width: parent.width; wrapMode: Text.Wrap; raw: opt.modelData.note || ""; maxLength: 200; font.pixelSize: 12; color: Qt.alpha(Theme.ink, 0.6) }
+                    }
+                    MouseArea {
+                        id: optHover
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { const act = opt.modelData.act; root.menu = null; act(); }
                     }
                 }
             }
         }
     }
-    Collapse { id: collapse; target: stage; onFinished: if (!root.open) { stage.progress = 0; reset(); } }
     Cut { id: cut }
-    // one or two frames of a pattern flash as it opens, the video's hard-cut punctuation
-    Interstitial { id: openFlash; Connections { target: root; function onOpenChanged() { if (root.open) openFlash.flash(); } } }
 }

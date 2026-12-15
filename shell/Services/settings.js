@@ -5,7 +5,7 @@
 
 // one line per part of the schematic, in the panel's `pages` order
 var PAGES = [
-    "The bars along the screen edges and what sits in them. Click an edge in the drawing to pick it.",
+    "The bars along the screen edges and what sits in them. Pick an edge, then its style and its widgets.",
     "A tall panel of big widgets along one side of the screen.",
     "A row of app icons along one edge, like a dock.",
     "Widgets drawn on the desktop itself, under your windows.",
@@ -43,7 +43,7 @@ var HELP = {
     "look.ink":       { help: "The color of ordinary text.", auto: "from the channel or wallpaper" },
     "look.alarm":     { help: "Warnings, refusals and critical messages.", auto: "from the channel or wallpaper" },
     "look.wallpaperDir": { help: "The folder the wallpaper picker shows.", auto: "~/Pictures/Wallpapers" },
-    "look.wallpaper": { help: "The picture behind your windows. Enter opens the picker.", auto: "no picture" },
+    "look.wallpaper": { help: "The picture behind your windows. Click it to pick another.", auto: "no picture" },
     "look.background": { help: "Whether the shell draws the wallpaper at all.",
                         about: { "true": "The shell draws the wallpaper.", "false": "Left to another tool, such as swww or swaybg." } },
     "look.clipboard": { help: "Keep a history of what you copy, for the clipboard panel.",
@@ -86,16 +86,16 @@ var HELP = {
     "layout.opacity": { help: "How solid the bar is. 1 is fully solid, 0 is see-through." },
     "layout.autohide": { help: "Whether this bar hides when you are not using it.",
                         about: { off: "Always shown.", hover: "Hidden until the pointer reaches the edge." } },
-    "layout.start":   { help: "Widgets at the start of the bar (left, or top on a side edge). Enter to arrange." },
-    "layout.center":  { help: "Widgets in the middle of the bar. Enter to arrange." },
-    "layout.end":     { help: "Widgets at the end of the bar (right, or bottom on a side edge). Enter to arrange." },
+    "layout.start":   { help: "Widgets at the start of the bar (left, or top on a side edge). Click one for its look, to move or remove it; + adds one." },
+    "layout.center":  { help: "Widgets in the middle of the bar. Click one for its look, to move or remove it; + adds one." },
+    "layout.end":     { help: "Widgets at the end of the bar (right, or bottom on a side edge). Click one for its look, to move or remove it; + adds one." },
 
     // ── sidebar + dock ──
     "side.mode":      { help: "A tall panel of big widgets along one side.",
                         about: { off: "No sidebar.", pinned: "Always there; windows make room for it.", slide: "Slides in when the pointer touches that edge." } },
     "side.side":      { help: "Which side the sidebar sits on." },
     "side.width":     { help: "How wide the sidebar is.", unit: "px" },
-    "side.widgets":   { help: "The big widgets in the sidebar, top to bottom. Enter to arrange." },
+    "side.widgets":   { help: "The big widgets in the sidebar, top to bottom. Click one to move or remove it; + adds one." },
     "dock.mode":      { help: "A row of app icons, like a dock.",
                         about: { off: "No dock.", always: "Always shown.", autohide: "Hidden until the pointer reaches its edge." } },
     "dock.edge":      { help: "Which screen edge the dock sits on." },
@@ -107,7 +107,7 @@ var HELP = {
     "dock.pinned":    { help: "Apps that always have an icon, by app id, separated by commas.", auto: "no pinned apps" },
 
     // ── desktop ──
-    "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Enter to arrange." },
+    "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Click one to move or remove it; + adds one." },
     "desk.move":      { help: "Turn on to drag desktop widgets into place. Settings closes while you do.",
                         about: { "true": "Desktop widgets can be dragged.", "false": "Desktop widgets stay put." } },
 
@@ -196,6 +196,8 @@ var HELP = {
                                        ticket: "A paper manifest down the left side, results as ticket stubs.", band: "One wide color band across the middle, results as tiles.", flood: "The original: color floods the whole screen." } },
     "dashboard.style":      { help: "How the dashboard (Mod+S) looks when it opens.",
                               about: { board: "Every tile at once over the whole screen, quick switches along the bottom.", column: "A column on the right, your windows stay in view; tabs for messages, calendar, system, network and sound." } },
+    "settingsPanel.mode":   { help: "How much of the screen this settings window takes.",
+                              about: { full: "The whole screen, dimmed behind.", side: "A panel on the right; your wallpaper and bars stay in view, so changes show as you make them." } },
     "launcher.emoji":       { help: "Type : in the launcher to search emoji.",
                               about: { "true": ": switches to emoji.", "false": ": is just a character." } },
     "launcher.windows":     { help: "Type > in the launcher to search open windows.",
@@ -237,7 +239,7 @@ var HELP = {
 
 // Group titles for the features.js pages
 var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
-               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", notifs: "Notifications", weather: "Weather",
+               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", settingsPanel: "Settings window", notifs: "Notifications", weather: "Weather",
                record: "Recording", oni: "ONI" };
 
 function help(hid) { return HELP[hid] || { help: "" }; }
@@ -277,3 +279,38 @@ function nextValue(row, v, dir) {
     if (row.kind === "number") return Math.round(Math.max(row.min, Math.min(row.max, v + dir * row.step)) * 1000) / 1000;
     return undefined;
 }
+
+// One line per widget for the "add a widget" menus: bar widgets (layout.js WIDGETS), then the big
+// sidebar/desktop ones (layout.js KIT). Tests check every widget has a line and no line is left over.
+var BAR_WIDGETS = {
+    workspaces: "Your workspaces; click one to go there.", workspaceName: "The name of the workspace you are on.",
+    windowTitle: "The title of the focused window.", taskbar: "An icon for every open window; click to focus it.",
+    launcher: "A button that opens the app launcher.", media: "What is playing, with play and pause.",
+    clock: "The time.", date: "Today's date.", tray: "Tray icons from apps that have them.",
+    volume: "Volume level; scroll to change it, click to mute.", mic: "Microphone on or off; click to mute.",
+    network: "Wi-Fi or wired link and its strength.", bluetooth: "Bluetooth on or off and what is linked.",
+    battery: "Battery level on laptops.", keyboard: "The keyboard layout; click to switch.",
+    cpu: "Processor load.", ram: "Memory in use.", notifications: "How many messages are waiting; click for the history.",
+    dnd: "Do not disturb on or off.", dashboard: "Opens the dashboard (Mod+S).", settings: "Opens these settings.",
+    keys: "Opens the keybind editor.", calendar: "Today's date; click for the month.", idleInhibit: "Keeps the screen awake while on.",
+    clipboard: "Opens the clipboard history.", screenshot: "Takes a screenshot of an area.", power: "Opens the power menu.",
+    codes: "Status codes: shell, monitor, refresh rate.", counts: "How many workspaces and windows there are.",
+    label: "A fixed line of your own text.", marquee: "A running band of your own text.",
+    visualizer: "A small audio visualizer for what is playing.", telemetry: "CPU, GPU and temperature in one line.",
+    netRate: "Download and upload speed right now.", rules: "Workspaces as tiny line banks, one line per window.",
+    target: "Battery or volume inside a small target mark.", events: "The date and your next calendar event.",
+    ticker: "A small running strip of recent messages.", spacer: "Empty room between widgets.",
+    divider: "A thin line between widgets.", strip: "A live map of niri's scrolling strip of windows.",
+    readout: "Live readings in one slim line, for a thin bottom bar.", record: "Starts and stops screen recording.",
+    nightLight: "Night light on, off or on a schedule.", brightness: "Screen brightness; scroll to change it.",
+    weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer."
+};
+var KIT_WIDGETS = {
+    spectrum: "The audio visualizer, big: bars, ring, horizon or the 3D ridge.", orbitClock: "A large clock with orbiting hands and the date.",
+    telemetryFan: "Readings fanned out from one point, the busiest one lit.", telemetryArcs: "CPU, memory and GPU as arc meters.",
+    harness: "Your network links as cables, lit while data flows.", sectorRules: "Each workspace as a bank of lines, one per window.",
+    wordWall: "The song or workspace name repeated in tilted rows.", target: "A value inside closing target marks.",
+    lattice: "The month as a grid of marks, event days ticked.", ticker: "A running headline band with recent messages under it.",
+    media: "What is playing, big, with cover art.", notifications: "Your recent messages.", toggles: "Quick switches: Wi-Fi, Bluetooth, quiet, mute, mic."
+};
+function widgetAbout(id, kit) { return (kit ? KIT_WIDGETS : BAR_WIDGETS)[id] || ""; }
