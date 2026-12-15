@@ -505,6 +505,12 @@ test("calendar: countdown to the next timed event", () => {
     assert.equal(cal.next(ev, 200 * M).label, "IN 6D 2H");
     assert.equal(cal.next(ev, 9200 * M), null);
 });
+test("calendar: ISO week numbers", () => {
+    assert.equal(cal.week(new Date(2026, 11, 15)), 51);
+    assert.equal(cal.week(new Date(2027, 0, 1)), 53);     // 2026 has 53 weeks
+    assert.equal(cal.week(new Date(2025, 11, 29)), 1);    // Monday of 2026's week 1
+});
+
 test("calendar: busy days, upcoming and labels", () => {
     const D = (y, m, d, h = 0) => new Date(y, m, d, h).getTime();
     const ev = [

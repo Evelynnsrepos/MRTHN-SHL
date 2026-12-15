@@ -65,6 +65,9 @@ var SCHEMA = {
         emoji:          { kind: "bool", def: true, label: "Emoji mode ( : )" },
         windows:        { kind: "bool", def: true, label: "Windows mode ( > )" }
     },
+    dashboard: {
+        style:          { kind: "choice", def: "board", choices: ["board", "column"], label: "Dashboard" }
+    },
     notifs: {
         group:          { kind: "bool", def: true, label: "Group history by app" }
     }

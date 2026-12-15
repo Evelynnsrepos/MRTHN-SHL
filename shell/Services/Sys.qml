@@ -23,6 +23,7 @@ Singleton {
     // the last 60 samples (2 min) for the readout's and the rail's traces
     property var cpuHist: []
     property var gpuHist: []
+    property var memHist: []
     property var netHist: []
     function sample() {
         [stat, meminfo, loadavg, up, netdev].forEach(f => f.reload());
@@ -38,6 +39,7 @@ Singleton {
         uptime = SysJs.uptimeHours(up.text());
         cpuHist = cpuHist.concat([cpu]).slice(-60);
         gpuHist = gpuHist.concat([Math.max(0, gpu)]).slice(-60);
+        memHist = memHist.concat([root.mem]).slice(-60);
         netHist = netHist.concat([nets[0] ? nets[0].rx : 0]).slice(-60);
     }
     Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: root.watching > 0; onTriggered: root.sample() }

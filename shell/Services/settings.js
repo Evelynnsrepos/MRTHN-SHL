@@ -194,6 +194,8 @@ var HELP = {
     "launcher.style":       { help: "How the app launcher looks when it opens.",
                               about: { docket: "A giant query over slanted result cards. Desktop stays in view.", reticle: "A targeting ring in the middle, results as targets on it.",
                                        ticket: "A paper manifest down the left side, results as ticket stubs.", band: "One wide color band across the middle, results as tiles.", flood: "The original: color floods the whole screen." } },
+    "dashboard.style":      { help: "How the dashboard (Mod+S) looks when it opens.",
+                              about: { board: "Every tile at once over the whole screen, quick switches along the bottom.", column: "A column on the right, your windows stay in view; tabs for messages, calendar, system, network and sound." } },
     "launcher.emoji":       { help: "Type : in the launcher to search emoji.",
                               about: { "true": ": switches to emoji.", "false": ": is just a character." } },
     "launcher.windows":     { help: "Type > in the launcher to search open windows.",
@@ -235,7 +237,7 @@ var HELP = {
 
 // Group titles for the features.js pages
 var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
-               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", notifs: "Notifications", weather: "Weather",
+               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", notifs: "Notifications", weather: "Weather",
                record: "Recording", oni: "ONI" };
 
 function help(hid) { return HELP[hid] || { help: "" }; }

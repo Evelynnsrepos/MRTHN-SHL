@@ -62,7 +62,7 @@ PanelWindow {
     readonly property var awayRows: fRows("idle").concat(fRows("nightLight"))
     function lookPick(keys) { return keys.map(k => lookRows.find(r => r.key === k)); }
     readonly property var serviceRows: fRows("bluetooth").concat(fRows("weather"), lookPick(["clipboard", "calendar"]))
-    readonly property var launcherRows: fRows("launcher").concat(lookPick(["terminal"]))
+    readonly property var launcherRows: fRows("launcher").concat(lookPick(["terminal"]), fRows("dashboard"))
     readonly property var wallRows: lookPick(["wallpaper", "wallpaperDir", "background"])
     readonly property var colorRows: lookPick(["channel", "source", "main", "accent", "bg", "ink", "alarm", "appTheme"])
     readonly property var captureRows: fRows("record")

@@ -67,3 +67,10 @@ function when(e, now) {
     if (label === "NOW") return e.allDay ? "TODAY ALL DAY" : "NOW";
     return label + " " + (e.allDay ? "ALL DAY" : pad(s.getHours()) + ":" + pad(s.getMinutes()));
 }
+
+// ISO week number (weeks start on Monday; week 1 holds the year's first Thursday)
+function week(d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+}
