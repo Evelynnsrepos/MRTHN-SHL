@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Widgets
+import "../Services/layout.js" as LayoutJs
 import qs.Theme
 import qs.Components
 import qs.Services
@@ -12,7 +13,7 @@ import QtQuick.Shapes
 // wall (the names as words, yours on a block) or stack (slanted tabs, yours wide with its name).
 WidgetBase {
     id: root
-    readonly property string look: vertical ? "band" : Config.screens.wsLook
+    readonly property string look: vertical ? "band" : LayoutJs.widgetLook(opts && opts.id ? opts : "") || Config.screens.wsLook
     property bool bare: false             // inside WorkspaceName: the name is already shown
     readonly property var list: frame ? frame.workspaces : []
     readonly property int active: Math.max(0, list.findIndex(w => w.isActive))

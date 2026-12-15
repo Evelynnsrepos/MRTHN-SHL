@@ -110,6 +110,19 @@ var SCREEN_CHOICES = {
     wsLook: ["band", "trajectory", "ring", "wall", "stack"]          // top-bar workspaces + the switch flash
 };
 
+// Bars mix and match: one widget can take its own look ({ id: "clock", look: "plate" }) over its bar's.
+// The workspace indicator takes the workspace looks, every other widget the bar looks; unset = the bar's.
+function widgetLooks(w) { return widgetId(w) === "workspaces" ? SCREEN_CHOICES.wsLook : LOOKS; }
+function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w.look) < 0 ? "" : w.look; }
+// the widget with its look stepped by dir through [bar's, …looks] (a string again once it has no options)
+function stepLook(w, dir) {
+    var looks = [""].concat(widgetLooks(w)), i = looks.indexOf(widgetLook(w));
+    var next = looks[(i + dir + looks.length) % looks.length];
+    var out = typeof w === "string" ? { id: w } : Object.assign({}, w);
+    if (next) out.look = next; else delete out.look;
+    return Object.keys(out).length === 1 ? out.id : out;
+}
+
 // 1..99 in CJK numerals: 3 -> 三, 10 -> 十, 14 -> 十四, 20 -> 二十, 47 -> 四十七
 function cjkNumber(n) {
     var d = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];

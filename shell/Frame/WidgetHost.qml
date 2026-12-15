@@ -13,6 +13,8 @@ Loader {
     asynchronous: false
     property bool tucked: false          // moved into the edge's overflow menu
     visible: (!item || item.show) && !tucked
+    // a widget slanted on its own, on a bar that isn't (a slant bar skews whole slots)
+    transform: Matrix4x4 { matrix: LayoutJs.widgetLook(root.spec) === "slant" && root.edge && root.edge.look !== "slant" ? Qt.matrix4x4(1, -0.25, 0, root.height * 0.125, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4() }
     Component.onCompleted: if (file) setSource(Qt.resolvedUrl("../Widgets/" + file + ".qml"), { host: root })
     onStatusChanged: if (status === Loader.Error) console.warn("[layout] widget", file, "failed to load")
 }

@@ -583,6 +583,17 @@ test("workspace label styles; screen choices validate", () => {
     assert.deepEqual([s.wsLabels, s.frame, s.outline, s.wsLook], ["japanese", "none", "ledger", "band"]);
     assert.equal(warns.length, 2);
 });
+test("bar widgets mix and match looks", () => {
+    assert.equal(layout.widgetLook("clock"), "");
+    assert.equal(layout.widgetLook({ id: "clock", look: "plate" }), "plate");
+    assert.equal(layout.widgetLook({ id: "clock", look: "ring" }), "");          // a workspace look, not a bar look
+    assert.equal(layout.widgetLook({ id: "workspaces", look: "ring" }), "ring");
+    assert.deepEqual(layout.stepLook("clock", 1), { id: "clock", look: "plain" });
+    assert.equal(layout.stepLook({ id: "clock", look: "plain" }, -1), "clock");    // back to the bar's look
+    assert.deepEqual(layout.stepLook({ id: "clock", seconds: true, look: "console" }, 1), { id: "clock", seconds: true });
+    assert.deepEqual(layout.stepLook("workspaces", -1), { id: "workspaces", look: "stack" });
+});
+
 test("bar look presets load; edge look validates", () => {
     for (const [p, look] of [["plate", "plate"], ["wire", "wire"], ["islands", "slant"], ["ruler", "ruler"], ["console", "console"]]) {
         const warns = [];

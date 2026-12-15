@@ -261,6 +261,14 @@ PanelWindow {
         write(rows[current], l);
         listIndex = Math.min(listIndex, l.length);
     }
+    // bar widgets take a look of their own over the bar's (mix and match); sidebar and desktop kits don't
+    readonly property bool listLooks: (mode === "list" || mode === "catalog") && rows[current] && rows[current].catalog === LayoutJs.WIDGETS
+    function listLook(dir) {
+        if (!listLooks || listIndex >= listVal.length) return;
+        const l = listVal.slice(); l[listIndex] = LayoutJs.stepLook(l[listIndex], dir);
+        write(rows[current], l);
+    }
+    function chipName(w) { const lk = LayoutJs.widgetLook(w); return wname(w) + (lk ? " · " + lk.toUpperCase() : ""); }
     function catalogAdd(i) {
         const id = catalogIds[i];
         if (!id) return;
@@ -508,6 +516,8 @@ PanelWindow {
                     else if (k === Qt.Key_Right || k === Qt.Key_L) root.listIndex = Math.min(n, root.listIndex + 1);
                     else if (k === Qt.Key_Left || k === Qt.Key_H) root.listIndex = Math.max(0, root.listIndex - 1);
                     else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) root.listRemove();
+                    else if (k === Qt.Key_Up || k === Qt.Key_K) root.listLook(-1);
+                    else if (k === Qt.Key_Down || k === Qt.Key_J) root.listLook(1);
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (root.listIndex >= n) { root.mode = "catalog"; root.catIndex = 0; } }
                     return;
                 }
@@ -577,7 +587,7 @@ PanelWindow {
                 MText {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: root.mode === "list" ? "←→ PICK A WIDGET   SHIFT+←→ MOVE IT   DEL REMOVE IT   ENTER ON + ADD ONE   ESC DONE"
+                    text: root.mode === "list" ? "←→ PICK A WIDGET   " + (root.listLooks ? "↑↓ OR SCROLL ITS LOOK   " : "") + "SHIFT+←→ MOVE IT   DEL REMOVE IT   ENTER ON + ADD ONE   ESC DONE"
                         : root.mode === "edit" ? "TYPE THE NEW VALUE   ENTER SAVE   ESC KEEP THE OLD ONE"
                         : "CLICK A PART OF THE SCREEN (OR TAB)   ↑↓ PICK A SETTING   ←→ CHANGE IT   ENTER EDIT   DEL BACK TO AUTO   ESC CLOSE"
                     font.family: Theme.micro
@@ -872,11 +882,12 @@ PanelWindow {
                                         width: wText.implicitWidth + 12; height: 22
                                         color: cur ? Theme.accent : "transparent"
                                         border.color: row.sel ? Theme.bg : Qt.alpha(Theme.main, 0.5)
-                                        MText { id: wText; anchors.centerIn: parent; text: parent.plus ? "+" : root.wname(row.val[parent.index]); font.family: Theme.micro; font.pixelSize: 10; color: parent.cur ? Theme.bg : (row.sel ? Theme.bg : Theme.main) }
+                                        MText { id: wText; anchors.centerIn: parent; text: parent.plus ? "+" : root.chipName(row.val[parent.index]); font.family: Theme.micro; font.pixelSize: 10; color: parent.cur ? Theme.bg : (row.sel ? Theme.bg : Theme.main) }
                                         MouseArea {
                                             anchors.fill: parent
                                             enabled: root.mode === "list" && row.sel
                                             onClicked: { root.listIndex = parent.index; if (parent.plus) { root.mode = "catalog"; root.catIndex = 0; } }
+                                            onWheel: wheel => { if (parent.plus) return; root.listIndex = parent.index; root.listLook(wheel.angleDelta.y > 0 ? -1 : 1); }
                                         }
                                     }
                                 }
@@ -1054,7 +1065,7 @@ PanelWindow {
                         visible: root.mode === "" && !!brief.r && !brief.steps
                         key: "ENTER"
                         value: !brief.r ? "" : brief.r.kind === "color" ? "TYPE A COLOR" : brief.r.kind === "wallpaper" ? "OPEN THE PICKER" : brief.r.kind === "widgets" ? "ARRANGE THE LIST" : "TYPE A NEW VALUE"
-                        note: !brief.r ? "" : brief.r.kind === "wallpaper" ? "Shows the images in " + Config.wallpaperDir + "." : brief.r.kind === "widgets" ? "Move, remove and add widgets one by one." : brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : ""
+                        note: !brief.r ? "" : brief.r.kind === "wallpaper" ? "Shows the images in " + Config.wallpaperDir + "." : brief.r.kind === "widgets" ? "Move, remove and add widgets one by one." + (brief.r.catalog === LayoutJs.WIDGETS ? " Each one can take its own look over the bar's: ↑↓ or scroll on it." : "") : brief.r.kind === "color" ? "As #RRGGBB, for example #7FD400." : ""
                     }
                     Plate {
                         visible: root.mode === "" && root.clearable(brief.r)
