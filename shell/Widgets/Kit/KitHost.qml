@@ -8,6 +8,7 @@ Loader {
     required property var spec
     property var frame
     property bool desktop: false
+    property string card: "box"         // sidebar card look: box, ticks, plate, bare
     property real cardWidth: 0          // sidebar: the column width; desktop: option width (default 460)
     readonly property var opts: typeof spec === "string" ? ({}) : spec
     readonly property string file: LayoutJs.kitFile(spec)

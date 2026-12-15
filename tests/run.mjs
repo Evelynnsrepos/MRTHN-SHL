@@ -706,6 +706,13 @@ test("dock looks mix and match, bad ones fall back", () => {
     assert.deepEqual(d.pinned, layout.PRESETS.instrument.dock.pinned);
     assert.ok(r.warnings.some(w => /dock.marker/.test(w)) && r.warnings.some(w => /rm -rf/.test(w)), r.warnings.join("|"));
 });
+test("sidebar looks and cards, bad ones fall back", () => {
+    const r = config.parse(JSON.stringify({ layout: { monitors: { "*": { sidebar: { look: "ruler", card: "shiny" } } } } }));
+    const s = layout.profileFor(r.config.layout, "DP-2").sidebar;
+    assert.equal(s.look, "ruler");
+    assert.equal(s.card, "box");
+    assert.ok(r.warnings.some(w => /sidebar.card/.test(w)), r.warnings.join("|"));
+});
 test("settings round trip keeps layout", () => {
     const c = config.parse("{}").config;
     const r = config.withChanges(c, { layout: { preset: "dock", monitors: { "DP-2": { preset: "none" } } } });

@@ -11,6 +11,9 @@ var DOCK_MODES = ["off", "always", "autohide"];
 var DOCK_CELLS = ["box", "ticks", "plate", "ring", "bare"];
 var DOCK_MARKS = ["bar", "dot", "tick", "count"];
 var DOCK_HOVER = ["none", "grow", "lift"];
+// sidebar looks: the panel (the bar looks without slant) and the cards in it (like the dashboard tiles)
+var SIDEBAR_LOOKS = ["plain", "plate", "wire", "ruler", "console"];
+var CARD_LOOKS = ["box", "ticks", "plate", "bare"];
 var SLOTS = ["start", "center", "end"];
 var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "frame", "bar", "dock", "sidebar", "vertical", "none"];
 // How an edge is drawn on top of its style: plain, or one of the bar looks (Frame/Edge.qml)
@@ -41,7 +44,8 @@ function edge(style, size, slots) {
 }
 function none() { return edge("none", 0); }
 function looked(e, look) { e.look = look; return e; }
-var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"] };
+var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"],
+                    look: "plain", card: "box" };
 var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true,
                  look: "plain", cell: "box", marker: "bar", align: "center", hover: "none", start: [], end: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -200,6 +204,8 @@ function sidebarPatch(raw, warn) {
     if (raw.mode !== undefined) { if (SIDEBAR_MODES.indexOf(raw.mode) >= 0) s.mode = raw.mode; else warn("sidebar.mode must be one of " + SIDEBAR_MODES.join(", ")); }
     if (raw.width !== undefined) { if (num(raw.width, 200, 900)) s.width = Math.round(raw.width); else warn("sidebar.width must be 200-900"); }
     if (raw.widgets !== undefined) { var l = widgetList(raw.widgets, "sidebar.widgets", warn, 12, KIT); if (l) s.widgets = l; }
+    if (raw.look !== undefined) { if (SIDEBAR_LOOKS.indexOf(raw.look) >= 0) s.look = raw.look; else warn("sidebar.look must be one of " + SIDEBAR_LOOKS.join(", ")); }
+    if (raw.card !== undefined) { if (CARD_LOOKS.indexOf(raw.card) >= 0) s.card = raw.card; else warn("sidebar.card must be one of " + CARD_LOOKS.join(", ")); }
     return s;
 }
 function dockPatch(raw, warn) {

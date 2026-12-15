@@ -14,6 +14,7 @@ Item {
     property string title: ""
     property string note: ""
     property bool framed: !host || !host.desktop     // desktop widgets float bare on the wallpaper
+    readonly property string card: framed ? (host && host.card ? host.card : "box") : "bare"
     property int bodyHeight: 200
     default property alias body: bodyItem.data
     readonly property alias bodyItem: bodyItem
@@ -22,11 +23,27 @@ Item {
     implicitWidth: host && host.cardWidth > 0 ? host.cardWidth : 380
     implicitHeight: bodyHeight + (title ? 30 : 8)
 
+    // card looks: box (framed), ticks (L corners, a rule under the title), plate (solid, a heavy
+    // rule, two corners cut), bare (nothing)
     Rectangle {
         anchors.fill: parent
-        visible: root.framed
-        color: Qt.alpha(Theme.bg, 0.85)
-        border.color: Qt.alpha(Theme.ink, 0.12)
+        visible: root.card !== "bare"
+        color: Qt.alpha(Theme.bg, root.card === "plate" ? 1 : root.card === "ticks" ? 0.45 : 0.85)
+        border.color: root.card === "box" ? Qt.alpha(Theme.ink, 0.12) : "transparent"
+        clip: root.card === "plate"
+        Repeater {
+            model: root.card === "plate" ? [[root.width, 0], [0, root.height]] : []
+            Rectangle { required property var modelData; x: modelData[0] - 9; y: modelData[1] - 9; width: 18; height: 18; rotation: 45; color: Theme.main; antialiasing: true }
+        }
+    }
+    Repeater {
+        model: root.card === "ticks" ? [[0, 0, 14, 2], [0, 0, 2, 14], [root.width - 14, root.height - 2, 14, 2], [root.width - 2, root.height - 14, 2, 14]] : []
+        Rectangle { required property var modelData; x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; color: Theme.main }
+    }
+    Rectangle {
+        visible: (root.card === "ticks" || root.card === "plate") && root.title !== ""
+        x: 12; y: 24; width: root.width - 24; height: root.card === "plate" ? 2 : 1
+        color: root.card === "plate" ? Theme.main : Qt.alpha(Theme.main, 0.4)
     }
     MText {
         visible: root.title !== ""
