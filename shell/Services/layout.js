@@ -112,14 +112,17 @@ var SCREEN_CHOICES = {
 
 // Bars mix and match: one widget can take its own look ({ id: "clock", look: "plate" }) over its bar's.
 // The workspace indicator takes the workspace looks, every other widget the bar looks; unset = the bar's.
-function widgetLooks(w) { return widgetId(w) === "workspaces" ? SCREEN_CHOICES.wsLook : LOOKS; }
-function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w.look) < 0 ? "" : w.look; }
+// Kit widgets with styles of their own step their `style` the same way (unset = their first style).
+var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"] };          // unset = bars
+function lookKey(w) { return KIT_STYLES[widgetId(w)] ? "style" : "look"; }
+function widgetLooks(w) { var id = widgetId(w); return KIT_STYLES[id] || (id === "workspaces" ? SCREEN_CHOICES.wsLook : LOOKS); }
+function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w[lookKey(w)]) < 0 ? "" : w[lookKey(w)]; }
 // the widget with its look stepped by dir through [bar's, …looks] (a string again once it has no options)
 function stepLook(w, dir) {
-    var looks = [""].concat(widgetLooks(w)), i = looks.indexOf(widgetLook(w));
+    var looks = [""].concat(widgetLooks(w)), i = looks.indexOf(widgetLook(w)), k = lookKey(w);
     var next = looks[(i + dir + looks.length) % looks.length];
     var out = typeof w === "string" ? { id: w } : Object.assign({}, w);
-    if (next) out.look = next; else delete out.look;
+    if (next) out[k] = next; else delete out[k];
     return Object.keys(out).length === 1 ? out.id : out;
 }
 

@@ -261,8 +261,9 @@ PanelWindow {
         write(rows[current], l);
         listIndex = Math.min(listIndex, l.length);
     }
-    // bar widgets take a look of their own over the bar's (mix and match); sidebar and desktop kits don't
-    readonly property bool listLooks: (mode === "list" || mode === "catalog") && rows[current] && rows[current].catalog === LayoutJs.WIDGETS
+    // bar widgets take a look of their own over the bar's (mix and match); kit widgets only where they have styles
+    readonly property bool listLooks: (mode === "list" || mode === "catalog") && !!rows[current] && (rows[current].catalog === LayoutJs.WIDGETS
+        || rows[current].catalog === LayoutJs.KIT && listIndex < listVal.length && !!LayoutJs.KIT_STYLES[LayoutJs.widgetId(listVal[listIndex])])
     function listLook(dir) {
         if (!listLooks || listIndex >= listVal.length) return;
         const l = listVal.slice(); l[listIndex] = LayoutJs.stepLook(l[listIndex], dir);

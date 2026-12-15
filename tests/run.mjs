@@ -592,6 +592,8 @@ test("bar widgets mix and match looks", () => {
     assert.equal(layout.stepLook({ id: "clock", look: "plain" }, -1), "clock");    // back to the bar's look
     assert.deepEqual(layout.stepLook({ id: "clock", seconds: true, look: "console" }, 1), { id: "clock", seconds: true });
     assert.deepEqual(layout.stepLook("workspaces", -1), { id: "workspaces", look: "stack" });
+    assert.deepEqual(layout.stepLook({ id: "spectrum", style: "horizon" }, 1), { id: "spectrum", style: "ridge" });   // kit styles step `style`
+    assert.equal(layout.widgetLook({ id: "spectrum", style: "ridge" }), "ridge");
 });
 
 test("bar look presets load; edge look validates", () => {
