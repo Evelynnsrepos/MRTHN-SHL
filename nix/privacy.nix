@@ -10,7 +10,7 @@ let
     patchShebangs $out/bin
     wrapProgram $out/bin/mrthn-privacy \
       --set MRTHN_PRIVACY_ACCOUNTS $out/share/mrthn-shl/privacy-accounts.txt \
-      --prefix PATH : ${lib.makeBinPath (with pkgs; [ bash coreutils gnugrep gnused gawk iproute2 nftables wireguard-tools procps util-linux curl glibc.bin systemd ] ++ lib.optional (cfg.provider == "mullvad") config.services.mullvad-vpn.package)}
+      --prefix PATH : ${lib.makeBinPath (with pkgs; [ bash coreutils gnugrep gnused gawk iproute2 nftables wireguard-tools conntrack-tools procps util-linux curl glibc.bin systemd ] ++ lib.optional (cfg.provider == "mullvad") config.services.mullvad-vpn.package)}
   '';
   # System programs that keep working while sealed. Matched on their real store path (Nix wrappers too),
   # so a rebuild updates the rules.

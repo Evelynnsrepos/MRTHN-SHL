@@ -105,7 +105,7 @@ state_list() { sed -n "s/.*\"$1\": *\[\([^]]*\)\].*/\1/p" "$STATE/state.json" 2>
 
 cmd_arm() {
     need_root arm
-    [ -n "$(tunnels)" ] || die "NO TUNNEL // connect your VPN first, then arm" 3
+    # Arm BEFORE connecting the VPN: with no tunnel everything is held (NO VPN) except the VPN client reaching its server; the watcher lets whitelisted apps through once the tunnel is up.
     local lockdown=no stopped=() u
     if [ "$PROVIDER" = mullvad ] && command -v mullvad >/dev/null; then
         mullvad lockdown-mode get 2>/dev/null | grep -qi 'on\|enabled\|blocked' || { mullvad lockdown-mode set on >/dev/null && lockdown=ours; }
@@ -113,11 +113,13 @@ cmd_arm() {
     load_killswitch
     mkdir -p "$RULES"
     write_rule "$DENY_RULE" deny false simple true ""
+    # forget open connections so OpenSnitch checks them again: apps that were online before arming get cut too
+    sleep 1; conntrack -F >/dev/null 2>&1 || true
     for u in "${STOP_UNITS[@]}"; do
         systemctl is-active --quiet "$u" 2>/dev/null && systemctl stop "$u" && stopped+=("$u")
     done
-    write_state true false "$lockdown" "${stopped[@]}"
-    echo "SIGNAL SEALED"
+    if [ -n "$(tunnels)" ]; then write_state true false "$lockdown" "${stopped[@]}"; echo "SIGNAL SEALED"
+    else write_state true true "$lockdown" "${stopped[@]}"; echo "SIGNAL SEALED // NO TUNNEL YET: connect your VPN now"; fi
 }
 cmd_disarm() {
     need_root disarm

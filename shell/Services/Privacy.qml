@@ -17,7 +17,7 @@ Singleton {
     property var tunnels: []
     property bool busy: false
     property string error: ""
-    readonly property string word: !armed ? "OPEN" : breach ? "BREACH" : "SEALED"
+    readonly property string word: !armed ? "OPEN" : breach ? "NO VPN" : "SEALED"
 
     function arm() { run("arm"); }
     function disarm() { run("disarm"); }

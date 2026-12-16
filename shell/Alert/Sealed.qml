@@ -51,7 +51,7 @@ Variants {
                 MText {
                     id: words
                     anchors.centerIn: parent
-                    raw: Privacy.breach ? "BREACH // TUNNEL DOWN // ALL TRAFFIC HELD" : "SIGNAL SEALED // " + (Privacy.provider || "VPN").toUpperCase() + " ONLY"
+                    raw: Privacy.breach ? "NO TUNNEL // ALL TRAFFIC HELD // CONNECT YOUR VPN" : "SIGNAL SEALED // " + (Privacy.provider || "VPN").toUpperCase() + " ONLY"
                     font.family: Theme.micro
                     font.pixelSize: 12
                     font.letterSpacing: 2
