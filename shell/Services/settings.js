@@ -322,7 +322,8 @@ var BAR_WIDGETS = {
     divider: "A thin line between widgets.", strip: "A live map of niri's scrolling strip of windows.",
     readout: "Live readings in one slim line, for a thin bottom bar.", record: "Starts and stops screen recording.",
     nightLight: "Night light on, off or on a schedule.", brightness: "Screen brightness; scroll to change it.",
-    weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer."
+    weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer.",
+    privacy: "Privacy mode: OPEN or SEALED; click to arm or disarm."
 };
 var KIT_WIDGETS = {
     spectrum: "The audio visualizer, big: bars, ring, horizon or the 3D ridge.", orbitClock: "A large clock with orbiting hands and the date.",

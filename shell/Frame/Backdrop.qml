@@ -7,8 +7,9 @@ import qs.Effects
 
 // Desktop background, only when config says `background: true` (another tool may own the wallpaper).
 // Draws colors.wallpaper (or the one set over IPC); a new image wipes in over the old one.
+// Privacy mode drops the wallpaper for black with a field of dim dots, on every monitor.
 Variants {
-    model: Config.background && Config.wallpaper ? Quickshell.screens : []
+    model: (Config.background && Config.wallpaper) || Privacy.armed ? Quickshell.screens : []
     PanelWindow {
         id: win
         required property var modelData
@@ -44,6 +45,15 @@ Variants {
                 sourceSize: Qt.size(win.width, win.height)
                 onStatusChanged: if (status === Image.Ready && wipe.progress < 1) wipe.show(Theme.tSlow * 2)
             }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.palette.void
+            opacity: Privacy.armed ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Theme.tSlow } }
+            MarkGrid { anchors.fill: parent; kind: "dot"; pitch: 28; color: Theme.palette.paper; opacity: 0.16 }
+            MarkGrid { anchors.fill: parent; kind: "plus"; pitch: 224; color: Theme.alarm; opacity: 0.35 }
         }
     }
 }

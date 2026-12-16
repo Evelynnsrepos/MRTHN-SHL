@@ -23,6 +23,7 @@ Singleton {
         text = String(text || "").trim().slice(0, 8000);
         if (!text || busy) return false;
         if (!cfg.enabled) { log = log.concat([{ role: "error", content: "ONI IS OFF // TURN IT ON IN SETTINGS (P-ONI)" }]); return false; }
+        if (Privacy.armed && cfg.provider !== "ollama") { log = log.concat([{ role: "error", content: "SIGNAL SEALED // CLOUD ONI IS OFF IN PRIVACY MODE; LOCAL OLLAMA STILL WORKS" }]); return false; }
         if (needsKey && !key) { log = log.concat([{ role: "error", content: "NO KEY // PUT YOUR API KEY IN " + cfg.keyFile + " (ONE LINE, chmod 600)" }]); return false; }
         log = log.concat([{ role: "user", content: text }]);
         const msgs = log.filter(m => m.role !== "error").slice(-maxTurns).map(m => ({ role: m.role, content: m.content }));

@@ -1,0 +1,22 @@
+# Apps known to sign in to an account. Whitelisting one asks you to confirm first.
+# One per line: the program's file name, then what that account can learn. Add your own.
+spotify       Spotify links what you play, when and from where to your account.
+discord       Discord sees when you are online and what you play, and keeps your messages.
+Discord       Discord sees when you are online and what you play, and keeps your messages.
+vesktop       Discord sees when you are online and what you play, and keeps your messages.
+steam         Steam logs what you play, for how long, and when you are online.
+vivaldi       Vivaldi Sync uploads your bookmarks, history and passwords if it is signed in.
+firefox       Firefox Sync uploads your bookmarks, history and passwords if it is signed in.
+chromium      A signed-in Chromium profile syncs your browsing to the account.
+google-chrome Chrome syncs your browsing to your Google account when signed in.
+teamviewer    TeamViewer ties this computer to your TeamViewer account.
+teams         Microsoft Teams reports your presence and messages to your work account.
+slack         Slack reports your presence and keeps your messages.
+signal-desktop Signal is tied to your phone number.
+telegram-desktop Telegram is tied to your phone number and keeps your chats on its servers.
+thunderbird   Thunderbird signs in to your mail accounts.
+evolution     Evolution signs in to your mail and calendar accounts.
+goa-daemon    GNOME Online Accounts signs in to Google, Microsoft and other accounts.
+prismlauncher Minecraft signs in with your Microsoft account.
+obs           OBS can sign in to Twitch or YouTube for streaming.
+spotify-launcher Spotify links what you play, when and from where to your account.

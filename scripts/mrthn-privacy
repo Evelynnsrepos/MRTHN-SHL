@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# mrthn-privacy: the hardened privacy mode ("SIGNAL SEALED").
+#
+# While armed, two locks hold:
+#   1. a kill switch (nftables table inet mrthn_privacy): traffic may only leave through the VPN tunnel,
+#      plus the tunnel's own handshake and DHCP; the home network only if the config allows it;
+#   2. OpenSnitch: a deny-all rule, so only whitelisted apps may connect at all.
+# The shell turns off its own weather, calendar and cloud ONI while armed (shell/Services/Privacy.qml).
+#
+# Root verbs (run through pkexec): arm, disarm, refresh, allow NAME [--account-ok], deny NAME
+# User verbs: status, list, test [APP]
+# Names are checked against a strict pattern and never reach a shell; there is no "run this" verb.
+set -euo pipefail
+
+RULES=${MRTHN_PRIVACY_RULES:-/var/lib/opensnitch/rules}
+STATE=${MRTHN_PRIVACY_STATE:-/run/mrthn-privacy}
+CONF=${MRTHN_PRIVACY_CONF:-/etc/mrthn-privacy.conf}
+here=$(dirname "$(readlink -f "$0")")
+ACCOUNTS=${MRTHN_PRIVACY_ACCOUNTS:-$here/../share/mrthn-shl/privacy-accounts.txt}
+TABLE=mrthn_privacy
+DENY_RULE=zzz-mrthn-deny-all
+# services that talk to accounts or locate you; stopped while armed, started again on disarm
+STOP_UNITS=(teamviewerd.service geoclue.service)
+
+PROVIDER=networkmanager
+LAN=block
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+case "$PROVIDER" in mullvad|networkmanager) ;; *) PROVIDER=networkmanager ;; esac
+case "$LAN" in allow|block) ;; *) LAN=block ;; esac
+
+die() { echo "mrthn-privacy: $1" >&2; exit "${2:-1}"; }
+need_root() { [ "$(id -u)" = 0 ] || die "this needs root: pkexec mrthn-privacy $1" 2; }
+valid_name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || die "bad app name: use the program's file name, like firefox or spotify" 2; }
+is_armed() { [ -r "$STATE/state.json" ] && grep -q '"armed": *true' "$STATE/state.json"; }
+
+# ── tunnels ──────────────────────────────────────────────────────────────────────────────────────
+tunnels() { { ip -o link show type wireguard; ip -o link show type tun; } 2>/dev/null | awk -F': ' '{ sub(/@.*/, "", $2); print $2 }' | sort -u; }
+# "IP PORT" per WireGuard peer endpoint, IPv6 without brackets
+endpoints() {
+    command -v wg >/dev/null || return 0
+    wg show all endpoints 2>/dev/null | awk '{ ep = $3; if (ep == "(none)") next;
+        n = split(ep, a, ":"); port = a[n]; ip = substr(ep, 1, length(ep) - length(port) - 1);
+        gsub(/[\[\]]/, "", ip); print ip, port }' | sort -u
+}
+
+# The kill switch as nft input. Prints the table; arm/refresh load it in one transaction.
+killswitch() {
+    local t ip port
+    echo "table inet $TABLE {"
+    echo "  chain out {"
+    echo "    type filter hook output priority -5; policy drop;"
+    echo "    oif \"lo\" accept"
+    for t in $(tunnels); do echo "    oifname \"$t\" accept"; done
+    echo "    meta mark 0x6d6f6c65 accept comment \"Mullvad's own tunnel packets\""
+    endpoints | while read -r ip port; do
+        [[ "$ip" =~ ^[0-9a-fA-F.:]+$ && "$port" =~ ^[0-9]+$ ]] || continue
+        if [[ "$ip" == *:* ]]; then echo "    ip6 daddr $ip udp dport $port accept"; else echo "    ip daddr $ip udp dport $port accept"; fi
+    done
+    getent passwd nm-openvpn >/dev/null 2>&1 && echo "    meta skuid \"nm-openvpn\" accept comment \"OpenVPN reaching its server\""
+    echo "    udp sport 68 udp dport 67 accept comment \"DHCP keeps the address\""
+    echo "    udp sport 546 udp dport 547 accept"
+    echo "    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept"
+    if [ "$LAN" = allow ]; then
+        echo "    meta l4proto { tcp, udp } th dport { 53, 853 } drop comment \"DNS only through the tunnel\""
+        echo "    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } accept"
+        echo "    ip6 daddr { fe80::/10, fc00::/7, ff00::/8 } accept"
+    fi
+    echo "  }"
+    echo "}"
+}
+load_killswitch() { { nft list table inet "$TABLE" >/dev/null 2>&1 && echo "delete table inet $TABLE"; killswitch; } | nft -f -; }
+
+# ── OpenSnitch rules ─────────────────────────────────────────────────────────────────────────────
+now() { date +%Y-%m-%dT%H:%M:%S.%N%:z; }
+rule() { # name action precedence type operand data
+    printf '{\n  "created": "%s",\n  "updated": "%s",\n  "name": "%s",\n  "enabled": true,\n  "precedence": %s,\n  "action": "%s",\n  "duration": "always",\n  "operator": { "type": "%s", "operand": "%s", "sensitive": false, "data": "%s", "list": [] }\n}\n' \
+        "$(now)" "$(now)" "$1" "$3" "$2" "$4" "$5" "$6"
+}
+write_rule() { local f="$RULES/$1.json"; umask 022; rule "$@" > "$f.tmp"; mv -f "$f.tmp" "$f"; }
+# A whitelisted name matches the program itself (store, Flatpak or home installs, Nix wrappers too)
+# and anything it starts (Steam's games, Electron helpers), through process.parent.path.
+app_regex() { local n=${1//./\\\\.}; n=${n//+/\\\\+}; printf '^/(nix/store|var/lib/flatpak|home|opt|usr)/.*/\\\\.?%s(-wrapped|-bin)?$' "$n"; }
+allow_app() {
+    write_rule "000-mrthn-allow-$1" allow true regexp process.path "$(app_regex "$1")"
+    write_rule "000-mrthn-allow-$1-kids" allow true regexp process.parent.path "$(app_regex "$1")"
+}
+listed() { ls "$RULES" 2>/dev/null | sed -n 's/^000-mrthn-allow-\(.*\)\.json$/\1/p' | grep -v -- '-kids$' || true; }
+account_app() { [ -r "$ACCOUNTS" ] && grep -v '^#' "$ACCOUNTS" | awk '{print $1}' | grep -qxi -- "$1"; }
+account_note() { grep -v '^#' "$ACCOUNTS" 2>/dev/null | awk -v n="$1" 'tolower($1) == tolower(n) { $1 = ""; sub(/^ /, ""); print; exit }'; }
+
+# ── state ────────────────────────────────────────────────────────────────────────────────────────
+write_state() { # armed breach lockdown(ours|no) stopped-units...
+    local armed=$1 breach=$2 lockdown=$3; shift 3
+    local tl stopped t
+    tl=$(for t in $(tunnels); do printf '"%s",' "$t"; done); tl=${tl%,}
+    stopped=$(for t in "$@"; do printf '"%s",' "$t"; done); stopped=${stopped%,}
+    mkdir -p "$STATE"; chmod 755 "$STATE"
+    printf '{ "armed": %s, "breach": %s, "provider": "%s", "lan": "%s", "tunnels": [%s], "lockdown": "%s", "stopped": [%s], "since": %s }\n' \
+        "$armed" "$breach" "$PROVIDER" "$LAN" "$tl" "$lockdown" "$stopped" "$(date +%s)" > "$STATE/state.json.tmp"
+    chmod 644 "$STATE/state.json.tmp"; mv -f "$STATE/state.json.tmp" "$STATE/state.json"
+}
+state_field() { sed -n "s/.*\"$1\": *\"\{0,1\}\([^\",}]*\).*/\1/p" "$STATE/state.json" 2>/dev/null; }
+state_list() { sed -n "s/.*\"$1\": *\[\([^]]*\)\].*/\1/p" "$STATE/state.json" 2>/dev/null | tr -d '"' | tr ',' ' '; }
+
+cmd_arm() {
+    need_root arm
+    [ -n "$(tunnels)" ] || die "NO TUNNEL // connect your VPN first, then arm" 3
+    local lockdown=no stopped=() u
+    if [ "$PROVIDER" = mullvad ] && command -v mullvad >/dev/null; then
+        mullvad lockdown-mode get 2>/dev/null | grep -qi 'on\|enabled\|blocked' || { mullvad lockdown-mode set on >/dev/null && lockdown=ours; }
+    fi
+    load_killswitch
+    mkdir -p "$RULES"
+    write_rule "$DENY_RULE" deny false simple true ""
+    for u in "${STOP_UNITS[@]}"; do
+        systemctl is-active --quiet "$u" 2>/dev/null && systemctl stop "$u" && stopped+=("$u")
+    done
+    write_state true false "$lockdown" "${stopped[@]}"
+    echo "SIGNAL SEALED"
+}
+cmd_disarm() {
+    need_root disarm
+    local u
+    nft list table inet "$TABLE" >/dev/null 2>&1 && nft delete table inet "$TABLE"
+    rm -f "$RULES/$DENY_RULE.json"
+    [ "$(state_field lockdown)" = ours ] && command -v mullvad >/dev/null && mullvad lockdown-mode set off >/dev/null || true
+    for u in $(state_list stopped); do systemctl start "$u" || true; done
+    write_state false false no
+    echo "SIGNAL OPEN"
+}
+# Run by a root timer every few seconds: follows a VPN that moved to another server, flags a dropped tunnel.
+cmd_refresh() {
+    need_root refresh
+    is_armed || return 0
+    local before after
+    before=$(state_list tunnels)
+    if [ -z "$(tunnels)" ]; then
+        [ "$(state_field breach)" = true ] || write_state true true "$(state_field lockdown)" $(state_list stopped)
+        return 0
+    fi
+    load_killswitch
+    after=$(tunnels | tr '\n' ' ')
+    [ "$(state_field breach)" = true ] || [ "${before// /}" != "${after// /}" ] && write_state true false "$(state_field lockdown)" $(state_list stopped)
+    return 0
+}
+cmd_allow() {
+    need_root allow
+    valid_name "${1:-}"
+    if account_app "$1" && [ "${2:-}" != --account-ok ]; then
+        echo "WARNING // $1 IS TIED TO AN ACCOUNT" >&2
+        echo "  $(account_note "$1")" >&2
+        echo "  Whitelisting it lets that account see what this app does. Run again with --account-ok to allow it anyway." >&2
+        exit 4
+    fi
+    mkdir -p "$RULES"; allow_app "$1"; echo "allowed: $1"
+}
+cmd_deny() { need_root deny; valid_name "${1:-}"; rm -f "$RULES/000-mrthn-allow-$1.json" "$RULES/000-mrthn-allow-$1-kids.json"; echo "removed: $1"; }
+cmd_list() { local n; for n in $(listed); do if account_app "$n"; then echo "$n ACCOUNT"; else echo "$n"; fi; done; }
+cmd_status() { if [ -r "$STATE/state.json" ]; then cat "$STATE/state.json"; else echo '{ "armed": false, "breach": false }'; fi; }
+
+# ── test: anyone can run it; it only looks ───────────────────────────────────────────────────────
+pass() { printf '  PASSED   %s\n' "$*"; }
+fail() { printf '  LEAKING  %s\n' "$*"; bad=1; }
+info() { printf '  ·        %s\n' "$*"; }
+cmd_test() {
+    bad=0
+    if [ -n "${1:-}" ]; then test_app "$@"; return; fi
+    echo "SIGNAL PROBE // whole setup"
+    is_armed && pass "privacy mode is armed" || fail "privacy mode is not armed (pkexec mrthn-privacy arm)"
+    local t; t=$(tunnels | tr '\n' ' ')
+    [ -n "$t" ] && pass "tunnel up: $t" || fail "no VPN tunnel interface"
+    [ "$(state_field breach)" = true ] && fail "the tunnel dropped after arming (BREACH)"
+    if command -v curl >/dev/null; then
+        if curl -s -o /dev/null --max-time 6 https://example.com; then fail "curl reached example.com: an app that is not whitelisted got out"
+        else pass "curl (not whitelisted) could not reach example.com"; fi
+    fi
+    getent hosts example.com >/dev/null 2>&1 && info "name lookups still answer (through the VPN's DNS); that leaks names, not data" || pass "name lookup blocked"
+    local n; n=$(cmd_list | tr '\n' ',' | sed 's/,$//; s/,/, /g')
+    info "whitelist: ${n:-empty}"
+    [ "$bad" = 0 ] && echo "VERDICT // SEALED" || echo "VERDICT // LEAKING"
+    return "$bad"
+}
+# Starts APP in its own session and watches its sockets for a while: ESTAB = PASSED, a connect that
+# keeps hanging in SYN-SENT = STOPPED (OpenSnitch or the kill switch dropped it).
+test_app() {
+    local app=$1 secs=${2:-30} sid end line seen=""
+    valid_name "$app"
+    command -v "$app" >/dev/null || die "no program called $app on PATH" 2
+    [[ "$secs" =~ ^[0-9]+$ ]] || secs=30
+    echo "SIGNAL PROBE // $app for ${secs}s"
+    if listed | grep -qx -- "$app"; then info "$app is on the whitelist"; else info "$app is NOT on the whitelist: every connection should be STOPPED"; fi
+    account_app "$app" && info "ACCOUNT: $(account_note "$app")"
+    setsid "$app" >/dev/null 2>&1 < /dev/null &
+    sid=$!
+    end=$(( $(date +%s) + secs ))
+    while [ "$(date +%s)" -lt "$end" ]; do
+        local pids; pids=$(ps -o pid= -s "$sid" 2>/dev/null | tr -d ' ' | paste -sd'|')
+        [ -n "$pids" ] || break
+        while read -r line; do
+            local st peer key
+            st=$(awk '{print $2}' <<< "$line"); peer=$(awk '{print $6}' <<< "$line")
+            case "$st" in ESTAB) key="PASSED   $peer" ;; SYN-SENT) key="STOPPED  $peer" ;; *) continue ;; esac
+            case "$seen" in *"|$key|"*) ;; *) seen="$seen|$key|"; printf '  %s\n' "$key" ;; esac
+        done < <(ss -tunpH 2>/dev/null | grep -E "pid=($pids)," || true)
+        sleep 0.5
+    done
+    [ -n "$seen" ] || info "no connections seen"
+    case "$seen" in *PASSED*) is_armed && ! listed | grep -qx -- "$app" && { echo "VERDICT // LEAKING"; return 1; } ;; esac
+    echo "VERDICT // $( [ -n "$seen" ] && echo DONE || echo QUIET ) (the app keeps running; close it yourself)"
+}
+
+usage() { echo "usage: mrthn-privacy status | arm | disarm | allow NAME [--account-ok] | deny NAME | list | test [APP [SECONDS]]" >&2; exit 2; }
+verb=${1:-}; shift || true
+case "$verb" in
+    arm) cmd_arm ;;
+    disarm) cmd_disarm ;;
+    refresh) cmd_refresh ;;
+    allow) cmd_allow "$@" ;;
+    deny) cmd_deny "$@" ;;
+    list) cmd_list ;;
+    status) cmd_status ;;
+    test) cmd_test "$@" ;;
+    killswitch) killswitch ;;   # prints the nft table it would load, for checking
+    *) usage ;;
+esac

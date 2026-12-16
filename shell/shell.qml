@@ -78,6 +78,7 @@ ShellRoot {
     SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: shellPanels }
     Boot {}
     Breaking {}
+    Sealed {}
     Mixer { id: mixerPanel; onOpenChanged: if (open) root.solo(mixerPanel) }
     Links { id: linksPanel; onOpenChanged: if (open) root.solo(linksPanel) }
     Optics { id: opticsPanel; onOpenChanged: if (open) root.solo(opticsPanel) }
@@ -169,6 +170,12 @@ ShellRoot {
             if (!dir) return "usage: brightness up|down [output|all]";
             if (output === "all") { Display.stepAll(dir); return "ok"; }
             return Display.step(output, dir) ? "ok" : "unknown or unread monitor";
+        }
+        // privacy mode: arm|disarm|toggle ask for your password (pkexec); status is JSON
+        function privacy(action: string): string {
+            if (action === "status") return JSON.stringify({ installed: Privacy.installed, armed: Privacy.armed, breach: Privacy.breach, provider: Privacy.provider, tunnels: Privacy.tunnels, error: Privacy.error });
+            if (action !== "arm" && action !== "disarm" && action !== "toggle") return "usage: privacy arm|disarm|toggle|status";
+            return Privacy.run(action === "toggle" ? (Privacy.armed ? "disarm" : "arm") : action) ? "asked" : "refused: " + Privacy.error;
         }
         function record(): string { return Record.toggle(); }
         function replay(): string { return Record.saveReplay(); }

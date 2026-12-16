@@ -18,6 +18,8 @@
       homeManagerModules.default = import ./nix/hm-module.nix self;
       # GRUB theme + Plymouth splash (NixOS level, because the bootloader is system config)
       nixosModules.boot = import ./nix/nixos-module.nix self;
+      # hardened privacy mode: VPN-only kill switch + app whitelist, armed from the shell (SIGNAL SEALED)
+      nixosModules.privacy = import ./nix/privacy.nix self;
 
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {

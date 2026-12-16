@@ -10,7 +10,7 @@ import "calendar.js" as CalJs
 Singleton {
     id: root
 
-    readonly property bool enabled: Config.calendar
+    readonly property bool enabled: Config.calendar && !Privacy.armed   // privacy mode: account calendars stay quiet
     property var events: []
     property string error: ""
     property real updated: 0          // ms; 0 = never

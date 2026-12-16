@@ -9,7 +9,7 @@ import "features.js" as FeaturesJs
 Singleton {
     id: root
     readonly property var cfg: Config.fileConfig.weather
-    readonly property bool enabled: cfg.enabled && cfg.place !== ""
+    readonly property bool enabled: cfg.enabled && cfg.place !== "" && !Privacy.armed   // privacy mode: no network call
     readonly property string unit: cfg.units === "imperial" ? "°F" : "°C"
     property var now: null           // { temp, feels, word, wind, humidity, days: [{ date, max, min, word }] }
     property string placeName: ""

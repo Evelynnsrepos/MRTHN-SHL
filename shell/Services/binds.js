@@ -25,6 +25,7 @@ var ACTIONS = [
     // overrides niri's Mod+H (focus-column-left) in the Marathon session only; Mod+Left still does that
     { id: "keymap",        label: "Hotkey hint",           args: ["keybinds"],                 def: "Mod+H" },
     { id: "settings",      label: "Settings",              args: ["settings"],                 def: "Mod+F3" },
+    { id: "privacy",       label: "Privacy mode on/off",   args: ["privacy", "toggle"],        def: "" },
     { id: "volumeUp",      label: "Volume up",             args: ["volume", "up"],             def: "" },
     { id: "volumeDown",    label: "Volume down",           args: ["volume", "down"],           def: "" },
     { id: "mute",          label: "Mute",                  args: ["volume", "mute"],           def: "" },
