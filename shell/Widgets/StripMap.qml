@@ -49,12 +49,15 @@ WidgetBase {
         color: Qt.alpha(Theme.ink, 0.4)
     }
 
+    // Delegates are keyed by position, not by the cols array: cols is rebuilt on every niri event,
+    // and a fresh array made Qt tear down and rebuild every block and tile each time, which once
+    // crashed in Qt's teardown (issue #10). Now only a change in count creates or deletes items.
     Repeater {
-        model: root.cols
+        model: root.cols.length
         Item {
             id: block
-            required property var modelData
             required property int index
+            readonly property var modelData: root.cols[index] ?? ({ col: -1, w: 0, tiles: [], onScreen: false })
             x: root.blockX(index)
             y: 5
             width: modelData.w * root.scale
@@ -65,10 +68,11 @@ WidgetBase {
                 anchors.fill: parent
                 spacing: 2
                 Repeater {
-                    model: block.modelData.tiles
+                    model: block.modelData.tiles.length
                     Rectangle {
                         id: tile
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: block.modelData.tiles[index] ?? ({})
                         readonly property bool focused: modelData.isFocused
                         readonly property string age: { Compositor.now; return focused ? "" : NiriJs.ageText(Compositor.focusAge(modelData)); }
                         width: block.width
