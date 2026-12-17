@@ -36,7 +36,13 @@ PanelWindow {
         : mode === "windows" ? LauncherJs.windows(Compositor.allWindows, term, limit) : LauncherJs.filter(apps, query, limit)
     readonly property var selected: results[current] || null
 
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+
+    property var pinnedScreen: null
+
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+
+    screen: Compositor.panelScreen(pinnedScreen)
     visible: open || flood.level > 0 || lookLoader.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -60,10 +66,10 @@ PanelWindow {
             else if (app.runInTerminal && app.command.length) {
                 // Terminal apps: the configured terminal, else the first one found. Values arrive as
                 // positional args; the script is fixed. foot takes the command directly, the rest use -e.
-                Quickshell.execDetached(["sh", "-c",
+                Session.launch(["sh", "-c",
                     'for t in "$1" kitty foot alacritty ghostty konsole xterm; do [ -n "$t" ] && command -v -- "$t" >/dev/null || continue; shift; case "$t" in foot|*/foot) exec "$t" -- "$@";; *) exec "$t" -e "$@";; esac; done; exit 127',
                     "sh", Config.terminal].concat(app.command));
-            } else app.execute();
+            } else Session.launch(app.command, app.workingDirectory);
         }
         cut.cut(2);
         close();

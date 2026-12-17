@@ -12,6 +12,15 @@ Singleton {
     signal lockRequested()
     signal simulatedAction(string action)
 
+    // Apps get back the Qt platform theme the launcher took away from the shell (issue #8).
+    readonly property string appQpa: Quickshell.env("MRTHN_APP_QPA_PLATFORMTHEME") || ""
+    function launch(command, cwd) {
+        const ctx = { command: command };
+        if (cwd) ctx.workingDirectory = cwd;
+        if (appQpa) ctx.environment = { QT_QPA_PLATFORMTHEME: appQpa };
+        Quickshell.execDetached(ctx);
+    }
+
     function run(action) {
         if (action === "lock") { lockRequested(); return true; }
         if (action === "logout") { Compositor.quit(); return true; }

@@ -4,6 +4,18 @@ set -euo pipefail
 dir="${MRTHN_SHELL_DIR:-$(cd "$(dirname "$0")/../shell" && pwd)}"
 export MRTHN_SHELL_DIR="$dir"
 
+# KDE's platform theme routes icons through KIconLoader, which crashes when quickshell loads
+# icons off the GUI thread (issue #8). Drop it for the shell only and pass its icon theme on.
+if [ "${QT_QPA_PLATFORMTHEME:-}" = kde ] || [ "${QT_QPA_PLATFORMTHEME:-}" = kde6 ]; then
+  if [ -z "${QS_ICON_THEME:-}" ]; then
+    QS_ICON_THEME=$(awk -F= '/^\[/{s=($0=="[Icons]")} s&&$1=="Theme"{print $2; exit}' \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals" 2>/dev/null || true)
+    export QS_ICON_THEME="${QS_ICON_THEME:-breeze}"
+  fi
+  export MRTHN_APP_QPA_PLATFORMTHEME="$QT_QPA_PLATFORMTHEME"   # apps the shell starts get it back
+  unset QT_QPA_PLATFORMTHEME
+fi
+
 case "${1:-run}" in
   run) exec quickshell --no-duplicate -p "$dir" ;;
   ipc) shift; exec quickshell ipc -p "$dir" call mrthn "$@" ;;

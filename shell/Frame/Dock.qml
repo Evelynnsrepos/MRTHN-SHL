@@ -52,7 +52,7 @@ Scope {
     property var cycle: ({})            // entry id -> index of the window focused last
 
     function activate(it) {
-        if (!it.wins.length) { it.entry.execute(); return; }
+        if (!it.wins.length) { Session.launch(it.entry.command, it.entry.workingDirectory); return; }
         const i = ((cycle[it.entry.id] ?? -1) + 1) % it.wins.length;
         cycle[it.entry.id] = i;
         Compositor.focusWindow(it.wins[i].id);
