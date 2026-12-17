@@ -44,7 +44,13 @@ PanelWindow {
         else askKey(n);
     }
 
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+
+    property var pinnedScreen: null
+
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+
+    screen: Compositor.panelScreen(pinnedScreen)
     property real life: open ? 1 : 0
     Behavior on life { NumberAnimation { duration: Theme.dur(root.open ? Theme.tBase : Theme.tFast) } }
     visible: open || life > 0

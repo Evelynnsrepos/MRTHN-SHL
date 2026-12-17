@@ -26,7 +26,10 @@ PanelWindow {
         return out;
     }
     function toggleGroup(app) { const e = Object.assign({}, expanded); e[app] = !e[app]; expanded = e; }
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+    property var pinnedScreen: null
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+    screen: Compositor.panelScreen(pinnedScreen)
     visible: open || dissolve.progress > 0
     anchors { top: true; right: true; bottom: true }
     margins { top: 8; right: 8; bottom: 8 }

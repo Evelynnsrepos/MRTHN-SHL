@@ -19,7 +19,13 @@ PanelWindow {
         .filter(e => !query || e.text.toLowerCase().indexOf(query.toLowerCase()) >= 0)
         .slice(0, 12)
 
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+
+    property var pinnedScreen: null
+
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+
+    screen: Compositor.panelScreen(pinnedScreen)
     visible: open || panel.progress > 0
     anchors { top: true }
     implicitWidth: Math.min(screen ? screen.width - 120 : 900, 900)

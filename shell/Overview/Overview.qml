@@ -37,7 +37,13 @@ PanelWindow {
     readonly property var selWsObj: allWs.find(w => w.id === selWs) || null
     readonly property var selWinObj: Compositor.allWindows.find(w => w.id === selWin) || null
 
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+
+    property var pinnedScreen: null
+
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+
+    screen: Compositor.panelScreen(pinnedScreen)
     visible: open || draw > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

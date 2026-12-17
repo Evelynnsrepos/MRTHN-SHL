@@ -11,7 +11,10 @@ import "../Services/notifs.js" as NotifsJs
 // out from under the band, glitches once and cuts to place. Only exists while there is something to show.
 PanelWindow {
     id: root
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+    property var pinnedScreen: null
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+    screen: Compositor.panelScreen(pinnedScreen)
     property bool held: false           // hidden while a panel uses the same corner (the dashboard)
     visible: !held && Notifs.popups.length > 0
     // corner from config "screens.notifications.corner"; layer-shell keeps it inside the bars' reserved space

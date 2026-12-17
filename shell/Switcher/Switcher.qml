@@ -46,7 +46,13 @@ PanelWindow {
     // closes a quick walk when Alt was let go before this window got the keyboard
     Timer { id: idle; interval: 1400; onTriggered: root.close() }
 
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+
+    property var pinnedScreen: null
+
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+
+    screen: Compositor.panelScreen(pinnedScreen)
     property real life: open ? 1 : 0
     Behavior on life { NumberAnimation { duration: Theme.dur(root.open ? Theme.tFast : 120) } }
     visible: open || life > 0

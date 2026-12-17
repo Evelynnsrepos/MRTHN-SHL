@@ -15,7 +15,10 @@ PanelWindow {
     readonly property bool bright: kind === "brightness"
     readonly property color tone: bright ? Theme.accent : (kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.alarm : Theme.main
     readonly property real level: bright ? Display.osdValue : Audio.volume
-    screen: Quickshell.screens.find(s => s.name === Compositor.focusedOutput) || Quickshell.screens[0]
+    // Shown on the focused screen, then held there while visible (see Compositor.panelScreen).
+    property var pinnedScreen: null
+    onVisibleChanged: pinnedScreen = visible ? screen : null
+    screen: Compositor.panelScreen(pinnedScreen)
     visible: dissolve.progress > 0 && Config.screens.osd.position !== "off"
     anchors.bottom: Config.screens.osd.position === "bottom"
     anchors.top: Config.screens.osd.position === "top"

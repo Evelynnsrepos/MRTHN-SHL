@@ -37,6 +37,14 @@ Singleton {
     }
 
     // Output that has keyboard focus; OSDs and notification popups appear there.
+    // Screen for a pop-up window. A shown window keeps its screen (pinned) while that screen exists:
+    // moving a shown layer surface to another output recreates it, and doing that while outputs
+    // come and go (resume, niri reload) is where Qt Wayland crashed (issue #9).
+    function panelScreen(pinned) {
+        const all = Quickshell.screens;
+        if (pinned && all.includes(pinned)) return pinned;
+        return all.find(s => s.name === focusedOutput) || all[0] || null;
+    }
     readonly property string focusedOutput: {
         if (kind === "niri") {
             const w = niriState.workspaces.find(w => w.isFocused);
