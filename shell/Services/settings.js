@@ -19,7 +19,8 @@ var PAGES = [
     "What happens when you step away: locking, screens off, sleep. And night light.",
     "Bluetooth, weather, clipboard history and calendar events.",
     "Screen recording and the instant replay buffer.",
-    "ONI, the optional assistant console. Off unless you turn it on."
+    "ONI, the optional assistant console. Off unless you turn it on.",
+    "Privacy mode: while sealed only your VPN and the apps on this list reach the web."
 ];
 
 // help: what the setting does. about: one line per value (choices, or "true"/"false" for switches).
@@ -252,6 +253,9 @@ var HELP = {
     "oni.model":            { help: "Which model to ask.", auto: "the provider's default" },
     "oni.endpoint":         { help: "The address ONI sends requests to.", auto: "the provider's default" },
     "oni.keyFile":          { help: "A file holding your API key. The key itself is never shown here.", auto: "~/.config/mrthn-shl/oni.key" },
+    "privacy.sealed":       { help: "Seal now: everything goes through the VPN only, and only the apps below may use it. Asks for your password.",
+                              about: { "true": "Sealed. Red outline, no wallpaper.", "false": "Open. Every app reaches the web as usual." } },
+    "privacy.apps":         { help: "Apps that may reach the web while sealed. Click one to remove it, + to add an installed app. Red ones need an account and ask once more." },
     "oni.voice":            { help: "How ONI answers.",
                               about: { terse: "Short, clipped answers.", plain: "Ordinary sentences.", verbose: "Long, detailed answers." } }
 };
@@ -323,7 +327,7 @@ var BAR_WIDGETS = {
     readout: "Live readings in one slim line, for a thin bottom bar.", record: "Starts and stops screen recording.",
     nightLight: "Night light on, off or on a schedule.", brightness: "Screen brightness; scroll to change it.",
     weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer.",
-    privacy: "Privacy mode: OPEN or SEALED; click to arm or disarm."
+    privacy: "Privacy mode: OPEN or SEALED; click for the whitelist, right click to arm or disarm."
 };
 var KIT_WIDGETS = {
     spectrum: "The audio visualizer, big: bars, ring, horizon or the 3D ridge.", orbitClock: "A large clock with orbiting hands and the date.",

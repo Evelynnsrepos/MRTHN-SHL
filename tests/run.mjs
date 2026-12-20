@@ -28,6 +28,7 @@ const sys = load("sys.js");
 const layout = load("layout.js");
 const cava = load("cava.js");
 const feat = load("features.js");
+const priv = load("privacy.js");
 const sets = load("settings.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
@@ -917,4 +918,20 @@ test("settings: the next value is what an arrow press writes", () => {
     assert.equal(sets.nextValue({ kind: "text" }, "x", 1), undefined);
 });
 
+test("privacy: whitelist names from desktop entries, helper output", () => {
+    assert.equal(priv.appName(["/nix/store/abc-firefox-1/bin/firefox", "--name", "%u"]), "firefox");
+    assert.equal(priv.appName(["env", "GDK_BACKEND=x11", "/run/current-system/sw/bin/.Discord-wrapped"]), "Discord");
+    assert.equal(priv.appName(["/usr/bin/flatpak", "run", "--branch=stable", "--command=spotify", "com.spotify.Client", "%U"]), "com.spotify.Client");
+    assert.equal(priv.appName(["sh", "-c", "rm -rf /"]), "sh");
+    assert.equal(priv.appName(["a;b"]), "");
+    assert.equal(priv.appName([]), "");
+    assert.deepEqual(priv.parseList("firefox ACCOUNT\ng++\n\nbad;name\n"), [{ name: "firefox", account: true }, { name: "g++", account: false }]);
+    const acc = priv.parseAccounts("# x\nspotify   Spotify links what you play.\nDiscord Discord sees you.\n");
+    assert.equal(acc.spotify, "Spotify links what you play.");
+    assert.equal(acc.discord, "Discord sees you.");
+    assert.equal(priv.accountNote("com.spotify.Client", acc), "Spotify links what you play.");
+    assert.equal(priv.accountNote("mpv", acc), "");
+});
+
 console.log(`ok ${passed} tests`);
+

@@ -26,6 +26,7 @@ var ACTIONS = [
     { id: "keymap",        label: "Hotkey hint",           args: ["keybinds"],                 def: "Mod+H" },
     { id: "settings",      label: "Settings",              args: ["settings"],                 def: "Mod+F3" },
     { id: "privacy",       label: "Privacy mode on/off",   args: ["privacy", "toggle"],        def: "" },
+    { id: "signal",        label: "Privacy whitelist",     args: ["signal"],                   def: "" },
     { id: "volumeUp",      label: "Volume up",             args: ["volume", "up"],             def: "" },
     { id: "volumeDown",    label: "Volume down",           args: ["volume", "down"],           def: "" },
     { id: "mute",          label: "Mute",                  args: ["volume", "mute"],           def: "" },

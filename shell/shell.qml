@@ -24,6 +24,7 @@ import qs.Links
 import qs.Optics
 import qs.Oni
 import qs.Switcher
+import qs.Signal
 
 // MRTHN-SHL: the layout from config.json on every monitor (edges, sidebar, dock, desktop widgets), notifications, OSD, launcher, power menu, lock screen; style lab on demand.
 ShellRoot {
@@ -33,7 +34,7 @@ ShellRoot {
 
     // one screen at a time: opening a panel closes the others, so one Esc is always enough
     function solo(keep) {
-        for (const p of [historyPanel, launcherPanel, powerMenu, overviewPanel, dashboardPanel, clipPanel, keybindPanel, settingsPanel, mixerPanel, linksPanel, opticsPanel, oniPanel])
+        for (const p of [historyPanel, launcherPanel, powerMenu, overviewPanel, dashboardPanel, clipPanel, keybindPanel, settingsPanel, mixerPanel, linksPanel, opticsPanel, oniPanel, signalPanel])
             if (p !== keep && p.open) p.open = false;
     }
 
@@ -53,6 +54,7 @@ ShellRoot {
         property var links: linksPanel
         property var optics: opticsPanel
         property var oni: oniPanel
+        property var signal: signalPanel
         property var overview: overviewPanel
         property bool desktopEdit: false
     }
@@ -83,6 +85,7 @@ ShellRoot {
     Links { id: linksPanel; onOpenChanged: if (open) root.solo(linksPanel) }
     Optics { id: opticsPanel; onOpenChanged: if (open) root.solo(opticsPanel) }
     OniPanel { id: oniPanel; onOpenChanged: if (open) root.solo(oniPanel) }
+    SignalPanel { id: signalPanel; onOpenChanged: if (open) root.solo(signalPanel) }
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
     // starts the idle chain + sleep watcher, the night light, the replay buffer and weather
     Binding { target: Idle; property: "locked"; value: lockScreen.locked }
@@ -151,6 +154,8 @@ ShellRoot {
         function links(): void { linksPanel.toggle(); }
         function optics(): void { opticsPanel.toggle(); }
         function oni(): void { oniPanel.toggle(); }
+        // privacy mode: arm/disarm, probe and the whitelist
+        function signal(): void { signalPanel.toggle(); }
         // ask ONI from a script or keybind; the answer shows in the ONI console
         function ask(question: string): string { if (!Oni.ask(question)) return "refused: " + (Oni.log.length ? Oni.log[Oni.log.length - 1].content : "busy"); oniPanel.open = true; return "ok"; }
         function idle(action: string): string {

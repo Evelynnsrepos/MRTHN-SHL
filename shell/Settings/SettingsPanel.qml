@@ -12,6 +12,7 @@ import "../Services/palette.js" as PaletteJs
 import "../Services/layout.js" as LayoutJs
 import "../Services/features.js" as FeaturesJs
 import "../Services/settings.js" as SetJs
+import "../Services/privacy.js" as PrivacyJs
 
 // Settings, mouse first. Categories down the left (with a search over every setting), the picked
 // category's settings on the right in plain words: a menu for each choice that says what every option
@@ -36,8 +37,8 @@ PanelWindow {
     signal rowHit()
 
     // the categories down the left; settings.js PAGES has one line each
-    readonly property var pages: ["Bars", "Sidebar", "Dock", "Desktop widgets", "Wallpaper", "Windows", "Alerts", "Volume meter", "Launcher", "Colors", "Motion", "Away", "Services", "Recording", "ONI"]
-    readonly property var pageRows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows]
+    readonly property var pages: ["Bars", "Sidebar", "Dock", "Desktop widgets", "Wallpaper", "Windows", "Alerts", "Volume meter", "Launcher", "Colors", "Motion", "Away", "Services", "Recording", "ONI", "Privacy"]
+    readonly property var pageRows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows, privacyRows]
     // search: every setting whose name, help or group holds the words (view-only lines left out)
     readonly property var rows: {
         const q = query.trim().toLowerCase();
@@ -76,7 +77,36 @@ PanelWindow {
                 fRow("oni", "endpoint", v => v || dflt().endpoint + " (DEFAULT)"),
                 fRow("oni", "keyFile"), fRow("oni", "voice")];
     }
+    // privacy mode: sealed on or off, and the whitelist as chips (click one to remove it, + adds an installed app)
+    readonly property var privacyRows: [
+        { hid: "privacy.sealed", group: "Privacy mode", label: "Sealed", kind: "bool", get: () => Privacy.armed,
+          set: v => { if (!Privacy.installed) return ["the privacy module is not installed"]; v ? Privacy.arm() : Privacy.disarm(); return []; } },
+        { hid: "privacy.apps", group: "Whitelist", label: "Allowed while sealed", kind: "apps", get: () => Privacy.allowed.map(a => a.name),
+          chipName: n => n.toUpperCase() + (Privacy.accountNote(n) ? " · ACCOUNT" : ""),
+          chipMenu: (item, i) => { const n = Privacy.allowed[i].name; openMenu(item, [{ label: "REMOVE " + n.toUpperCase(), note: "It can't reach the web while sealed any more.", alarm: true, act: () => privacyDo(Privacy.deny(n), "REMOVED // " + n) }], 300); },
+          addMenu: item => openMenu(item, privacyApps().map(a => ({ label: a.label.toUpperCase(), note: Privacy.accountNote(a.name) ? "ACCOUNT // " + Privacy.accountNote(a.name) : a.name, alarm: !!Privacy.accountNote(a.name), act: () => privacyAsk(item, a.name) })), 420) }
+    ]
+    // installed apps not on the list yet, one per whitelist name
+    function privacyApps() {
+        const have = Privacy.allowed.map(a => a.name), seen = {}, out = [];
+        for (const a of DesktopEntries.applications.values) {
+            const n = a.noDisplay ? "" : PrivacyJs.appName(a.command);
+            if (!n || seen[n] || have.indexOf(n) >= 0) continue;
+            seen[n] = true;
+            out.push({ name: n, label: a.name || n });
+        }
+        return out.sort((x, y) => x.label.localeCompare(y.label));
+    }
+    // an app tied to an account asks once more, in red, before it goes on the list
+    function privacyAsk(item, n) {
+        const note = Privacy.accountNote(n);
+        if (!note) return privacyDo(Privacy.allow(n, false), "ALLOWED // " + n);
+        openMenu(item, [{ label: "ALLOW " + n.toUpperCase() + " ANYWAY", note: "It needs an account. " + note, alarm: true, act: () => privacyDo(Privacy.allow(n, true), "ALLOWED // " + n) },
+                        { label: "CANCEL", note: "Leave it blocked.", act: () => {} }], 420);
+    }
+    function privacyDo(ok, what) { flash = ok ? what.toUpperCase() : "REFUSED // NOT A NAME THE HELPER TAKES"; cut.cut(2); }
     onPageChanged: {
+        if (pages[page] === "Privacy") Privacy.reloadList();
         current = 0; mode = ""; flash = "";
         // desktop widgets: a screen with its own list ignores the ALL SCREENS one, so edit that screen's
         const own = Config.fileConfig.layout.monitors[root.screen ? root.screen.name : ""];
@@ -218,7 +248,7 @@ PanelWindow {
     function shown(r, v) {
         if (v === undefined) v = value(r);
         if (r.show) return r.show(v);
-        if (r.kind === "widgets") return v.length ? v.map(wname).join(" · ") : "EMPTY";
+        if (r.kind === "widgets" || r.kind === "apps") return v.length ? v.map(wname).join(" · ") : "EMPTY";
         if (r.key === "appTheme" && v) return "ON · " + AppTheme.summary;
         if (r.kind === "color") return v ? v.toUpperCase() : "AUTO";
         if (r.kind === "wallpaper") return v ? v.split("/").pop() : "NONE";
@@ -398,13 +428,13 @@ PanelWindow {
                 required property int index
                 width: chipText.implicitWidth + 22; height: 30
                 color: chipHover.containsMouse ? Qt.alpha(Theme.main, 0.18) : Qt.alpha(Theme.bg, 0.6)
-                border.color: LayoutJs.widgetLook(modelData) ? Theme.accent : Theme.main
-                MText { id: chipText; anchors.centerIn: parent; raw: root.chipName(chip.modelData); maxLength: 60; font.family: Theme.micro; font.pixelSize: 11 }
+                border.color: zn.row.chipName ? (Privacy.accountNote(modelData) ? Theme.alarm : Theme.main) : LayoutJs.widgetLook(modelData) ? Theme.accent : Theme.main
+                MText { id: chipText; anchors.centerIn: parent; raw: zn.row.chipName ? zn.row.chipName(chip.modelData) : root.chipName(chip.modelData); maxLength: 60; font.family: Theme.micro; font.pixelSize: 11 }
                 MouseArea {
                     id: chipHover
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: root.chipMenu(chip, zn.row, chip.index)
-                    onWheel: wheel => { if (root.looksFor(zn.row, chip.modelData)) root.listEdit(zn.row, x => x[chip.index] = LayoutJs.stepLook(x[chip.index], wheel.angleDelta.y > 0 ? -1 : 1)); }
+                    onClicked: zn.row.chipMenu ? zn.row.chipMenu(chip, chip.index) : root.chipMenu(chip, zn.row, chip.index)
+                    onWheel: wheel => { if (!zn.row.chipMenu && root.looksFor(zn.row, chip.modelData)) root.listEdit(zn.row, x => x[chip.index] = LayoutJs.stepLook(x[chip.index], wheel.angleDelta.y > 0 ? -1 : 1)); }
                 }
             }
         }
@@ -414,7 +444,7 @@ PanelWindow {
             color: plusHover.containsMouse ? Theme.main : "transparent"
             border.color: Theme.main
             MText { anchors.centerIn: parent; text: "+"; font.pixelSize: 16; color: plusHover.containsMouse ? Theme.bg : Theme.main }
-            MouseArea { id: plusHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.addMenu(plus, zn.row) }
+            MouseArea { id: plusHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: zn.row.addMenu ? zn.row.addMenu(plus) : root.addMenu(plus, zn.row) }
         }
     }
 
@@ -609,7 +639,7 @@ PanelWindow {
                             readonly property var r: modelData
                             readonly property string grp: root.groupOf(r)
                             readonly property bool newGroup: index === 0 || root.groupOf(root.rows[index - 1]) !== grp
-                            readonly property bool wide: r.kind === "widgets" || content.narrow
+                            readonly property bool wide: r.kind === "widgets" || r.kind === "apps" || content.narrow
                             readonly property string now: r.kind === "choice" || r.kind === "bool" ? SetJs.about(r.hid, root.value(r)) : ""
                             width: rowsCol.width
                             height: (newGroup ? 40 : 0) + body.height + 20
@@ -638,8 +668,8 @@ PanelWindow {
                                     id: ctl
                                     x: line.wide ? 0 : parent.width - width
                                     y: line.wide ? text.height + 10 : 0
-                                    width: line.r.kind === "widgets" ? parent.width : implicitWidth
-                                    sourceComponent: ({ choice: choiceC, bool: switchC, number: sliderC, text: fieldC, color: fieldC, widgets: zoneC, wallpaper: wallC })[line.r.kind] || null
+                                    width: line.r.kind === "widgets" || line.r.kind === "apps" ? parent.width : implicitWidth
+                                    sourceComponent: ({ choice: choiceC, bool: switchC, number: sliderC, text: fieldC, color: fieldC, widgets: zoneC, apps: zoneC, wallpaper: wallC })[line.r.kind] || null
                                     Component { id: choiceC; ChoiceBox { row: line.r } }
                                     Component { id: switchC; Switch { row: line.r } }
                                     Component { id: sliderC; Slider { row: line.r } }

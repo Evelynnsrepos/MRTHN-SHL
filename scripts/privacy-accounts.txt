@@ -20,3 +20,4 @@ goa-daemon    GNOME Online Accounts signs in to Google, Microsoft and other acco
 prismlauncher Minecraft signs in with your Microsoft account.
 obs           OBS can sign in to Twitch or YouTube for streaming.
 spotify-launcher Spotify links what you play, when and from where to your account.
+zen           Zen syncs your bookmarks, history and passwords if it is signed in to a Mozilla account.
