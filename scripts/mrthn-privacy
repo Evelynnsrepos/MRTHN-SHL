@@ -77,17 +77,25 @@ rule() { # name action precedence type operand data
     printf '{\n  "created": "%s",\n  "updated": "%s",\n  "name": "%s",\n  "enabled": true,\n  "precedence": %s,\n  "action": "%s",\n  "duration": "always",\n  "operator": { "type": "%s", "operand": "%s", "sensitive": false, "data": "%s", "list": [] }\n}\n' \
         "$(now)" "$(now)" "$1" "$3" "$2" "$4" "$5" "$6"
 }
-write_rule() { local f="$RULES/$1.json"; umask 022; rule "$@" > "$f.tmp"; mv -f "$f.tmp" "$f"; }
+# opensnitchd only reloads a rule file on a write event; a file renamed into place is never loaded,
+# so the finished JSON is copied over the real name in one write
+write_rule() { local f="$RULES/$1.json"; umask 022; rule "$@" > "$f.tmp"; cat "$f.tmp" > "$f"; rm -f "$f.tmp"; }
 # A whitelisted name matches the program itself (store, Flatpak or home installs, Nix wrappers too)
 # and anything it starts (Steam's games, Electron helpers), through process.parent.path.
-app_regex() { local n=${1//./\\\\.}; n=${n//+/\\\\+}; printf '^/(nix/store|var/lib/flatpak|home|opt|usr)/.*/\\\\.?%s(-wrapped|-bin)?$' "$n"; }
+app_regex() { local n=${1//./\\\\.}; n=${n//+/\\\\+}; printf '^/(nix/store|var/lib/flatpak|app|home|opt|usr)/.*/\\\\.?%s(-wrapped|-bin)?$' "$n"; }
+# A Flatpak app id (com.spotify.Client) matches every process of that app by the FLATPAK_ID Flatpak
+# sets in its sandbox. shortcut: any program can set that variable itself; fine against app telemetry, not malware.
+is_flatpak_id() { [[ "$1" =~ ^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){2,}$ ]]; }
 allow_app() {
+    if is_flatpak_id "$1"; then write_rule "000-mrthn-allow-$1" allow true simple process.env.FLATPAK_ID "$1"; return; fi
     write_rule "000-mrthn-allow-$1" allow true regexp process.path "$(app_regex "$1")"
     write_rule "000-mrthn-allow-$1-kids" allow true regexp process.parent.path "$(app_regex "$1")"
 }
 listed() { ls "$RULES" 2>/dev/null | sed -n 's/^000-mrthn-allow-\(.*\)\.json$/\1/p' | grep -v -- '-kids$' || true; }
-account_app() { [ -r "$ACCOUNTS" ] && grep -v '^#' "$ACCOUNTS" | awk '{print $1}' | grep -qxi -- "$1"; }
-account_note() { grep -v '^#' "$ACCOUNTS" 2>/dev/null | awk -v n="$1" 'tolower($1) == tolower(n) { $1 = ""; sub(/^ /, ""); print; exit }'; }
+# a Flatpak id counts as its parts too: com.spotify.Client is spotify
+account_key() { local p; for p in $1 ${1//./ }; do grep -v '^#' "$ACCOUNTS" 2>/dev/null | awk '{print $1}' | grep -qxi -- "$p" && { echo "$p"; return 0; }; done; return 1; }
+account_app() { [ -r "$ACCOUNTS" ] && account_key "$1" >/dev/null; }
+account_note() { local k; k=$(account_key "$1") || return 0; grep -v '^#' "$ACCOUNTS" 2>/dev/null | awk -v n="$k" 'tolower($1) == tolower(n) { $1 = ""; sub(/^ /, ""); print; exit }'; }
 
 # ── state ────────────────────────────────────────────────────────────────────────────────────────
 write_state() { # armed breach lockdown(ours|no) stopped-units...
@@ -212,7 +220,7 @@ test_app() {
     echo "VERDICT // $( [ -n "$seen" ] && echo DONE || echo QUIET ) (the app keeps running; close it yourself)"
 }
 
-usage() { echo "usage: mrthn-privacy status | arm | disarm | allow NAME [--account-ok] | deny NAME | list | test [APP [SECONDS]]" >&2; exit 2; }
+usage() { echo "usage: mrthn-privacy status | arm | disarm | allow NAME [--account-ok] | deny NAME | list | accounts | test [APP [SECONDS]]" >&2; exit 2; }
 verb=${1:-}; shift || true
 case "$verb" in
     arm) cmd_arm ;;
@@ -221,6 +229,7 @@ case "$verb" in
     allow) cmd_allow "$@" ;;
     deny) cmd_deny "$@" ;;
     list) cmd_list ;;
+    accounts) [ -r "$ACCOUNTS" ] && cat "$ACCOUNTS" ;;   # the account list, for the shell's warning
     status) cmd_status ;;
     test) cmd_test "$@" ;;
     killswitch) killswitch ;;   # prints the nft table it would load, for checking
