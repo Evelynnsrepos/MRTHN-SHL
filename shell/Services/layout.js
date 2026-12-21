@@ -28,7 +28,7 @@ var WIDGETS = {
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
     target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
-    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton", privacy: "Privacy"
+    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton", privacy: "Privacy", read4u: "Read4U"
 };
 // The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
 var KIT = {

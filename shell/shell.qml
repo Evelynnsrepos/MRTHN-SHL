@@ -183,6 +183,8 @@ ShellRoot {
             return Privacy.run(action === "toggle" ? (Privacy.armed ? "disarm" : "arm") : action) ? "asked" : "refused: " + Privacy.error;
         }
         function record(): string { return Record.toggle(); }
+        // Read4U: sel|clip read the highlighted text / clipboard (again: stop), stop|pause|resume
+        function read4u(cmd: string): string { return Read4U.run(cmd); }
         function replay(): string { return Record.saveReplay(); }
         function perf(action: string): string {
             if (action === "start") { Perf.start(); return "started"; }

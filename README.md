@@ -303,7 +303,7 @@ Volume keys are left free (most configs already bind them). Binds in the fragmen
 
 `mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]`
 
-`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `status`.
+`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `read4u sel|clip|stop|pause|resume`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 

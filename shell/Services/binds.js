@@ -37,6 +37,10 @@ var ACTIONS = [
     { id: "optics",        label: "Display + idle",        args: ["optics"],                   def: "Mod+F6" },
     { id: "record",        label: "Record screen",         args: ["record"],                   def: "Mod+Ctrl+R" },
     { id: "replay",        label: "Save replay",           args: ["replay"],                   def: "Mod+Ctrl+Shift+R" },
+    // unbound by default: the niri config binds Mod+Shift+R / Mod+Alt+R to r4u in every session
+    { id: "read4uSel",     label: "Read selection aloud",  args: ["read4u", "sel"],            def: "" },
+    { id: "read4uClip",    label: "Read clipboard aloud",  args: ["read4u", "clip"],           def: "" },
+    { id: "read4uStop",    label: "Stop reading",          args: ["read4u", "stop"],           def: "" },
     { id: "nightLight",    label: "Night light",           args: ["night", "toggle"],          def: "" },
     { id: "keepAwake",     label: "Keep awake",            args: ["idle", "wake"],             def: "" },
     { id: "brightUp",      label: "Brightness up",         args: ["brightness", "up", ""],        def: "" },
