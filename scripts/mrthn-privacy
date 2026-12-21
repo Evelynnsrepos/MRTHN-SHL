@@ -123,6 +123,9 @@ cmd_arm() {
     write_rule "$DENY_RULE" deny false simple true ""
     # forget open connections so OpenSnitch checks them again: apps that were online before arming get cut too
     sleep 1; conntrack -F >/dev/null 2>&1 || true
+    # tcp_loose lets flushed TCP flows resume as ESTABLISHED without OpenSnitch seeing them, so cut them;
+    # UDP comes back as NEW after the flush and is queued anyway (and a userspace WireGuard socket stays up)
+    ss -K -t state established '( ! dst 127.0.0.0/8 and ! dst [::1] )' >/dev/null 2>&1 || true
     for u in "${STOP_UNITS[@]}"; do
         systemctl is-active --quiet "$u" 2>/dev/null && systemctl stop "$u" && stopped+=("$u")
     done
