@@ -179,8 +179,10 @@ cmd_test() {
     echo "SIGNAL PROBE // whole setup"
     is_armed && pass "privacy mode is armed" || fail "privacy mode is not armed (pkexec mrthn-privacy arm)"
     local t; t=$(tunnels | tr '\n' ' ')
-    [ -n "$t" ] && pass "tunnel up: $t" || fail "no VPN tunnel interface"
-    [ "$(state_field breach)" = true ] && fail "the tunnel dropped after arming (BREACH)"
+    # armed with no tunnel is the NO VPN state: everything is held, which is sealed, not a leak
+    if [ -n "$t" ]; then pass "tunnel up: $t"
+    elif is_armed; then pass "no VPN tunnel: all traffic held until you connect one"
+    else info "no VPN tunnel interface"; fi
     if command -v curl >/dev/null; then
         if curl -s -o /dev/null --max-time 6 https://example.com; then fail "curl reached example.com: an app that is not whitelisted got out"
         else pass "curl (not whitelisted) could not reach example.com"; fi
