@@ -6,11 +6,12 @@ import qs.Components
 import qs.Services
 import QtQuick.Shapes
 
-// Workspace squares: filled = active (and longer), dot = has windows, red outline = urgent. Click to go there.
+// Workspace squares: filled = active (and longer), dot = has windows, red outline = urgent. Click to go there,
+// or scroll over it to step through them.
 // With a numbered label style (screens.wsLabels) each square carries its number instead of the dot.
 // screens.wsLook swaps the squares on a horizontal edge for: trajectory (dots on a line, solid behind
 // you, dotted ahead, a ring on yours), ring (one sector per workspace, yours lit, its number beside),
-// wall (the names as words, yours on a block) or stack (slanted tabs, yours wide with its name).
+// wall (the names as words, yours on a block) or stack (slanted tabs, yours lit, its name after them).
 WidgetBase {
     id: root
     readonly property string look: vertical ? "band" : LayoutJs.widgetLook(opts && opts.id ? opts : "") || Config.screens.wsLook
@@ -22,12 +23,23 @@ WidgetBase {
     readonly property Item shown: look === "trajectory" ? traj : look === "ring" ? ring : look === "wall" ? wall : look === "stack" ? stack : g
     implicitWidth: shown.implicitWidth; implicitHeight: shown.implicitHeight
 
+    // Nothing here changes size when the active workspace changes, so the indicator and whatever
+    // sits beside it on the bar stay put: labels are as wide as the widest one, squares keep their slot.
+    function widest(fm, strs) {
+        let w = 0;
+        for (const s of strs) w = Math.max(w, fm.advanceWidth(s));
+        return Math.ceil(w) + 2;
+    }
+
+    // scroll to switch
+    WsWheel { anchors.fill: parent; z: -1; list: root.list }
+
     // trajectory
     Item {
         id: traj
         visible: root.look === "trajectory"
         readonly property int pitch: 30
-        implicitWidth: Math.max(0, root.list.length - 1) * pitch + 24 + (root.bare ? 0 : lab.implicitWidth + 10)
+        implicitWidth: Math.max(0, root.list.length - 1) * pitch + 24 + (root.bare ? 0 : lab.width + 10)
         implicitHeight: 22
         Shape {
             ShapePath {
@@ -64,6 +76,8 @@ WidgetBase {
             x: 24 + Math.max(0, root.list.length - 1) * traj.pitch; anchors.verticalCenter: parent.verticalCenter
             raw: root.list[root.active] ? Config.wsLabel(root.list[root.active].name, root.list[root.active].idx).toUpperCase() : ""
             maxLength: 30
+            FontMetrics { id: labFm; font: lab.font }
+            width: root.widest(labFm, root.list.map(w => Config.wsLabel(w.name, w.idx).toUpperCase()))
             font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent
         }
     }
@@ -99,8 +113,11 @@ WidgetBase {
         Column {
             visible: !root.bare
             anchors.verticalCenter: parent.verticalCenter
-            MText { text: root.list[root.active] ? root.short(root.list[root.active]) : ""; font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent }
-            MText { raw: root.list[root.active] ? root.word(root.list[root.active]) : ""; maxLength: 20; font.family: Theme.micro; font.pixelSize: 9; color: Theme.main }
+            FontMetrics { id: rsFm; font: rs.font }
+            FontMetrics { id: rwFm; font: rw.font }
+            width: Math.max(root.widest(rsFm, root.list.map(w => root.short(w))), root.widest(rwFm, root.list.map(w => root.word(w).slice(0, 20))))
+            MText { id: rs; text: root.list[root.active] ? root.short(root.list[root.active]) : ""; font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent }
+            MText { id: rw; raw: root.list[root.active] ? root.word(root.list[root.active]) : ""; maxLength: 20; font.family: Theme.micro; font.pixelSize: 9; color: Theme.main }
         }
     }
 
@@ -114,13 +131,13 @@ WidgetBase {
             Rectangle {
                 required property var modelData
                 readonly property bool on: modelData.isActive
-                width: wt.implicitWidth + (on ? 12 : 4); height: 22
+                width: wt.implicitWidth + 12; height: 22
                 color: on ? Theme.main : "transparent"
                 border.color: modelData.isUrgent ? Theme.alarm : "transparent"
                 MText {
                     id: wt
                     anchors.centerIn: parent
-                    raw: parent.on ? root.word(parent.modelData) : root.word(parent.modelData).slice(0, 3)
+                    raw: root.word(parent.modelData)
                     maxLength: 20
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
                     font.variableAxes: ({ "wdth": 125 })
@@ -141,16 +158,14 @@ WidgetBase {
             Rectangle {
                 required property var modelData
                 readonly property bool on: modelData.isActive
-                width: on ? st.implicitWidth + 20 : 26; height: on ? 24 : 20
+                width: 26; height: on ? 24 : 20
                 anchors.verticalCenter: parent.verticalCenter
                 transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.25, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                 color: on ? Theme.main : "transparent"
                 border.color: modelData.isUrgent ? Theme.alarm : Qt.alpha(Theme.main, modelData.isOccupied || on ? 1 : 0.4)
                 MText {
-                    id: st
                     anchors.centerIn: parent
-                    raw: parent.on ? root.short(parent.modelData) + " " + root.word(parent.modelData) : root.short(parent.modelData)
-                    maxLength: 24
+                    text: root.short(parent.modelData)
                     font.family: parent.on ? Theme.headline : (Config.wsKanji ? Theme.kanji : Theme.micro)
                     font.weight: parent.on ? Font.Black : Font.Normal
                     font.pixelSize: parent.on ? 13 : 10
@@ -159,6 +174,19 @@ WidgetBase {
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
             }
         }
+        // the active one's name after the tabs, in a box as wide as the longest name
+        MText {
+            id: st
+            visible: !root.bare
+            anchors.verticalCenter: parent.verticalCenter
+            leftPadding: 6
+            raw: root.list[root.active] ? root.word(root.list[root.active]) : ""
+            maxLength: 24
+            FontMetrics { id: stFm; font: st.font }
+            width: root.widest(stFm, root.list.map(w => root.word(w).slice(0, 24))) + 6
+            font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13
+            color: Theme.main
+        }
     }
 
     Grid {
@@ -166,32 +194,41 @@ WidgetBase {
         visible: root.look === "band"
         rows: root.vertical ? 0 : 1
         columns: root.vertical ? 1 : 0
-        spacing: 8
+        spacing: 4
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
         Repeater {
             model: g.visible ? root.list : []
-            Rectangle {
+            // every square owns a slot as long as an active one, so switching never shifts the others;
+            // the active square grows inside its own slot
+            Item {
+                id: slot
                 required property var modelData
                 readonly property string glyph: Config.wsShort(modelData.idx)
                 readonly property int base: glyph ? 20 : 16
-                readonly property int len: modelData.isActive ? base + 14 : base
-                width: root.vertical ? base : len
-                height: root.vertical ? len : base
-                color: modelData.isActive ? Theme.main : "transparent"
-                border.color: modelData.isUrgent ? Theme.alarm : Theme.main
-                border.width: 1
-                Behavior on height { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
-                Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
-                Rectangle { visible: !parent.glyph && !parent.modelData.isActive && parent.modelData.isOccupied; anchors { fill: parent; margins: 4 } color: Theme.main }
-                MText {
-                    visible: !!parent.glyph
+                readonly property int full: base + 10
+                width: root.vertical ? base : full
+                height: root.vertical ? full : base
+                Rectangle {
+                    readonly property int len: slot.modelData.isActive ? slot.full : slot.base
                     anchors.centerIn: parent
-                    text: parent.glyph
-                    font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 12
-                    color: parent.modelData.isActive ? Theme.bg : parent.modelData.isOccupied ? Theme.main : Qt.alpha(Theme.main, 0.45)
+                    width: root.vertical ? slot.base : len
+                    height: root.vertical ? len : slot.base
+                    color: slot.modelData.isActive ? Theme.main : "transparent"
+                    border.color: slot.modelData.isUrgent ? Theme.alarm : Theme.main
+                    border.width: 1
+                    Behavior on height { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+                    Rectangle { visible: !slot.glyph && !slot.modelData.isActive && slot.modelData.isOccupied; anchors { fill: parent; margins: 4 } color: Theme.main }
+                    MText {
+                        visible: !!slot.glyph
+                        anchors.centerIn: parent
+                        text: slot.glyph
+                        font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 12
+                        color: slot.modelData.isActive ? Theme.bg : slot.modelData.isOccupied ? Theme.main : Qt.alpha(Theme.main, 0.45)
+                    }
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(slot.modelData) }
             }
         }
     }
