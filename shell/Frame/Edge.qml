@@ -208,7 +208,7 @@ PanelWindow {
             // the overflow chip, just before the end slot
             Rectangle {
                 id: more
-                property bool open: false
+                readonly property bool open: OnePopup.has(more)
                 visible: Object.keys(root.tucked).length > 0
                 width: moreTxt.implicitWidth + 14; height: Math.min(22, root.size - 6)
                 readonly property real side: root.which === "bottom" || root.which === "right" ? root.over : 0
@@ -217,7 +217,7 @@ PanelWindow {
                 color: open ? Theme.main : "transparent"
                 border.color: Theme.main
                 MText { id: moreTxt; anchors.centerIn: parent; text: "⋯"; font.family: Theme.micro; color: more.open ? Theme.bg : Theme.main }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: more.open = !more.open }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: OnePopup.toggle(more) }
             }
         }
     }
@@ -260,13 +260,13 @@ PanelWindow {
             else break;
         }
         if (JSON.stringify(out) !== JSON.stringify(tucked)) tucked = out;
-        if (!Object.keys(out).length) more.open = false;
+        if (!Object.keys(out).length) OnePopup.drop(more);
     }
     onSpecChanged: { shownWidth = ({}); Qt.callLater(fit); }
 
     PopupWindow {
         visible: more.open && more.visible
-        onVisibleChanged: if (!visible) more.open = false
+        onVisibleChanged: if (!visible) OnePopup.drop(more)
         anchor.item: more
         readonly property int away: ({ top: Edges.Bottom, bottom: Edges.Top, left: Edges.Right, right: Edges.Left })[root.which]
         anchor.edges: away
@@ -280,17 +280,18 @@ PanelWindow {
             color: Qt.alpha(Theme.bg, 0.96)
             border.color: Qt.alpha(Theme.main, 0.5)
             Rectangle { width: parent.width; height: 2; color: Theme.main; y: root.which === "bottom" ? parent.height - 2 : 0 }
+            FlatBar { id: level; frame: root.frame; size: root.size }
             Column {
                 id: menu
                 x: 12; y: 12
                 spacing: 10
                 Repeater {
-                    // the tucked widgets again, live, one per row
+                    // the tucked widgets again, live, one per row, lying down also beside a vertical bar
                     model: ["start", "center", "end"].reduce((all, nm) => all.concat((root.spec[nm] || []).map((w, i) => ({ key: nm + ":" + i, w: w }))), []).filter(e => root.tucked[e.key])
                     Item {
                         required property var modelData
                         implicitWidth: host.implicitWidth; implicitHeight: Math.max(host.implicitHeight, 24)
-                        WidgetHost { id: host; spec: parent.modelData.w; edge: root; anchors.verticalCenter: parent.verticalCenter }
+                        WidgetHost { id: host; spec: parent.modelData.w; edge: root.vertical ? level : root; inside: more; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
             }

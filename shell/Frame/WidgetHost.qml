@@ -12,6 +12,7 @@ Loader {
     readonly property var opts: typeof spec === "string" ? ({}) : spec
     readonly property string file: LayoutJs.widgetFile(spec)
     asynchronous: false
+    property var inside: null            // the overflow menu it is shown in
     property bool tucked: false          // moved into the edge's overflow menu
     visible: (!item || item.show) && !tucked
     // a widget slanted on its own, on a bar that isn't (a slant bar skews whole slots)

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Widgets
 import qs.Theme
+import qs.Services
 import qs.Components
 import Quickshell
 import Quickshell.Widgets
@@ -23,8 +24,10 @@ WidgetBase {
         trail = [];
         menuAnchor = icon;
         menuItem = item;
+        OnePopup.show(root, host.inside);
     }
-    function closeMenu() { menuItem = null; trail = []; }
+    function closeMenu() { menuItem = null; trail = []; OnePopup.drop(root); }
+    Connections { target: OnePopup; function onChainChanged() { if (root.menuItem && !OnePopup.has(root)) root.closeMenu(); } }
 
     Grid {
         id: g

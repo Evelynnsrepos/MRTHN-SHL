@@ -23,6 +23,7 @@ Variants {
         readonly property string url: Config.wallpaper ? "file://" + Config.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
         onUrlChanged: { back.source = front.source; front.source = url; wipe.progress = 0; }
 
+        MouseArea { anchors.fill: parent; onPressed: OnePopup.chain = [] }
         Image {
             id: back
             anchors.fill: parent

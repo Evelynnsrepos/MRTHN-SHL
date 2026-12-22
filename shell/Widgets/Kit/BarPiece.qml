@@ -7,16 +7,6 @@ import qs.Widgets.Kit
 KitBase {
     id: root
     art: Qt.size(Math.max(1, one.width), Math.max(1, one.height)); maxFit: 1.4; clickable: true
-    QtObject {      // the bar it thinks it is on
-        id: bar
-        readonly property bool vertical: false
-        readonly property bool band: false
-        readonly property int size: 40
-        readonly property string which: "top"
-        readonly property string look: "plain"
-        readonly property var spec: ({})
-        readonly property var frame: root.frame
-        property int holds: 0
-    }
+    FlatBar { id: bar; frame: root.frame }
     WidgetHost { id: one; spec: root.host ? root.host.spec : "clock"; edge: bar }
 }
