@@ -17,7 +17,7 @@ var PAGES = [
     "The colors the whole shell is painted in. Changes every part at once.",
     "How fast things move. Changes every animation at once.",
     "What happens when you step away: locking, screens off, sleep. And night light.",
-    "Bluetooth, weather, clipboard history and calendar events.",
+    "Media sources, Bluetooth, weather, clipboard history and calendar events.",
     "Screen recording and the instant replay buffer.",
     "ONI, the optional assistant console. Off unless you turn it on.",
     "Privacy mode: while sealed only your VPN and the apps on this list reach the web.",
@@ -209,6 +209,10 @@ var HELP = {
     "audio.maxVolume":      { label: "Max volume", help: "How loud the volume keys and slider can go. Above 100 can distort.", unit: "%" },
     "audio.showApps":       { help: "Show a volume slider for each app in the mixer.",
                               about: { "true": "One slider per app playing sound.", "false": "Output and input only." } },
+    "media.oneAtATime":     { help: "What happens to the rest when you start something, like Netflix while Spotify plays.",
+                              about: { "true": "Starting one source pauses the others.", "false": "Sources play over each other." } },
+    "media.spotifyQueue":   { help: "Show Spotify's next songs in the visualizer's card. Needs the mrthn-queue Spicetify extension.",
+                              about: { "true": "Spotify's extension reports its queue to the shell, on this computer only.", "false": "No queue, nothing listens." } },
     "bluetooth.scanSeconds": { label: "Scan time", help: "How long a search for new Bluetooth devices runs.", unit: "s" },
     "bluetooth.showUnnamed": { help: "List devices that send no name.",
                               about: { "true": "Unnamed devices show by their address.", "false": "Only named devices." } },
@@ -271,7 +275,7 @@ var HELP = {
 
 // Group titles for the features.js pages
 var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
-               audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", settingsPanel: "Settings window", notifs: "Notifications", weather: "Weather",
+               audio: "Sound", media: "Media", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", settingsPanel: "Settings window", notifs: "Notifications", weather: "Weather",
                record: "Recording", oni: "ONI", read4u: "Read4U" };
 
 function help(hid) { return HELP[hid] || { help: "" }; }

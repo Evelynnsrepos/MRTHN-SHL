@@ -31,6 +31,7 @@ PanelWindow {
     readonly property int gap: style === "floating" || style === "islands" ? spec.margin : 0
     readonly property bool autohide: spec.autohide === "hover"
     property bool revealed: false
+    property int holds: 0               // open media cards: don't hide away under them
     readonly property bool open: !autohide || revealed
     readonly property bool band: style === "band"
     readonly property string look: vertical ? "plain" : (spec.look || "plain")
@@ -51,7 +52,7 @@ PanelWindow {
         enabled: root.autohide
         onHoveredChanged: if (hovered) { hideTimer.stop(); root.revealed = true; } else hideTimer.restart()
     }
-    Timer { id: hideTimer; interval: Config.timings.autohide; onTriggered: root.revealed = false }
+    Timer { id: hideTimer; interval: Config.timings.autohide; onTriggered: if (root.holds) restart(); else root.revealed = false }
 
     // plain/floating background
     Rectangle {

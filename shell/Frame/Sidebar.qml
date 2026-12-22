@@ -20,6 +20,8 @@ Scope {
     readonly property bool right: spec.side !== "left"
     readonly property string look: spec.look || "plain"
     readonly property int tierH: look === "console" ? 18 : 0
+    readonly property string which: right ? "right" : "left"
+    property int holds: 0               // open media cards: don't slide away under them
     property bool open: false
     readonly property bool shown: pinned || open
     function toggle() { if (slide) open = !open; }
@@ -40,7 +42,7 @@ Scope {
             enabled: root.slide
             onHoveredChanged: if (hovered) leave.stop(); else if (root.open) leave.restart()
         }
-        Timer { id: leave; interval: Config.timings.autohide; onTriggered: root.open = false }
+        Timer { id: leave; interval: Config.timings.autohide; onTriggered: if (root.holds) restart(); else root.open = false }
 
         Rectangle {
             id: body
@@ -99,7 +101,7 @@ Scope {
                     spacing: 14
                     Repeater {
                         model: root.spec.widgets
-                        KitHost { required property var modelData; spec: modelData; frame: root.frame; card: root.spec.card || "box"; cardWidth: col.width }
+                        KitHost { required property var modelData; spec: modelData; frame: root.frame; edge: root; card: root.spec.card || "box"; cardWidth: col.width }
                     }
                 }
             }

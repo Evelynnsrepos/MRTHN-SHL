@@ -32,6 +32,10 @@ var SCHEMA = {
         maxVolume:      { kind: "int", def: 100, min: 100, max: 150, step: 5, label: "Max volume (%)" },
         showApps:       { kind: "bool", def: true, label: "Per-app mixer" }
     },
+    media: {
+        oneAtATime:     { kind: "bool", def: true, label: "One source at a time" },
+        spotifyQueue:   { kind: "bool", def: false, label: "Spotify's queue" }
+    },
     bluetooth: {
         scanSeconds:    { kind: "int", def: 30, min: 5, max: 300, step: 5, label: "Scan time (s)" },
         showUnnamed:    { kind: "bool", def: false, label: "Show unnamed devices" }

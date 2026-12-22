@@ -75,6 +75,7 @@ Scope {
         readonly property string which: root.edge
         readonly property bool band: false
         readonly property var spec: root.spec
+        property int holds: 0               // open media cards: don't hide away under them
 
         screen: root.frame.screen
         visible: root.spec.mode !== "off"
@@ -100,7 +101,7 @@ Scope {
             enabled: root.spec.mode === "autohide"
             onHoveredChanged: if (hovered) { hide.stop(); root.revealed = true; } else hide.restart()
         }
-        Timer { id: hide; interval: Config.timings.autohide; onTriggered: root.revealed = false }
+        Timer { id: hide; interval: Config.timings.autohide; onTriggered: if (win.holds) restart(); else root.revealed = false }
 
         // the drawn dock: flush with the screen edge, the hover room on the side facing the screen
         Item {

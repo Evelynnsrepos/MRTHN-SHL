@@ -18,7 +18,7 @@ function defaults() {
              background: true, appTheme: false, calendar: false, wallpaperDir: "~/Pictures/Wallpapers",
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" },
              layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults(),
-             idle: f.idle, nightLight: f.nightLight, brightness: f.brightness, gameMode: f.gameMode, audio: f.audio,
+             idle: f.idle, nightLight: f.nightLight, brightness: f.brightness, gameMode: f.gameMode, audio: f.audio, media: f.media,
              bluetooth: f.bluetooth, record: f.record, weather: f.weather, oni: f.oni, launcher: f.launcher, dashboard: f.dashboard, settingsPanel: f.settingsPanel, read4u: f.read4u, notifs: f.notifs };
 }
 

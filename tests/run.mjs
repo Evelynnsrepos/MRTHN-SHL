@@ -31,6 +31,7 @@ const feat = load("features.js");
 const priv = load("privacy.js");
 const sets = load("settings.js");
 const r4u = load("read4u.js");
+const media = load("media.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -785,6 +786,18 @@ test("feature defaults + validation", () => {
     const w = config.withChanges(r.config, { idle: { screensOffAfter: 3 } });
     assert.equal(w.config.idle.screensOffAfter, 3);
     assert.equal(w.config.idle.lockAfter, 5);
+});
+test("media sources: names from the page address, playerctld left out, queue lines", () => {
+    assert.deepEqual(media.source("Mozilla zen", "https://www.netflix.com/watch/1"), { name: "Netflix", via: "zen" });
+    assert.deepEqual(media.source("Spotify", "https://open.spotify.com/track/x"), { name: "Spotify", via: "" });
+    assert.deepEqual(media.source("mpv", undefined), { name: "mpv", via: "" });
+    assert.equal(media.source("Firefox", "https://netflix.com@evil.example/").name, "evil.example");
+    assert.equal(media.source("Firefox", "https://notnetflix.com/").name, "notnetflix.com");
+    assert.ok(media.isMirror("org.mpris.MediaPlayer2.playerctld") && !media.isMirror("org.mpris.MediaPlayer2.spotify"));
+    assert.deepEqual(media.parseQueue('{"next":[{"title":"A","artist":"B"},{"title":""},{"title":"C","artist":3}]}', 5), [{ title: "A", artist: "B" }, { title: "C", artist: "" }]);
+    assert.equal(media.parseQueue("nope", 5), null);
+    assert.equal(media.parseQueue('{"next":"x"}', 5), null);
+    assert.equal(media.time(3723), "1:02:03");
 });
 test("idle stages", () => {
     assert.deepEqual(feat.idleStages({ enabled: true, lockAfter: 10, screensOffAfter: 0, suspendAfter: 30 }).map(s => s.action), ["lock", "suspend"]);

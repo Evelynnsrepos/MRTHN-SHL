@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Receives Spotify's queue from the mrthn-queue Spicetify extension and prints it, one JSON line per
+change. A WebSocket server on 127.0.0.1 only, and only for Spotify's own page: browsers let any site
+connect to localhost but always say which site it is (Origin)."""
+import base64, hashlib, json, os, socketserver, sys, threading
+
+ORIGIN = "https://xpui.app.spotify.com"
+PORT = int(os.environ.get("MRTHN_QUEUE_PORT", "8975"))
+MAX = 65536
+out = threading.Lock()
+
+
+class Handler(socketserver.StreamRequestHandler):
+    timeout = 20                                    # for the handshake; none once connected
+
+    def handle(self):
+        head = {}
+        self.rfile.readline(MAX)
+        for _ in range(100):
+            line = self.rfile.readline(MAX).decode("latin-1").strip()
+            if not line:
+                break
+            k, _, v = line.partition(":")
+            head[k.strip().lower()] = v.strip()
+        if head.get("origin") != ORIGIN or "sec-websocket-key" not in head:
+            self.wfile.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            return
+        key = head["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+        accept = base64.b64encode(hashlib.sha1(key.encode()).digest()).decode()
+        self.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                          "Sec-WebSocket-Accept: " + accept + "\r\n\r\n").encode())
+        self.connection.settimeout(None)
+        while True:
+            a, b = self.read(2)
+            n = b & 127
+            if n == 126:
+                n = int.from_bytes(self.read(2), "big")
+            # shortcut: whole text frames only (what a browser sends for short messages), anything else hangs up
+            if a != 0x81 or not b & 128 or n > MAX or n == 127:
+                return
+            mask = self.read(4)
+            data = bytes(c ^ mask[i % 4] for i, c in enumerate(self.read(n)))
+            text = json.dumps(json.loads(data))     # one line, whatever came in
+            with out:
+                print(text, flush=True)
+
+    def read(self, n):
+        d = self.rfile.read(n)
+        if len(d) < n:
+            raise EOFError
+        return d
+
+
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (EOFError, OSError, ValueError)):
+            super().handle_error(request, client_address)
+
+
+with Server(("127.0.0.1", PORT), Handler) as s:
+    s.serve_forever()

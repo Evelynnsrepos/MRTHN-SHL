@@ -4,7 +4,8 @@ import qs.Theme
 import qs.Services
 
 // Small audio visualizer for a bar: hard columns from cava. Options: width (px, default 160 or the
-// edge length on vertical edges), bars (count shown, default all). Flat when silent.
+// edge length on vertical edges), bars (count shown, default all). Flat when silent. Resting the pointer
+// on it opens the media card.
 WidgetBase {
     id: root
     readonly property var v: Cava.values
@@ -13,6 +14,7 @@ WidgetBase {
     implicitHeight: vertical ? opt("width", 120) : thick - 10
     Component.onCompleted: Cava.watching++
     Component.onDestruction: Cava.watching--
+    MediaPop { side: root.edge ? root.edge.which : "top"; edge: root.edge }
     Grid {
         anchors.fill: parent
         rows: root.vertical ? root.n : 1

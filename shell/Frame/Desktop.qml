@@ -24,8 +24,14 @@ PanelWindow {
     WlrLayershell.namespace: "mrthn-desktop"
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // only the widgets take the pointer, and only while editing; the rest of the desktop stays clickable
-    mask: Region { item: editing ? fullArea : null }
+    // the visualizers take the pointer (their media card), all widgets while editing; the rest of the desktop stays clickable
+    mask: Region { item: editing ? fullArea : null; regions: root.hits }
+    property list<Region> hits
+    function findHits() {
+        const out = [];
+        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && LayoutJs.widgetId(s.modelData) === "spectrum") out.push(s.hit); }
+        hits = out;
+    }
     Item { id: fullArea; anchors.fill: parent }
 
     // writes into the list this screen shows: its own if it has one, else the ALL SCREENS one, so
@@ -45,9 +51,13 @@ PanelWindow {
     }
 
     Repeater {
+        id: slots
         model: root.list
+        onItemAdded: Qt.callLater(root.findHits)
+        onItemRemoved: Qt.callLater(root.findHits)
         Item {
             id: slot
+            readonly property Region hit: Region { item: slot }
             required property var modelData
             required property int index
             readonly property var o: typeof modelData === "string" ? ({}) : modelData

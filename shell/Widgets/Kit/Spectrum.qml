@@ -1,6 +1,6 @@
 import QtQuick
+import qs.Widgets
 import qs.Widgets.Kit
-import Quickshell.Services.Mpris
 import qs.Theme
 import qs.Services
 import "../../Services/notifs.js" as NotifsJs
@@ -12,11 +12,11 @@ import "../../Services/cava.js" as CavaJs
 //   horizon  the spectrum as a line on a rule bank: solid where the song has played, dotted ahead
 //   ridge    spectrum snapshots standing on a plate in perspective, newest at the far end (options: lines,
 //            default 44; every, cava frames per trace, default 3; yaw / pitch, view angles in radians)
-// Flat when nothing plays or cava is missing.
+// Flat when nothing plays or cava is missing. Resting the pointer on it opens the media card.
 KitBase {
     id: root
     readonly property string style: opt("style", "bars")
-    readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
+    readonly property var player: Players.current
     readonly property var v: Cava.values
     property var peaks: []
     property real beat: 0
@@ -44,6 +44,12 @@ KitBase {
             history = hs;
         }
         if (style !== "bars") canvas.requestPaint();
+    }
+
+    MediaPop {
+        active: !root.host || root.host.hoverCard !== false      // off for the one inside that card
+        edge: root.host && root.host.edge || null
+        side: edge ? edge.which : "top"
     }
 
     // bars: plain rectangles (no canvas), cheap enough to run at cava's frame rate

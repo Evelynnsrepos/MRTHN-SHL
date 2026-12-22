@@ -87,9 +87,9 @@ ShellRoot {
     OniPanel { id: oniPanel; onOpenChanged: if (open) root.solo(oniPanel) }
     SignalPanel { id: signalPanel; onOpenChanged: if (open) root.solo(signalPanel) }
     Connections { target: Session; function onLockRequested() { lockScreen.lock(); } }
-    // starts the idle chain + sleep watcher, the night light, the replay buffer and weather
+    // starts the idle chain + sleep watcher, the night light, the replay buffer, weather and one-source-at-a-time
     Binding { target: Idle; property: "locked"; value: lockScreen.locked }
-    readonly property var services: [Display.nightOn, Record.replaying, Weather.enabled]
+    readonly property var services: [Display.nightOn, Record.replaying, Weather.enabled, Players.oneAtATime]
 
     LazyLoader {
         active: root.labOpen

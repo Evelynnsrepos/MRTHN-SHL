@@ -7,6 +7,7 @@ Loader {
     id: root
     required property var spec
     property var frame
+    property var edge: null             // the sidebar it sits in
     property bool desktop: false
     property string card: "box"         // sidebar card look: box, ticks, plate, bare
     property real cardWidth: 0          // sidebar: the column width; desktop: option width (default 460)

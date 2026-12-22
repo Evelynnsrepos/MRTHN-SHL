@@ -65,6 +65,8 @@ stdenvNoCC.mkDerivation {
     install -Dm755 scripts/preview.sh $out/libexec/mrthn-shl/preview.sh
     install -Dm755 scripts/mrthn-calendar $out/libexec/mrthn-shl/mrthn-calendar
     substituteInPlace $out/libexec/mrthn-shl/mrthn-calendar --replace-fail "#!/usr/bin/env python3" "#!${calendarPython}/bin/python3"
+    install -Dm755 scripts/mrthn-queue $out/libexec/mrthn-shl/mrthn-queue
+    substituteInPlace $out/libexec/mrthn-shl/mrthn-queue --replace-fail "#!/usr/bin/env python3" "#!${python3}/bin/python3"
     wrapProgram $out/libexec/mrthn-shl/mrthn-calendar --set GI_TYPELIB_PATH ${calendarTypelibs}
     wrapProgram $out/bin/mrthn-shl \
       --set-default MRTHN_SHELL_DIR $out/share/mrthn-shl \
@@ -72,6 +74,7 @@ stdenvNoCC.mkDerivation {
       --set MRTHN_PREVIEW $out/libexec/mrthn-shl/preview.sh \
       --set-default MRTHN_CLI $out/bin/mrthn-shl \
       --set-default MRTHN_CALENDAR $out/libexec/mrthn-shl/mrthn-calendar \
+      --set-default MRTHN_QUEUE $out/libexec/mrthn-shl/mrthn-queue \
       --set MRTHN_DBUS_CONFIG ${dbus}/share/dbus-1/session.conf \
       --prefix PATH : ${lib.makeBinPath [ quickshell coreutils procps gawk dbus libnotify wl-clipboard grim glib cava ]} \
       --suffix PATH : ${lib.makeBinPath [ curl wlsunset ddcutil ]}
