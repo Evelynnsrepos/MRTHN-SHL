@@ -27,7 +27,7 @@ WidgetBase {
         }
     }
     Turned {
-        id: t; on: vertical
+        id: t; on: vertical; cw: topDown
         x: root.tagged && root.app ? appTag.width + 10 : 0
         anchors.verticalCenter: parent.verticalCenter
         ScrambleText {

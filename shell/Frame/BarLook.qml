@@ -7,14 +7,16 @@ import qs.Components
 import "../Services/calendar.js" as CalJs
 
 // What the whole-bar looks draw behind their widgets, on horizontal edges (LayoutJs.BAR_LOOKS).
-// The shapes are drawn for a top edge and flipped for a bottom one; text never flips.
+// The shapes are drawn for a top edge and flipped for a bottom one; text never flips. On a side edge
+// the whole drawing is turned (Edge.qml stage).
 Item {
     id: root
     required property var edge
     property Item center                 // the middle slot (the notch's tab and the wire's dip follow it)
     readonly property string look: edge.look
     readonly property int size: edge.size
-    readonly property bool flip: edge.which === "bottom"
+    readonly property bool flip: edge.face === "bottom"
+    readonly property real centerLen: center && center.visible ? (edge.vertical ? center.height : center.width) : 0
 
     Item {
         anchors.fill: parent
@@ -27,8 +29,8 @@ Item {
         Rectangle { visible: ["notch", "pixel", "breaking"].indexOf(root.look) >= 0; width: parent.width; height: root.size; color: Theme.main }
         Shape {
             id: tab
-            visible: root.look === "notch" && !!root.center && root.center.visible
-            readonly property real w: root.center ? root.center.width + 90 : 0
+            visible: root.look === "notch" && root.centerLen > 0
+            readonly property real w: root.centerLen + 90
             x: (parent.width - w) / 2; width: w; height: root.height
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
@@ -65,7 +67,7 @@ Item {
             ShapePath {
                 id: wire
                 readonly property real y0: root.edge.wireY
-                readonly property real half: root.center && root.center.visible ? root.center.width / 2 + 30 : 0
+                readonly property real half: root.centerLen ? root.centerLen / 2 + 30 : 0
                 readonly property real y1: half ? root.edge.wireDip : y0
                 readonly property real a: root.width / 2 - half
                 readonly property real b: root.width / 2 + half

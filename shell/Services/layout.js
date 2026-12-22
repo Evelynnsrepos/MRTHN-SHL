@@ -31,6 +31,14 @@ function platesOf(e, w) {
     var own = w && typeof w === "object" && PLATES.indexOf(w.plates) > 0 ? w.plates : "";
     return own || (e.plates && e.plates !== "auto" ? e.plates : LOOK_PLATES[e.look] || "none");
 }
+// On the left and right edges a widget stands upright or lies on its side; these only have one shape
+// and always lie. For the edge, or for one widget ({ id: "clock", turn: "sideways" }).
+var TURNS = ["upright", "sideways"];
+var ONLY_SIDEWAYS = ["heading", "contract", "wallet", "hints", "strip", "readout", "marquee", "ticker"];
+function liesDown(e, w) {
+    var own = w && typeof w === "object" ? w.turn : undefined;
+    return ONLY_SIDEWAYS.indexOf(widgetId(w)) >= 0 || (TURNS.indexOf(own) >= 0 ? own : e.turn) === "sideways";
+}
 // how far a look reaches past the bar's own thickness, over your windows (px)
 var OVERHANG = { hud: 26, notch: 42, pixel: 27, cable: 24, stairs: 30 };
 // Every widget an edge slot can hold. Widgets/<File>.qml draws each one; the id is never used as a path directly.
@@ -55,7 +63,7 @@ var KIT = {
 };
 
 function edge(style, size, slots) {
-    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", plates: "auto", start: [], center: [], end: [] };
+    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", plates: "auto", turn: "upright", start: [], center: [], end: [] };
     for (var k in (slots || {})) e[k] = slots[k];
     return e;
 }
@@ -176,7 +184,7 @@ var TONES = ["main", "accent", "ink", "alarm"];
 var TILTS = [-15, -10, -6, -3, 3, 6, 10, 15];
 function widgetOptions(w, place) {
     var out = [];
-    if (place === "bar") return [{ key: "look", values: widgetLooks(w) }, { key: "plates", values: PLATES.slice(1) }];
+    if (place === "bar") return [{ key: "look", values: widgetLooks(w) }, { key: "plates", values: PLATES.slice(1) }, { key: "turn", values: TURNS }];
     if (KIT_STYLES[widgetId(w)]) out.push({ key: "style", values: KIT_STYLES[widgetId(w)] });
     out.push({ key: "tone", values: TONES }, { key: "card", values: CARD_LOOKS }, { key: "tilt", values: TILTS });
     if (place === "desktop") out.push({ key: "layer", values: ["windows"] });
@@ -249,6 +257,7 @@ function edgePatch(raw, where, warn) {
     if (raw.autohide !== undefined) { if (AUTOHIDE.indexOf(raw.autohide) >= 0) e.autohide = raw.autohide; else warn(where + ".autohide must be off or hover"); }
     if (raw.look !== undefined) { if (BAR_LOOKS.indexOf(raw.look) >= 0) e.look = raw.look; else warn(where + ".look must be one of " + BAR_LOOKS.join(", ")); }
     if (raw.plates !== undefined) { if (PLATES.indexOf(raw.plates) >= 0) e.plates = raw.plates; else warn(where + ".plates must be one of " + PLATES.join(", ")); }
+    if (raw.turn !== undefined) { if (TURNS.indexOf(raw.turn) >= 0) e.turn = raw.turn; else warn(where + ".turn must be upright or sideways"); }
     SLOTS.forEach(function (s) { if (raw[s] !== undefined) { var l = widgetList(raw[s], where + "." + s, warn); if (l) e[s] = l; } });
     return e;
 }

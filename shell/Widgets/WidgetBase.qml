@@ -11,7 +11,9 @@ Item {
     readonly property bool vertical: !!edge && edge.vertical
     readonly property int thick: edge ? edge.size : 30
     // the bar look (plain, plate, wire, slant, ruler, console): the widget's own, else its bar's
-    readonly property string look: LayoutJs.widgetLook(opts && opts.id ? opts : "") || (edge ? edge.look : "plain")
+    // turned text reads the way the bar's own drawing does; plain bars keep reading upward
+    readonly property bool topDown: vertical && edge.look !== "plain"
+    readonly property string look: LayoutJs.widgetLook(opts && opts.id ? opts : "") || (edge && !edge.vertical ? edge.look : "plain")
     readonly property var frame: edge ? edge.frame : null
     readonly property var panels: frame ? frame.panels : null
     readonly property var opts: host ? host.opts : ({})

@@ -104,6 +104,9 @@ var HELP = {
     "layout.plates":  { help: "What each widget sits on. Works with every look, and a widget can have its own (click it below).",
                         about: { auto: "The plates the look was drawn with.", none: "Nothing; widgets sit straight on the bar.", cell: "A grey cell each.",
                                  solid: "A solid dark plate each.", shingle: "Slanted plates that overlap.", steps: "Blocks that get lower one by one.", plugs: "A stem and a dot, as if plugged into a wire." } },
+    "layout.move":    { help: "Puts this bar, with its look and widgets, on another edge. A bar already there trades places." },
+    "layout.turn":    { help: "How widgets sit on a left or right bar. The bar's look turns with it either way.",
+                        about: { upright: "Upright and narrow, one under the other.", sideways: "Turned a quarter, as on a top bar tipped over." } },
     "layout.size":    { help: "How thick this edge's bar is.", unit: "px" },
     "layout.margin":  { help: "Gap between the bar and the screen edge.", unit: "px" },
     "layout.opacity": { help: "How solid the bar is. 1 is fully solid, 0 is see-through." },
@@ -159,6 +162,8 @@ var HELP = {
     // ── one widget's own options (its chip's menu) ──
     "widget.look":    { help: "Its own look, whatever the bar has." },
     "widget.plates":  { help: "What it sits on, whatever the bar has." },
+    "widget.turn":    { help: "How it sits on a left or right bar.",
+                        about: { upright: "Upright.", sideways: "Turned a quarter." } },
     "widget.style":   { help: "Which version of the widget." },
     "widget.tone":    { help: "Which of your colors it is drawn in.",
                         about: { main: "Your main color.", accent: "Your accent color.", ink: "Your text color.", alarm: "Your alarm color." } },
@@ -360,11 +365,11 @@ function about(hid, v) {
     return a && a[String(v)] !== undefined ? a[String(v)] : "";
 }
 // a widget option's name and value in its menu
-function optionLabel(key) { return { look: "LOOK", plates: "PLATE", style: "STYLE", tone: "COLOR", card: "CARD", tilt: "TILT", layer: "LAYER" }[key]; }
+function optionLabel(key) { return { look: "LOOK", plates: "PLATE", turn: "ON THE SIDES", style: "STYLE", tone: "COLOR", card: "CARD", tilt: "TILT", layer: "LAYER" }[key]; }
 function optionValue(key, v, w) {
     if (v !== undefined && v !== "") return key === "tilt" ? v + "°" : key === "layer" ? "OVER WINDOWS" : words(v);
     if (key === "style") { var id = typeof w === "string" ? w : w.id; return id === "graph" ? "CPU" : id === "spectrum" ? "BARS" : "THE FIRST"; }
-    return { look: "THE BAR'S", plates: "THE BAR'S", tone: "ITS OWN", card: "USUAL", tilt: "STRAIGHT", layer: "UNDER WINDOWS" }[key];
+    return { look: "THE BAR'S", plates: "THE BAR'S", turn: "THE BAR'S", tone: "ITS OWN", card: "USUAL", tilt: "STRAIGHT", layer: "UNDER WINDOWS" }[key];
 }
 function optionAbout(key, v, w) {
     var id = typeof w === "string" ? w : w.id;

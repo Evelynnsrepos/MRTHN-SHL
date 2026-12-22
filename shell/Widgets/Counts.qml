@@ -8,7 +8,7 @@ import qs.Components
 WidgetBase {
     implicitWidth: t.implicitWidth; implicitHeight: t.implicitHeight
     Turned {
-        id: t; on: vertical
+        id: t; on: vertical; cw: topDown
         MText {
             text: "SEC " + String(frame ? frame.workspaces.length : 0).padStart(2, "0") + " // WIN " + String(Compositor.windowCount).padStart(3, "0")
             font.family: Theme.micro; font.pixelSize: 11

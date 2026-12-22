@@ -1001,6 +1001,16 @@ test("plates: the widget's own, else the bar's, else the look's", () => {
         assert.deepEqual([t.look, t.plates, warns.length], [look, plates, 0]);
     }
 });
+test("side edges: every look loads, widgets lie down by edge, by widget or by nature", () => {
+    for (const look of layout.BAR_LOOKS) for (const turn of layout.TURNS) for (const side of ["left", "right"]) {
+        const warns = [], l = layout.validateLayout({ monitors: { "*": { edges: { [side]: { style: "bar", look, turn } } } } }, w => warns.push(w));
+        const e = layout.profileFor(l, "X").edges[side];
+        assert.deepEqual([e.look, e.turn, warns.length], [look, turn, 0]);
+    }
+    const lies = (turn, w) => layout.liesDown({ turn }, w);
+    assert.deepEqual([lies("upright", "clock"), lies("sideways", "clock"), lies("sideways", { id: "clock", turn: "upright" }), lies("upright", { id: "clock", turn: "sideways" }), lies("upright", "heading")],
+        [false, true, false, true, true]);
+});
 test("a widget's options set and clear", () => {
     assert.deepEqual(layout.setOption("clock", "plates", "cell"), { id: "clock", plates: "cell" });
     assert.equal(layout.setOption({ id: "clock", plates: "cell" }, "plates", undefined), "clock");

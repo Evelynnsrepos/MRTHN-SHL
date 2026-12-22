@@ -188,9 +188,15 @@ PanelWindow {
           set: v => patchLayout((l, o) => { o.edges = o.edges || {}; o.edges.bottom = Object.assign(o.edges.bottom || {}, LayoutJs.bottomPatch(v)); }) },
         { hid: "layout.corners", group: "Whole screen", label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
         { hid: "layout.edge", view: true, group: edgeGroup, label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
+        { hid: "layout.move", group: edgeGroup, label: "Move this bar to", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => {
+            const from = edgeSel, a = prof.edges[from], b = prof.edges[v];
+            if (v === from) return [];
+            const r = patchLayout((l, o) => { o.edges = o.edges || {}; o.edges[v] = JSON.parse(JSON.stringify(a)); o.edges[from] = JSON.parse(JSON.stringify(b)); });
+            edgeSel = v; return r; } },
         { hid: "layout.style", group: edgeGroup, label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
         { hid: "layout.look", group: edgeGroup, label: "Look", kind: "choice", choices: LayoutJs.BAR_LOOKS, get: () => prof.edges[edgeSel].look || "plain", set: v => edgeSet("look", v) },
         { hid: "layout.plates", group: edgeGroup, label: "Widget plates", kind: "choice", choices: LayoutJs.PLATES, get: () => prof.edges[edgeSel].plates || "auto", set: v => edgeSet("plates", v) },
+        { hid: "layout.turn", group: edgeGroup, label: "Widgets on the sides", kind: "choice", choices: LayoutJs.TURNS, get: () => prof.edges[edgeSel].turn || "upright", set: v => edgeSet("turn", v) },
         { hid: "layout.size", group: edgeGroup, label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
         { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
         { hid: "layout.opacity", group: edgeGroup, label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },

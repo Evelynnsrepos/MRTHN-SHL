@@ -8,7 +8,7 @@ import qs.Effects
 WidgetBase {
     implicitWidth: t.implicitWidth; implicitHeight: t.implicitHeight
     Turned {
-        id: t; on: vertical
+        id: t; on: vertical; cw: topDown
         ScrambleText {
             id: codes
             target: "MRTHN.SHL // " + output + (Compositor.refreshHz[output] ? " // " + Math.round(Compositor.refreshHz[output]) + "HZ" : "") + " // " + Compositor.kind.toUpperCase()

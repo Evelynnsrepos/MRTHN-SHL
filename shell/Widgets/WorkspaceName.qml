@@ -66,7 +66,7 @@ WidgetBase {
     readonly property string label: root.frame ? root.frame.wsName.toUpperCase() : ""
     readonly property int cut: { const i = label.search(/[\u3000-\u9fff]/); return i < 0 ? label.length : i; }
     Turned {
-        id: t; on: root.vertical
+        id: t; on: root.vertical; cw: topDown
         visible: !root.plate
         x: root.lead ? ind.width + 10 : 0
         anchors.verticalCenter: parent.verticalCenter
