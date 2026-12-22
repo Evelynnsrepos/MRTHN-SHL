@@ -43,7 +43,7 @@ Scope {
     // what each edge keeps for itself, so marks over the desktop stay clear of the bars
     function reserved(which) {
         const e = edges[which];
-        return e.style === "none" || e.autohide === "hover" ? 0 : e.size + (e.style === "floating" || e.style === "islands" ? e.margin : 0);
+        return e.style === "none" || e.autohide === "hover" || e.look === "hud" ? 0 : e.size + (e.style === "floating" || e.style === "islands" ? e.margin : 0);
     }
 
     // niri 26.04 and older give tiled windows a size but no spot: rebuild the spots (niri.js

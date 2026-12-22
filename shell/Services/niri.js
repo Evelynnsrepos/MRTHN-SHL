@@ -31,7 +31,7 @@ function stamp(t) { return t ? t.secs + t.nanos / 1e9 : 0; }
 
 function mapWindow(w) {
     return {
-        id: w.id, title: w.title || "", appId: w.app_id || "",
+        id: w.id, title: w.title || "", appId: w.app_id || "", pid: w.pid || 0,
         workspaceId: w.workspace_id === undefined ? null : w.workspace_id,
         isFocused: !!w.is_focused, isFloating: !!w.is_floating, isUrgent: !!w.is_urgent,
         layout: mapLayout(w.layout), focusStamp: stamp(w.focus_timestamp)

@@ -69,5 +69,13 @@ function fromSwatches(swatches) {
     };
 }
 
+// a steady loud color for an app, from its id, kept away from the main color's own hue
+function appTone(appId, main) {
+    var s = String(appId || "?"), h = 7;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    var m = main && typeof main === "object" ? hsl(main).h : 0;
+    return hex((m + 40 + h * 137 % 280) % 360, 0.85, 0.58);
+}
+
 var HEX_RE = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
 function isColor(v) { return typeof v === "string" && HEX_RE.test(v); }

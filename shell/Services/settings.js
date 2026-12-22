@@ -66,6 +66,18 @@ var HELP = {
                                  islands: "Separate slanted pills floating over the wallpaper.",
                                  ruler: "A bar with ruler ticks and the clock in the middle.",
                                  console: "A tall bar with a strip of live readings along its top.",
+                                 hud: "No bar: a compass of your day, a timer and a to-do float over your windows.",
+                                 tabs: "System pills on the left, workspaces as tabs on the right.",
+                                 footer: "A thin strip at the bottom with your shortcut keys.",
+                                 lean: "Two halves that tilt inward like a helmet display.",
+                                 notch: "A solid bar with the clock dropping out of it on a tab.",
+                                 vault: "Open windows as inventory cells, wider when they use more memory.",
+                                 pixel: "A solid bar whose edge breaks up into blocks as the CPU works.",
+                                 breaking: "A running headline: song, messages, next event.",
+                                 shingle: "Slanted plates that overlap, the active one on top.",
+                                 cable: "One wire across the screen that every widget plugs into.",
+                                 stairs: "Blocks that step down along the edge, one per widget.",
+                                 type: "The workspace name, huge and cropped, with widgets on the letters.",
                                  frame: "Bands on all four edges with corner squares, the original look.",
                                  bar: "A classic bar on top and a task bar at the bottom.",
                                  dock: "Floating blocks on top and an app dock at the bottom.",
@@ -82,7 +94,16 @@ var HELP = {
                                  floating: "A bar that floats off the edge with a gap.", islands: "Separate blocks, one per group of widgets." } },
     "layout.look":    { help: "How this bar is drawn: plain, solid plate, thin wire, slanted pills, ruler ticks, or a console with a readings strip.",
                         about: { plain: "Just the bar style above.", plate: "Solid, with a heavy rule and widgets on label plates.", wire: "A thin line with a square at each end.",
-                                 slant: "Each group of widgets on a slanted pill.", ruler: "Ruler ticks along the inner edge.", console: "A strip of live readings along the top." } },
+                                 slant: "Each group of widgets on a slanted pill.", ruler: "Ruler ticks along the inner edge.", console: "A strip of live readings along the top.",
+                                 hud: "Nothing behind the widgets; they float over your windows and take no space.", tabs: "Dark, with each widget on a grey cell.",
+                                 footer: "Thin and dark with a line on top.", lean: "Both ends tilt inward like a helmet display.",
+                                 notch: "Solid color; the middle widgets hang out of it on a tab.", vault: "Tall and dark; the task bar turns into inventory cells.",
+                                 pixel: "Solid color with an edge of blocks that grows with CPU load.", breaking: "A running headline between the two ends.",
+                                 shingle: "Every widget on a slanted plate that overlaps the next.", cable: "A wire with every widget plugged into it.",
+                                 stairs: "Every widget on its own step, each lower than the last.", type: "The workspace name behind the widgets, bigger than the bar." } },
+    "layout.plates":  { help: "What each widget sits on. Works with every look, and a widget can have its own (click it below).",
+                        about: { auto: "The plates the look was drawn with.", none: "Nothing; widgets sit straight on the bar.", cell: "A grey cell each.",
+                                 solid: "A solid dark plate each.", shingle: "Slanted plates that overlap.", steps: "Blocks that get lower one by one.", plugs: "A stem and a dot, as if plugged into a wire." } },
     "layout.size":    { help: "How thick this edge's bar is.", unit: "px" },
     "layout.margin":  { help: "Gap between the bar and the screen edge.", unit: "px" },
     "layout.opacity": { help: "How solid the bar is. 1 is fully solid, 0 is see-through." },
@@ -126,6 +147,18 @@ var HELP = {
                         about: { none: "Stays put.", grow: "Grows out from the edge.", lift: "Lifts off the edge." } },
     "dock.start":     { help: "Bar widgets before the icons, like a clock or the workspaces. Click one for its look, to move or remove it; + adds one." },
     "dock.end":       { help: "Bar widgets after the icons and the launcher button. Click one for its look, to move or remove it; + adds one." },
+
+    // ── one widget's own options (its chip's menu) ──
+    "widget.look":    { help: "Its own look, whatever the bar has." },
+    "widget.plates":  { help: "What it sits on, whatever the bar has." },
+    "widget.style":   { help: "Which version of the widget." },
+    "widget.tone":    { help: "Which of your colors it is drawn in.",
+                        about: { main: "Your main color.", accent: "Your accent color.", ink: "Your text color.", alarm: "Your alarm color." } },
+    "widget.card":    { help: "The card behind it.",
+                        about: { box: "A framed dark card.", ticks: "See-through with corner ticks.", plate: "Solid, with two corners cut.", bare: "No card at all." } },
+    "widget.tilt":    { help: "Leans it to one side, in degrees." },
+    "widget.layer":   { help: "Whether it lies under your windows or floats over them.",
+                        about: { windows: "Floats over every window; clicks go through it." } },
 
     // ── desktop ──
     "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Click one to move or remove it; + adds one." },
@@ -178,7 +211,8 @@ var HELP = {
     "screens.wsLook": { help: "How workspaces show in the bar and when you switch.",
                         about: { band: "Numbered boxes in the bar; a strip slides across the screen when you switch.", trajectory: "A dotted flight path with your workspace as a point on it.",
                                  ring: "A small ring split into workspaces; the big ring flashes on switch.", wall: "Workspace names as a wall of words, the current one lit.",
-                                 stack: "Slanted tabs stacked like cards." } },
+                                 stack: "Slanted tabs stacked like cards.",
+                                 tabs: "Menu tabs with a count of windows.", shingle: "Big slanted plates that overlap, the current one on top." } },
 
     // ── system (features.js) ──
     "idle.enabled":         { help: "Lock, turn off screens and sleep on their own when you step away.",
@@ -317,6 +351,17 @@ function about(hid, v) {
     var a = help(hid).about;
     return a && a[String(v)] !== undefined ? a[String(v)] : "";
 }
+// a widget option's name and value in its menu
+function optionLabel(key) { return { look: "LOOK", plates: "PLATE", style: "STYLE", tone: "COLOR", card: "CARD", tilt: "TILT", layer: "LAYER" }[key]; }
+function optionValue(key, v, w) {
+    if (v !== undefined && v !== "") return key === "tilt" ? v + "°" : key === "layer" ? "OVER WINDOWS" : words(v);
+    if (key === "style") { var id = typeof w === "string" ? w : w.id; return id === "graph" ? "CPU" : id === "spectrum" ? "BARS" : "THE FIRST"; }
+    return { look: "THE BAR'S", plates: "THE BAR'S", tone: "ITS OWN", card: "USUAL", tilt: "STRAIGHT", layer: "UNDER WINDOWS" }[key];
+}
+function optionAbout(key, v, w) {
+    var id = typeof w === "string" ? w : w.id;
+    return key === "look" ? about(id === "workspaces" ? "screens.wsLook" : "layout.look", v) : key === "plates" ? about("layout.plates", v) : about("widget." + key, v);
+}
 // The value one ←/→ press (dir -1/+1) gives; undefined where arrows do nothing. The panel uses this
 // both to change a value and to show what the next press will do, so the preview can't drift.
 function nextValue(row, v, dir) {
@@ -354,7 +399,11 @@ var BAR_WIDGETS = {
     nightLight: "Night light on, off or on a schedule.", brightness: "Screen brightness; scroll to change it.",
     weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer.",
     privacy: "Privacy mode: OPEN or SEALED; click for the whitelist, right click to arm or disarm.",
-    read4u: "Read4U: click reads the highlighted text aloud (again: stop), right click the clipboard, scroll switches the voice."
+    read4u: "Read4U: click reads the highlighted text aloud (again: stop), right click the clipboard, scroll switches the voice.",
+    heading: "Today as a compass tape: the hours slide past, your next event below.",
+    runTimer: "A focus timer. Click starts or pauses, scroll sets the minutes, right click resets.",
+    contract: "Your next to-do with a tick box; scroll through them.", wallet: "CPU, heat, network and disk as joined pills.",
+    hints: "Your main shortcuts with their keys; click one to use it."
 };
 var KIT_WIDGETS = {
     spectrum: "The audio visualizer, big: bars, ring, horizon or the 3D ridge.", orbitClock: "A large clock with orbiting hands and the date.",

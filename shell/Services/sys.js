@@ -63,3 +63,36 @@ function hwProbe(text) {
     });
     return r;
 }
+// all of /proc/*/stat, one line each -> { pid: { ppid, ticks, kb } }. The name in brackets is the
+// program's own and may hold spaces and brackets, so the fields are read after the last one.
+function procTable(text) {
+    var out = {};
+    (text || "").split("\n").forEach(function (l) {
+        var end = l.lastIndexOf(")"), pid = parseInt(l, 10);
+        if (end < 0 || !(pid > 0)) return;
+        var f = l.slice(end + 2).split(" ").map(Number);     // f[0] = state (field 3)
+        if (f.length < 22) return;
+        out[pid] = { ppid: f[1], ticks: f[11] + f[12], kb: f[21] * 4 };   // shortcut: 4 KiB pages and 100 ticks/s, true on x86-64
+    });
+    return out;
+}
+// what each of `pids` uses with all its descendants: { pid: { kb, cpu } }
+function procUse(table, prev, secs, pids) {
+    var kids = {};
+    Object.keys(table).forEach(function (p) { var pp = table[p].ppid; (kids[pp] = kids[pp] || []).push(p); });
+    var out = {};
+    pids.forEach(function (pid) {
+        var kb = 0, ticks = 0, seen = {}, todo = [String(pid)];
+        while (todo.length) {
+            var p = todo.pop();
+            if (seen[p] || !table[p]) continue;
+            seen[p] = true;
+            kb += table[p].kb;
+            if (prev && prev[p]) ticks += Math.max(0, table[p].ticks - prev[p].ticks);
+            todo = todo.concat(kids[p] || []);
+        }
+        out[pid] = { kb: kb, cpu: prev && secs > 0 ? Math.round(ticks / secs) : 0 };
+    });
+    return out;
+}
+function gb(kb) { return kb >= 1048576 ? (kb / 1048576).toFixed(1) + "G" : Math.round(kb / 1024) + "M"; }

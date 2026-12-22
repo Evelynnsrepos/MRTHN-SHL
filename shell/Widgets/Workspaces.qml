@@ -20,7 +20,7 @@ WidgetBase {
     readonly property int active: Math.max(0, list.findIndex(w => w.isActive))
     function short(w) { const l = Config.wsShort(w.idx); return l || String(w.idx).padStart(2, "0"); }
     function word(w) { return (w.name || "Sector").toUpperCase(); }
-    readonly property Item shown: look === "trajectory" ? traj : look === "ring" ? ring : look === "wall" ? wall : look === "stack" ? stack : g
+    readonly property Item shown: look === "trajectory" ? traj : look === "ring" ? ring : look === "wall" ? wall : look === "stack" ? stack : look === "tabs" ? tabs : look === "shingle" ? shingle : g
     implicitWidth: shown.implicitWidth; implicitHeight: shown.implicitHeight
 
     // Nothing here changes size when the active workspace changes, so the indicator and whatever
@@ -186,6 +186,78 @@ WidgetBase {
             width: root.widest(stFm, root.list.map(w => root.word(w).slice(0, 24))) + 6
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13
             color: Theme.main
+        }
+    }
+
+    // tabs: a menu tab per workspace, yours filled, the number of windows stuck to its side
+    Row {
+        id: tabs
+        visible: root.look === "tabs"
+        spacing: 6
+        Repeater {
+            model: tabs.visible ? root.list : []
+            Row {
+                id: tab
+                required property var modelData
+                readonly property bool on: modelData.isActive
+                readonly property int count: Compositor.windowsFor(modelData.id).length
+                Rectangle {
+                    width: tt.implicitWidth + 26; height: 26
+                    color: tab.on ? Theme.ink : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.16))
+                    border.color: Theme.alarm; border.width: tab.modelData.isUrgent ? 2 : 0
+                    MText {
+                        id: tt; anchors.centerIn: parent
+                        raw: tab.modelData.name ? root.word(tab.modelData) : root.short(tab.modelData); maxLength: 20
+                        font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13; font.variableAxes: ({ "wdth": 125 })
+                        color: tab.on ? Theme.bg : Qt.alpha(Theme.ink, 0.7)
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(tab.modelData) }
+                }
+                Rectangle {
+                    width: 18; height: 26                                       // always there, so tabs never shift
+                    color: tab.count > 0 ? Theme.main : tab.on ? Theme.ink : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.16))
+                    MText { anchors.centerIn: parent; text: tab.count > 0 ? String(Math.min(99, tab.count)) : ""; font.weight: Font.Bold; font.pixelSize: 12; color: Theme.bg }
+                }
+            }
+        }
+    }
+
+    // shingle: slanted plates laid over each other, yours on top and taller
+    Item {
+        id: shingle
+        visible: root.look === "shingle"
+        readonly property int h: Math.min(root.thick, 60)
+        readonly property int plateW: { let w = 0; for (const x of root.list) w = Math.max(w, shFm.advanceWidth(root.word(x).slice(0, 14))); return Math.ceil(w) + 56; }
+        readonly property int pitch: plateW - 22
+        implicitWidth: Math.max(1, root.list.length) * pitch + 22; implicitHeight: h
+        FontMetrics { id: shFm; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 19; font.variableAxes: ({ "wdth": 125 }) }
+        Repeater {
+            model: shingle.visible ? root.list : []
+            Item {
+                id: sh
+                required property var modelData
+                required property int index
+                readonly property bool on: modelData.isActive
+                x: index * shingle.pitch; z: on ? 100 : 50 - index
+                width: shingle.plateW; height: shingle.h
+                Rectangle {
+                    y: sh.on ? 0 : shingle.h * 0.12
+                    width: parent.width; height: sh.on ? shingle.h : shingle.h * 0.76
+                    Behavior on height { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+                    Behavior on y { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+                    color: sh.on ? Theme.main : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, Math.max(0.08, 0.24 - sh.index * 0.05)))
+                    border.color: Theme.alarm; border.width: sh.modelData.isUrgent ? 2 : 0
+                    antialiasing: true
+                    transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.4, 0, shingle.h * 0.2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                }
+                MText {
+                    anchors.centerIn: parent
+                    raw: root.word(sh.modelData).slice(0, 14)
+                    font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: sh.on ? 19 : 13; font.variableAxes: ({ "wdth": 125 })
+                    color: sh.on ? Theme.bg : sh.modelData.isOccupied ? Theme.ink : Qt.alpha(Theme.ink, 0.5)
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(sh.modelData) }
+            }
         }
     }
 

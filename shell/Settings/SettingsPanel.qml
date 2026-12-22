@@ -189,7 +189,8 @@ PanelWindow {
         { hid: "layout.corners", group: "Whole screen", label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },
         { hid: "layout.edge", view: true, group: edgeGroup, label: "Edge", kind: "choice", choices: LayoutJs.EDGES, get: () => edgeSel, set: v => { edgeSel = v; return []; } },
         { hid: "layout.style", group: edgeGroup, label: "Style", kind: "choice", choices: LayoutJs.STYLES, get: () => prof.edges[edgeSel].style, set: v => edgeSet("style", v) },
-        { hid: "layout.look", group: edgeGroup, label: "Look", kind: "choice", choices: LayoutJs.LOOKS, get: () => prof.edges[edgeSel].look || "plain", set: v => edgeSet("look", v) },
+        { hid: "layout.look", group: edgeGroup, label: "Look", kind: "choice", choices: LayoutJs.BAR_LOOKS, get: () => prof.edges[edgeSel].look || "plain", set: v => edgeSet("look", v) },
+        { hid: "layout.plates", group: edgeGroup, label: "Widget plates", kind: "choice", choices: LayoutJs.PLATES, get: () => prof.edges[edgeSel].plates || "auto", set: v => edgeSet("plates", v) },
         { hid: "layout.size", group: edgeGroup, label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
         { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
         { hid: "layout.opacity", group: edgeGroup, label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },
@@ -225,7 +226,7 @@ PanelWindow {
     ]
     readonly property var deskRows: [
         monitorRow,
-        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", kit: true, catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
+        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", kit: true, place: "desktop", catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
         { hid: "desk.move", group: "Desktop", label: "Move widgets", kind: "bool", get: () => !!panels && panels.desktopEdit, set: v => { if (panels) panels.desktopEdit = v; if (v) open = false; return []; } }
     ]
     function tRow(label, key, min, max, step, group) { return { hid: "timings." + key, group: group, label: label, kind: "number", min: min, max: max, step: step, get: () => Config.timings[key], set: v => timingSet(key, v) }; }
@@ -334,16 +335,22 @@ PanelWindow {
     }
     function chipMenu(item, r, i) {
         const l = value(r), w = l[i], items = [];
-        if (looksFor(r, w)) {
-            const cur = LayoutJs.widgetLook(w);
-            ["" ].concat(LayoutJs.widgetLooks(w)).forEach(lk => items.push({
-                label: lk ? SetJs.words(lk) : (!r.kit ? "THE BAR'S LOOK" : LayoutJs.widgetId(w) === "graph" ? "CPU" : "BARS"), note: lk ? SetJs.about(LayoutJs.widgetId(w) === "workspaces" ? "screens.wsLook" : !r.kit ? "layout.look" : "", lk) : (!r.kit ? "Follows the look of the bar it sits in." : "The first style."), on: lk === cur,
-                act: () => listEdit(r, x => { let s = x[i]; for (let n = 0; n < 12 && LayoutJs.widgetLook(s) !== lk; n++) s = LayoutJs.stepLook(s, 1); x[i] = s; }) }));
-        }
+        LayoutJs.widgetOptions(w, r.place || (r.kit ? "side" : "bar")).forEach(o => {
+            const cur = typeof w === "object" ? w[o.key] : undefined;
+            items.push({ label: SetJs.optionLabel(o.key) + " ▸ " + SetJs.optionValue(o.key, cur, w), note: SetJs.help("widget." + o.key).help, act: () => Qt.callLater(optionMenu, item, r, i, o) });
+        });
         if (i > 0) items.push({ label: "◄ MOVE LEFT", note: "", act: () => listEdit(r, x => { const t = x[i]; x[i] = x[i - 1]; x[i - 1] = t; }) });
         if (i < l.length - 1) items.push({ label: "MOVE RIGHT ►", note: "", act: () => listEdit(r, x => { const t = x[i]; x[i] = x[i + 1]; x[i + 1] = t; }) });
         items.push({ label: "REMOVE", note: "Takes it off; add it again with +.", alarm: true, act: () => listEdit(r, x => x.splice(i, 1)) });
         openMenu(item, items, 300);
+    }
+    // one option of one widget: its default, then every value
+    function optionMenu(item, r, i, o) {
+        const w = value(r)[i], cur = typeof w === "object" ? w[o.key] : undefined;
+        openMenu(item, [undefined].concat(o.values).map(v => ({
+            label: SetJs.optionValue(o.key, v, w), note: v === undefined ? "" : SetJs.optionAbout(o.key, v, w), on: v === cur,
+            act: () => listEdit(r, x => x[i] = LayoutJs.setOption(x[i], o.key, v))
+        })), 380);
     }
     function addMenu(item, r) {
         const kit = !!r.kit;     // a flag: the catalog object is copied on its way through the row, so === never matches

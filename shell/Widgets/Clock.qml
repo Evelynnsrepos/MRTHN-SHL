@@ -12,7 +12,9 @@ WidgetBase {
     readonly property bool secs: opt("seconds", false)
     // bar looks: plate puts it on an accent plate, console and ruler set it big
     readonly property bool plate: look === "plate" && !vertical
-    readonly property int px: look === "console" ? 32 : look === "ruler" ? 24 : plate ? Math.round(thick * 0.62) : 16
+    readonly property int px: look === "console" ? 32 : look === "ruler" ? 24
+        : look === "notch" || look === "cable" ? (host && host.slot === "center" ? thick + 8 : 16)
+        : look === "vault" || look === "lean" || look === "shingle" || look === "stairs" ? 28 : look === "breaking" || look === "type" || look === "pixel" || look === "tabs" ? 22 : plate ? Math.round(thick * 0.62) : 16
     implicitWidth: vertical ? col.implicitWidth : row.implicitWidth + (plate ? 32 : 0)
     implicitHeight: vertical ? col.implicitHeight : plate ? thick : row.implicitHeight
     Rectangle { visible: root.plate; anchors.fill: parent; color: Theme.accent }

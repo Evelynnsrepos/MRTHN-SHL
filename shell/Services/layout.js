@@ -15,9 +15,21 @@ var DOCK_HOVER = ["none", "grow", "lift"];
 var SIDEBAR_LOOKS = ["plain", "plate", "wire", "ruler", "console"];
 var CARD_LOOKS = ["box", "ticks", "plate", "bare"];
 var SLOTS = ["start", "center", "end"];
-var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "frame", "bar", "dock", "sidebar", "vertical", "none"];
+var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "hud", "tabs", "footer", "lean", "notch", "vault", "pixel", "breaking", "shingle", "cable", "stairs", "type", "frame", "bar", "dock", "sidebar", "vertical", "none"];
 // How an edge is drawn on top of its style: plain, or one of the bar looks (Frame/Edge.qml)
 var LOOKS = ["plain", "plate", "wire", "slant", "ruler", "console"];
+// Whole-bar looks on top of those (Frame/BarLook.qml): they draw the bar and the plates its widgets sit on.
+var BAR_LOOKS = LOOKS.concat(["hud", "tabs", "footer", "lean", "notch", "vault", "pixel", "breaking", "shingle", "cable", "stairs", "type"]);
+// What each widget on a bar sits on, picked apart from the bar's look: any background with any plates,
+// and one widget can take its own ({ id: "clock", plates: "cell" }). auto = the ones the look was drawn with.
+var PLATES = ["auto", "none", "cell", "solid", "shingle", "steps", "plugs"];
+var LOOK_PLATES = { tabs: "cell", footer: "cell", hud: "solid", breaking: "solid", type: "solid", shingle: "shingle", stairs: "steps", cable: "plugs" };
+function platesOf(e, w) {
+    var own = w && typeof w === "object" && PLATES.indexOf(w.plates) > 0 ? w.plates : "";
+    return own || (e.plates && e.plates !== "auto" ? e.plates : LOOK_PLATES[e.look] || "none");
+}
+// how far a look reaches past the bar's own thickness, over your windows (px)
+var OVERHANG = { hud: 26, notch: 42, pixel: 27, cable: 24, stairs: 30 };
 // Every widget an edge slot can hold. Widgets/<File>.qml draws each one; the id is never used as a path directly.
 var WIDGETS = {
     workspaces: "Workspaces", workspaceName: "WorkspaceName", windowTitle: "WindowTitle", taskbar: "Taskbar",
@@ -28,7 +40,8 @@ var WIDGETS = {
     screenshot: "ShotButton", power: "PowerButton", codes: "Codes", counts: "Counts", label: "Label",
     marquee: "MarqueeText", visualizer: "Visualizer", telemetry: "TelemetryText", netRate: "NetRate", rules: "RulesMini",
     target: "TargetMini", events: "EventsMini", ticker: "TickerMini", spacer: "Spacer", divider: "Divider",
-    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton", privacy: "Privacy", read4u: "Read4U"
+    strip: "StripMap", readout: "Readout", record: "Record", nightLight: "NightLight", brightness: "Brightness", weather: "Weather", oni: "OniButton", mixer: "MixerButton", privacy: "Privacy", read4u: "Read4U",
+    heading: "Heading", runTimer: "RunTimer", contract: "Contract", wallet: "Wallet", hints: "Hints"
 };
 // The field kit: big widgets for the sidebar and the desktop layer (Widgets/Kit/<File>.qml).
 var KIT = {
@@ -39,7 +52,7 @@ var KIT = {
 };
 
 function edge(style, size, slots) {
-    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", start: [], center: [], end: [] };
+    var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", plates: "auto", start: [], center: [], end: [] };
     for (var k in (slots || {})) e[k] = slots[k];
     return e;
 }
@@ -57,6 +70,10 @@ function frameEdges() {
         left: edge("band", 46, { start: ["workspaces"], end: ["workspaceName"] }),
         right: edge("band", 30, { center: [{ id: "label", text: "SECURE LINE // 加密线路" }] })
     };
+}
+// a profile with only a top bar in one look
+function topLook(look, size, slots) {
+    return { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: { top: looked(edge("bar", size, slots), look), bottom: none(), left: none(), right: none() } };
 }
 // Each preset is a full profile. "instrument" is the default: a live map of niri's strip on top, a
 // 22 px line of readings at the bottom; the shell marks the focused window itself (Frame/Targets.qml).
@@ -83,6 +100,19 @@ var PRESETS = {
     console: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         top: looked(edge("bar", 56, { start: ["workspaceName", "workspaces", "windowTitle"], end: ["tray", "notifications", "settings", { id: "clock", format: "" }] }), "console"),
         bottom: none(), left: none(), right: none() } },
+    // the looks from the game's own interface and the ones that break out of the bar
+    hud: topLook("hud", 44, { start: ["runTimer", "workspaceName"], center: ["heading"], end: ["contract", "tray", "notifications"] }),
+    tabs: topLook("tabs", 44, { start: ["wallet"], end: [{ id: "workspaces", look: "tabs" }, "tray", "notifications", "settings", { id: "clock", format: "" }] }),
+    footer: (function () { var p = topLook("footer", 40, {}); p.edges.bottom = looked(edge("bar", 40, { start: ["hints"], end: ["network", "volume", "tray", "notifications", "settings", { id: "clock", format: "" }] }), "footer"); p.edges.top = none(); return p; })(),
+    lean: topLook("lean", 52, { start: ["workspaceName", "windowTitle"], end: ["telemetry", "volume", "tray", "notifications", { id: "clock", format: "" }] }),
+    notch: topLook("notch", 34, { start: ["workspaceName", "windowTitle"], center: [{ id: "clock", format: "" }], end: ["telemetry", "volume", "tray", "notifications"] }),
+    vault: topLook("vault", 62, { start: ["taskbar"], end: ["ram", "tray", "notifications", { id: "clock", format: "" }] }),
+    pixel: topLook("pixel", 38, { start: ["workspaceName"], center: [{ id: "clock", format: "" }], end: ["telemetry", "volume", "tray", "notifications"] }),
+    breaking: topLook("breaking", 44, { start: ["workspaceName"], end: ["tray", "notifications", { id: "clock", format: "" }] }),
+    shingle: topLook("shingle", 46, { start: [{ id: "workspaces", look: "shingle" }, "windowTitle"], end: ["volume", "tray", "notifications", { id: "clock", format: "" }] }),
+    cable: topLook("cable", 44, { start: ["workspaces", "windowTitle"], center: [{ id: "clock", format: "" }], end: ["cpu", "volume", "tray", "notifications"] }),
+    stairs: topLook("stairs", 42, { start: ["workspaceName", "windowTitle", "media", "telemetry"], end: ["tray", "notifications", { id: "clock", format: "" }] }),
+    type: topLook("type", 60, { start: ["windowTitle"], end: ["telemetry", "volume", "tray", "notifications", { id: "clock", format: "" }] }),
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
     bar: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         top: edge("bar", 38, { start: ["workspaces", "workspaceName", "windowTitle"], center: ["media", "visualizer"], end: ["tray", "cpu", "ram", "volume", "mic", "network", "keyboard", "notifications", "clock"] }),
@@ -117,7 +147,7 @@ var SCREEN_CHOICES = {
     wsLabels: ["name", "number", "chinese", "japanese", "marathon"],
     frame: ["none", "corners", "ticks", "outline", "crosshair", "letterbox", "ruler", "lattice", "chassis"],
     outline: ["brackets", "reticle", "cable", "stepped", "ledger"],   // the focused-window marker
-    wsLook: ["band", "trajectory", "ring", "wall", "stack"]          // top-bar workspaces + the switch flash
+    wsLook: ["band", "trajectory", "ring", "wall", "stack", "tabs", "shingle"]          // top-bar workspaces + the switch flash
 };
 
 // Bars mix and match: one widget can take its own look ({ id: "clock", look: "plate" }) over its bar's.
@@ -125,7 +155,7 @@ var SCREEN_CHOICES = {
 // Kit widgets with styles of their own step their `style` the same way (unset = their first style).
 var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"], graph: ["ram", "gpu", "net"] };          // unset = bars / cpu
 function lookKey(w) { return KIT_STYLES[widgetId(w)] ? "style" : "look"; }
-function widgetLooks(w) { var id = widgetId(w); return KIT_STYLES[id] || (id === "workspaces" ? SCREEN_CHOICES.wsLook : LOOKS); }
+function widgetLooks(w) { var id = widgetId(w); return KIT_STYLES[id] || (id === "workspaces" ? SCREEN_CHOICES.wsLook : id === "taskbar" ? LOOKS.concat(["vault"]) : LOOKS); }
 function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w[lookKey(w)]) < 0 ? "" : w[lookKey(w)]; }
 // the widget with its look stepped by dir through [bar's, …looks] (a string again once it has no options)
 function stepLook(w, dir) {
@@ -133,6 +163,26 @@ function stepLook(w, dir) {
     var next = looks[(i + dir + looks.length) % looks.length];
     var out = typeof w === "string" ? { id: w } : Object.assign({}, w);
     if (next) out[k] = next; else delete out[k];
+    return Object.keys(out).length === 1 ? out.id : out;
+}
+
+// Everything one widget's menu in Settings offers besides moving it: [{ key, values }], unset = first,
+// the default. A bar widget picks its look and its plate; a big one its style, color, card, tilt, and
+// on the desktop whether it floats over the windows.
+var TONES = ["main", "accent", "ink", "alarm"];
+var TILTS = [-15, -10, -6, -3, 3, 6, 10, 15];
+function widgetOptions(w, place) {
+    var out = [];
+    if (place === "bar") return [{ key: "look", values: widgetLooks(w) }, { key: "plates", values: PLATES.slice(1) }];
+    if (KIT_STYLES[widgetId(w)]) out.push({ key: "style", values: KIT_STYLES[widgetId(w)] });
+    out.push({ key: "tone", values: TONES }, { key: "card", values: CARD_LOOKS }, { key: "tilt", values: TILTS });
+    if (place === "desktop") out.push({ key: "layer", values: ["windows"] });
+    return out;
+}
+// the widget with one option set, or taken off when v is undefined or "" (a string again once it has none)
+function setOption(w, key, v) {
+    var out = typeof w === "string" ? { id: w } : Object.assign({}, w);
+    if (v === undefined || v === "") delete out[key]; else out[key] = v;
     return Object.keys(out).length === 1 ? out.id : out;
 }
 
@@ -194,7 +244,8 @@ function edgePatch(raw, where, warn) {
     if (raw.margin !== undefined) { if (num(raw.margin, 0, 200)) e.margin = Math.round(raw.margin); else warn(where + ".margin must be 0-200"); }
     if (raw.opacity !== undefined) { if (num(raw.opacity, 0, 1)) e.opacity = raw.opacity; else warn(where + ".opacity must be 0-1"); }
     if (raw.autohide !== undefined) { if (AUTOHIDE.indexOf(raw.autohide) >= 0) e.autohide = raw.autohide; else warn(where + ".autohide must be off or hover"); }
-    if (raw.look !== undefined) { if (LOOKS.indexOf(raw.look) >= 0) e.look = raw.look; else warn(where + ".look must be one of " + LOOKS.join(", ")); }
+    if (raw.look !== undefined) { if (BAR_LOOKS.indexOf(raw.look) >= 0) e.look = raw.look; else warn(where + ".look must be one of " + BAR_LOOKS.join(", ")); }
+    if (raw.plates !== undefined) { if (PLATES.indexOf(raw.plates) >= 0) e.plates = raw.plates; else warn(where + ".plates must be one of " + PLATES.join(", ")); }
     SLOTS.forEach(function (s) { if (raw[s] !== undefined) { var l = widgetList(raw[s], where + "." + s, warn); if (l) e[s] = l; } });
     return e;
 }

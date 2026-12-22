@@ -11,6 +11,7 @@ import Quickshell.Services.SystemTray
 // QApplication the shell doesn't run. Submenus open in place, with a back row on top.
 WidgetBase {
     id: root
+    show: SystemTray.items.values.length > 0      // an empty one would leave an empty plate
     implicitWidth: g.implicitWidth; implicitHeight: g.implicitHeight
     // which side of the bar the pop-up opens on: Edge has `which`, the dock window `edge`
     readonly property string side: edge ? (edge.which || edge.edge || "top") : "top"

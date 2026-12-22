@@ -8,6 +8,7 @@ Loader {
     id: root
     required property var spec           // "clock" or { id: "clock", …options }
     property var edge                    // the Edge it sits in (vertical, size, window, frame)
+    property string slot: ""             // start | center | end
     readonly property var opts: typeof spec === "string" ? ({}) : spec
     readonly property string file: LayoutJs.widgetFile(spec)
     asynchronous: false

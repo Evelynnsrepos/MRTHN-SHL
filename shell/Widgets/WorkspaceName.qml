@@ -15,7 +15,7 @@ WidgetBase {
     // not when the same edge already has the workspaces widget
     readonly property bool lead: !vertical && Config.screens.wsLook !== "band"
         && !(edge && ["start", "center", "end"].some(k => (edge.spec[k] || []).some(w => (w.id || w) === "workspaces")))
-    readonly property int px: opt("size", edge && edge.band ? 26 : look === "console" ? 30 : Math.max(11, Math.round(thick * 0.42)))
+    readonly property int px: opt("size", edge && edge.band ? 26 : look === "console" || look === "stairs" ? 30 : look === "lean" || look === "breaking" ? 22 : Math.max(11, Math.round(thick * 0.42)))
     readonly property bool plate: look === "plate" && !vertical
     implicitWidth: plate ? plateBox.width : t.implicitWidth + (lead ? ind.width + 10 : 0)
     // scroll to switch, like the indicator

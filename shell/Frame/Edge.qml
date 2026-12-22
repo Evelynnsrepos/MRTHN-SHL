@@ -6,6 +6,7 @@ import qs.Services
 import qs.Effects
 import qs.Components
 import "../Services/sys.js" as SysJs
+import "../Services/layout.js" as LayoutJs
 
 // One screen edge from the layout: start/center/end widget slots in one of four styles.
 //   band     the Marathon frame: a black band flush to the edge, hairline on the inside
@@ -17,6 +18,9 @@ import "../Services/sys.js" as SysJs
 // under it; widgets become label plates), wire (a hairline with registration squares), slant
 // (islands as slanted pieces), ruler (a measured scale along the inner edge), console (a micro
 // telemetry line on top of a two-tier bar).
+// The other looks draw in BarLook.qml and may reach past the bar's own thickness (LayoutJs.OVERHANG)
+// over your windows; that part lets clicks through, except on widgets. hud keeps no space at all.
+// Every widget sits on a plate picked apart from the look (BarWidget.qml).
 // When a horizontal edge is too narrow for its widgets (a portrait monitor), the ones that don't fit
 // go behind a ⋯ chip that opens them in a menu, from the wider side first: the end slot's from the
 // left (its last one, the clock, stays), the start slot's from the right (its first one stays), then the centre.
@@ -36,17 +40,38 @@ PanelWindow {
     readonly property bool band: style === "band"
     readonly property string look: vertical ? "plain" : (spec.look || "plain")
 
+    readonly property int over: autohide && !revealed ? 0 : LayoutJs.OVERHANG[look] || 0
+    readonly property int full: size + over
+    readonly property bool floats: look === "hud"
+    // looks that leave the desktop visible around them
+    readonly property bool clear: ["hud", "lean", "shingle", "cable", "stairs"].indexOf(look) >= 0
+    readonly property bool edgeToEdge: ["shingle", "breaking", "stairs"].indexOf(look) >= 0
+    readonly property int wireY: 12
+    readonly property int wireDip: Math.round(full / 2) + 2
+
     screen: frame.screen
     visible: style !== "none"
     anchors { top: which !== "bottom"; bottom: which !== "top"; left: which !== "right"; right: which !== "left" }
     margins { top: anchors.top ? gap : 0; bottom: anchors.bottom ? gap : 0; left: anchors.left ? gap : 0; right: anchors.right ? gap : 0 }
-    implicitHeight: vertical ? 0 : (open ? size : 2)
+    implicitHeight: vertical ? 0 : (open ? full : 2)
     implicitWidth: vertical ? (open ? size : 2) : 0
-    exclusionMode: autohide ? ExclusionMode.Normal : ExclusionMode.Auto
-    exclusiveZone: autohide ? 0 : size
-    color: band ? Theme.bg : "transparent"
+    exclusionMode: autohide || over ? ExclusionMode.Normal : ExclusionMode.Auto
+    exclusiveZone: autohide || floats ? 0 : size
+    mask: over && !autohide ? hits : null
+    Region {
+        id: hits
+        item: root.floats ? null : strip
+        Region { item: startSlot.visible ? startSlot : null }
+        Region { item: centerSlot.visible ? centerSlot : null }
+        Region { item: endSlot.visible ? endSlot : null }
+        Region { item: more.visible ? more : null }
+    }
+    Item { id: strip; width: parent.width; height: root.size; y: root.which === "bottom" ? parent.height - height : 0 }
+    color: band && !clear && !over ? Theme.bg : "transparent"
     WlrLayershell.namespace: "mrthn-frame"
-    WlrLayershell.layer: autohide ? WlrLayer.Overlay : WlrLayer.Top
+    // a floating HUD lies over the window markers too, but never over a fullscreen window
+    readonly property bool fullscreen: !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen
+    WlrLayershell.layer: autohide || (floats && !fullscreen) ? WlrLayer.Overlay : WlrLayer.Top
 
     HoverHandler {
         enabled: root.autohide
@@ -57,12 +82,18 @@ PanelWindow {
     // plain/floating background
     Rectangle {
         anchors.fill: parent
-        visible: root.style === "bar" || root.style === "floating"
+        anchors.topMargin: root.which === "bottom" ? root.over : 0; anchors.bottomMargin: root.which === "bottom" ? 0 : root.over
+        visible: (root.style === "bar" || root.style === "floating" || (root.band && root.over > 0)) && !root.clear
         color: Qt.alpha(Theme.bg, root.look === "plate" || root.look === "console" ? 1 : root.spec.opacity)
         border.width: root.style === "floating" ? 1 : 0
         border.color: Qt.alpha(Theme.main, 0.5)
     }
     // ── bar looks ──
+    Loader {
+        active: !root.vertical && LayoutJs.LOOKS.indexOf(root.look) < 0
+        anchors.fill: parent
+        sourceComponent: BarLook { edge: root; center: centerSlot }
+    }
     // plate: a heavy rule on the inner edge
     Rectangle {
         visible: root.look === "plate"
@@ -114,7 +145,7 @@ PanelWindow {
                 MText { required property string modelData; text: modelData; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
             }
         }
-        Component.onCompleted: if (root.look === "console") Sys.watching++
+        Watch { target: Sys; on: root.look === "console" }
     }
     readonly property var tierText: {
         const n = Sys.nets[0];
@@ -122,7 +153,6 @@ PanelWindow {
                 "CPU " + Sys.cpu + "%", "RAM " + Sys.mem + "%"].concat(Sys.gpu >= 0 ? ["GPU " + Sys.gpu + "%"] : [], Sys.temp >= 0 ? [Sys.temp + "°"] : [],
                 n ? ["NET ↓" + SysJs.human(n.rx) + " ↑" + SysJs.human(n.tx)] : [], Audio.ready ? ["VOL " + Math.round(Audio.volume * 100)] : [], ["UP " + Sys.uptime + "H"]);
     }
-    onLookChanged: if (look === "console") Sys.watching++
 
     // inner hairline: band and bar
     Draw {
@@ -151,8 +181,8 @@ PanelWindow {
             id: content
             anchors.fill: parent
             // bands line up with the frame's inner edge, like the original frame
-            anchors.leftMargin: root.vertical ? 0 : (root.band ? root.frame.left + 16 : root.look === "wire" ? 30 : root.look === "plate" ? 0 : 10)
-            anchors.rightMargin: root.vertical ? 0 : (root.band ? root.frame.right + 16 : root.look === "wire" ? 30 : root.look === "plate" ? 0 : 10)
+            anchors.leftMargin: root.vertical ? 0 : (root.band ? root.frame.left + 16 : root.look === "wire" ? 30 : root.look === "plate" || root.edgeToEdge ? 0 : 10)
+            anchors.rightMargin: root.vertical ? 0 : (root.band ? root.frame.right + 16 : root.look === "wire" ? 30 : root.look === "plate" || root.edgeToEdge ? 0 : 10)
             anchors.topMargin: root.vertical ? (root.band ? root.frame.top + 14 : 10) : (root.look === "console" && root.which === "top" ? 16 : 0)
             anchors.bottomMargin: root.vertical ? (root.band ? root.frame.bottom + 14 : 10) : (root.look === "console" && root.which !== "top" ? 16 : 0)
 
@@ -168,7 +198,7 @@ PanelWindow {
                 visible: Object.keys(root.tucked).length > 0
                 width: moreTxt.implicitWidth + 14; height: Math.min(22, root.size - 6)
                 x: (endSlot.visible ? endSlot.x : content.width) - width - 8
-                anchors.verticalCenter: parent.verticalCenter
+                y: (root.which === "bottom" ? root.over : 0) + (root.size - height) / 2
                 color: open ? Theme.main : "transparent"
                 border.color: Theme.main
                 MText { id: moreTxt; anchors.centerIn: parent; text: "⋯"; font.family: Theme.micro; color: more.open ? Theme.bg : Theme.main }
@@ -260,11 +290,31 @@ PanelWindow {
         readonly property int pad: pill ? 10 : 0
         visible: list.length > 0
         width: root.vertical ? root.size : grid.implicitWidth + pad * 2
-        height: root.vertical ? grid.implicitHeight + pad * 2 : root.size
+        height: root.vertical ? grid.implicitHeight + pad * 2 : root.full
         color: pill ? Qt.alpha(Theme.bg, root.spec.opacity) : "transparent"
         border.width: pill ? 1 : 0
         border.color: Qt.alpha(Theme.main, 0.5)
-        transform: Matrix4x4 { matrix: root.look === "slant" ? Qt.matrix4x4(1, -0.25, 0, slot.height * 0.125, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4() }
+        transform: [
+            Matrix4x4 { matrix: root.look === "slant" ? Qt.matrix4x4(1, -0.25, 0, slot.height * 0.125, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) : Qt.matrix4x4() },
+            // lean: both halves turn inward, like a helmet display
+            Rotation { axis { x: 0; y: 1; z: 0 } angle: slot.leans ? (slot.name === "end" ? -14 : 14) : 0; origin.x: slot.name === "end" ? slot.width : 0; origin.y: slot.height / 2 }
+        ]
+        readonly property bool leans: root.look === "lean" && name !== "center"
+        Item {
+            visible: slot.leans
+            width: Math.max(slot.width + 120, content.width * 0.42); height: root.size
+            x: slot.name === "end" ? slot.width - width : 0
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: slot.name === "end" ? 1 : 0; color: Qt.alpha(Theme.bg, 0.92) }
+                    GradientStop { position: slot.name === "end" ? 0.4 : 0.6; color: Qt.alpha(Theme.bg, 0.8) }
+                    GradientStop { position: slot.name === "end" ? 0 : 1; color: "transparent" }
+                }
+            }
+            Rectangle { antialiasing: true; width: parent.width; height: 3; y: root.which === "bottom" ? 0 : parent.height - 3; color: slot.name === "end" ? Theme.accent : Theme.main }
+        }
         x: root.vertical ? (content.width - width) / 2 : (name === "start" ? 0 : name === "end" ? content.width - width : (content.width - width) / 2)
         y: root.vertical ? (name === "start" ? 0 : name === "end" ? content.height - height : (content.height - height) / 2) : (content.height - height) / 2
         Grid {
@@ -278,13 +328,13 @@ PanelWindow {
             Repeater {
                 id: rep
                 model: slot.list
-                WidgetHost {
+                BarWidget {
                     required property var modelData
-                    required property int index
                     spec: modelData; edge: root
+                    slot: grid.parent.name; count: rep.count
                     tucked: !!root.tucked[slot.name + ":" + index]
                     onImplicitWidthChanged: Qt.callLater(root.fit)
-                    onLoaded: Qt.callLater(root.fit)
+                    onItemChanged: Qt.callLater(root.fit)
                     onVisibleChanged: Qt.callLater(root.fit)
                 }
             }

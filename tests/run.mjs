@@ -640,7 +640,7 @@ test("bar widgets mix and match looks", () => {
     assert.deepEqual(layout.stepLook("clock", 1), { id: "clock", look: "plain" });
     assert.equal(layout.stepLook({ id: "clock", look: "plain" }, -1), "clock");    // back to the bar's look
     assert.deepEqual(layout.stepLook({ id: "clock", seconds: true, look: "console" }, 1), { id: "clock", seconds: true });
-    assert.deepEqual(layout.stepLook("workspaces", -1), { id: "workspaces", look: "stack" });
+    assert.deepEqual(layout.stepLook("workspaces", -1), { id: "workspaces", look: "shingle" });
     assert.deepEqual(layout.stepLook({ id: "spectrum", style: "horizon" }, 1), { id: "spectrum", style: "ridge" });   // kit styles step `style`
     assert.equal(layout.widgetLook({ id: "spectrum", style: "ridge" }), "ridge");
 });
@@ -897,6 +897,7 @@ test("settings: every row and every feature setting has plain words, none left o
         if (f.kind === "choice") for (const c of f.choices) assert.ok(sets.about(sec + "." + k, c), sec + "." + k + " has no words for " + c);
         assert.ok(sets.GROUPS[sec], "no group title for " + sec);
     }
+    for (const [w, place] of [["clock", "bar"], ["spectrum", "desktop"]]) for (const o of layout.widgetOptions(w, place)) used.add("widget." + o.key);
     for (const id of used) assert.ok(sets.HELP[id] && sets.HELP[id].help, "no help for " + id);
     for (const id in sets.HELP) assert.ok(used.has(id), "help for a row that is gone: " + id);
     const pages = /readonly property var pages: \[([^\]]*)\]/.exec(qml)[1].split(",").length;
@@ -984,6 +985,58 @@ test("read4u: commands the IPC takes, the live view, its media player", () => {
     assert.ok(r4u.isPlayer("shared", "org.mpris.MediaPlayer2.read4u") && !r4u.isPlayer("own", "org.mpris.MediaPlayer2.read4u"));
     assert.ok(r4u.isPlayer("own", "org.mpris.MediaPlayer2.read4u.app_mrthn_shl"));
     assert.ok(media.isReader("org.mpris.MediaPlayer2.read4u.app_x") && !media.isReader("org.mpris.MediaPlayer2.spotify"));
+});
+
+test("plates: the widget's own, else the bar's, else the look's", () => {
+    const e = { look: "stairs", plates: "auto" };
+    assert.equal(layout.platesOf(e, "clock"), "steps");
+    assert.equal(layout.platesOf({ look: "stairs", plates: "none" }, "clock"), "none");
+    assert.equal(layout.platesOf({ look: "plain", plates: "plugs" }, { id: "clock", plates: "cell" }), "cell");
+    assert.equal(layout.platesOf(e, { id: "clock", plates: "auto" }), "steps");
+    assert.equal(layout.platesOf({ look: "plain", plates: "auto" }, "clock"), "none");
+    // every look with every plate, on a real config
+    for (const look of layout.BAR_LOOKS) for (const plates of layout.PLATES) {
+        const warns = [], l = layout.validateLayout({ monitors: { "*": { edges: { top: { look, plates } } } } }, w => warns.push(w));
+        const t = layout.profileFor(l, "X").edges.top;
+        assert.deepEqual([t.look, t.plates, warns.length], [look, plates, 0]);
+    }
+});
+test("a widget's options set and clear", () => {
+    assert.deepEqual(layout.setOption("clock", "plates", "cell"), { id: "clock", plates: "cell" });
+    assert.equal(layout.setOption({ id: "clock", plates: "cell" }, "plates", undefined), "clock");
+    for (const [w, place] of [["clock", "bar"], ["spectrum", "side"], ["spectrum", "desktop"]]) for (const o of layout.widgetOptions(w, place)) {
+        assert.ok(sets.optionLabel(o.key) && sets.optionValue(o.key, undefined, w), o.key);
+        const warns = [];
+        o.values.forEach(v => { layout.widget(layout.setOption(w, o.key, v), "t", m => warns.push(m), place === "bar" ? layout.WIDGETS : layout.KIT); });
+        assert.equal(warns.length, 0);
+    }
+});
+const todo = load("todo.js"), head = load("heading.js");
+test("to-do file round trip", () => {
+    const l = todo.parse("one\nx two\n\n  \nthree\u0007 x\n");
+    assert.deepEqual(l, [{ done: false, text: "one" }, { done: true, text: "two" }, { done: false, text: "three  x" }]);
+    assert.deepEqual(todo.parse(todo.serialize(l)), l);
+    assert.deepEqual(todo.add([], "x sneaky\nline"), [{ done: false, text: "sneaky line" }]);
+    assert.equal(todo.add(l, "  ").length, 3);
+    assert.deepEqual(todo.open(todo.toggle(l, 0)).map(t => t.i), [2]);
+});
+test("compass marks", () => {
+    const now = new Date(2026, 0, 5, 23, 30).getTime(), m = head.marks(now, 800, 8, 60);
+    assert.ok(m.some(x => x.text === "01") && !m.some(x => Math.abs(x.x - 400) < 60) && !m.some(x => x.text === "24"));
+    assert.equal(head.at(now + 3600000, now, 800, 8), 500);
+    assert.equal(head.at(now + 9 * 3600000, now, 800, 8), -1);
+});
+test("process table: names with brackets, children counted once", () => {
+    const line = (pid, name, ppid, ut, rss) => `${pid} (${name}) S ${ppid} 1 1 0 -1 0 0 0 0 0 ${ut} 5 0 0 20 0 1 0 100 9999 ${rss} 0`;
+    const a = sys.procTable([line(10, "a) R (b", 1, 100, 256), line(11, "kid", 10, 50, 256)].join("\n"));
+    assert.deepEqual(a[10], { ppid: 1, ticks: 105, kb: 1024 });
+    const b = sys.procTable([line(10, "a", 1, 300, 256), line(11, "kid", 10, 150, 256)].join("\n"));
+    assert.deepEqual(sys.procUse(b, a, 4, [10, 99]), { 10: { kb: 2048, cpu: 75 }, 99: { kb: 0, cpu: 0 } });
+});
+test("app tones are steady and differ from the main hue", () => {
+    const main = { r: 0.5, g: 0.83, b: 0 };
+    assert.equal(pal.appTone("steam", main), pal.appTone("steam", main));
+    for (const a of ["steam", "zen", "code", "spotify", ""]) assert.ok(pal.isColor(pal.appTone(a, main)));
 });
 
 console.log(`ok ${passed} tests`);
