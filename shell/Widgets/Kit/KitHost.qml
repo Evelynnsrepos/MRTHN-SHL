@@ -11,6 +11,8 @@ Loader {
     property bool desktop: false
     property string card: "box"         // sidebar card look: box, ticks, plate, bare
     property real cardWidth: 0          // sidebar: the column width; desktop: option width (default 460)
+    property real zoom: 1               // how much bigger it is drawn than laid out
+    rotation: typeof opts.tilt === "number" ? Math.max(-45, Math.min(45, opts.tilt)) : 0
     readonly property var opts: typeof spec === "string" ? ({}) : spec
     readonly property string file: LayoutJs.kitFile(spec)
     Component.onCompleted: if (file) setSource(Qt.resolvedUrl(file + ".qml"), { host: root })

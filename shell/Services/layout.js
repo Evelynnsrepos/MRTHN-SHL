@@ -59,7 +59,16 @@ var KIT = {
     spectrum: "Spectrum", orbitClock: "OrbitClock", telemetryFan: "TelemetryFan", telemetryArcs: "TelemetryArcs",
     harness: "Harness", sectorRules: "SectorRules", wordWall: "WordWall", target: "Target", lattice: "Lattice",
     ticker: "Ticker", media: "MediaCard", notifications: "NotifList", toggles: "Toggles",
-    weather: "WeatherCard", agenda: "Agenda", graph: "Graph"
+    weather: "WeatherCard", agenda: "Agenda", graph: "Graph",
+    // from the game's own interface
+    vitals: "Vitals", crew: "Crew", ammo: "Ammo", tiles: "Tiles", contracts: "Contracts", loot: "Loot", runClock: "RunClock",
+    vault: "Vault", tracks: "Tracks", rank: "Rank", menu: "Menu", triple: "Triple", globe: "Globe", inspect: "Inspect",
+    banner: "Banner", slab: "Slab", titleCard: "TitleCard", cradle: "Cradle", rail: "Rail", shells: "Shells", ping: "Ping",
+    // from the intro film, like the older ones
+    defrag: "Defrag", mosaic: "Mosaic", trajectory: "Trajectory", frames: "FrameStack", breaking: "Breaking", outline: "OutlineDate",
+    ghost: "Ghost", halftone: "Halftone", shutter: "Shutter", patchBay: "PatchBay", sweep: "Sweep", pass: "Pass", ruleClock: "RuleClock",
+    odometer: "Odometer", checker: "Checker", schematic: "Schematic", barcode: "Barcode", seismo: "Seismo", year: "Year", slice: "Slice",
+    twin: "Twin", wordFlood: "WordFlood", holdRing: "HoldRing", fax: "Fax"
 };
 
 function edge(style, size, slots) {
@@ -164,7 +173,7 @@ var SCREEN_CHOICES = {
 // Bars mix and match: one widget can take its own look ({ id: "clock", look: "plate" }) over its bar's.
 // The workspace indicator takes the workspace looks, every other widget the bar looks; unset = the bar's.
 // Kit widgets with styles of their own step their `style` the same way (unset = their first style).
-var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"], graph: ["ram", "gpu", "net"] };          // unset = bars / cpu
+var KIT_STYLES = { spectrum: ["ring", "horizon", "ridge"], graph: ["ram", "gpu", "net"], holdRing: ["suspend", "reboot", "logout", "lock"] };   // unset = bars / cpu / shutdown
 function lookKey(w) { return KIT_STYLES[widgetId(w)] ? "style" : "look"; }
 function widgetLooks(w) { var id = widgetId(w); return KIT_STYLES[id] || (id === "workspaces" ? SCREEN_CHOICES.wsLook : id === "taskbar" ? LOOKS.concat(["vault"]) : LOOKS); }
 function widgetLook(w) { return typeof w === "string" || widgetLooks(w).indexOf(w[lookKey(w)]) < 0 ? "" : w[lookKey(w)]; }

@@ -26,6 +26,8 @@ const cal = load("calendar.js");
 const lines = load("lines.js");
 const sys = load("sys.js");
 const layout = load("layout.js");
+const sky = load("sky.js");
+const kit = load("kit.js");
 const cava = load("cava.js");
 const feat = load("features.js");
 const priv = load("privacy.js");
@@ -751,8 +753,11 @@ test("net rates and hardware probe", () => {
     assert.equal(r[0].name, "eth0"); assert.equal(r[0].rx, 2000); assert.equal(r[0].tx, 100);
     assert.equal(r[1].rx, 0);
     assert.equal(sys.human(4200000), "4.2M");
-    assert.deepEqual(sys.hwProbe("temp=61\ngpu=34\nnoise\ndisk=999\n"), { temp: 61, gpu: 34, disk: 100 });
-    assert.deepEqual(sys.hwProbe(""), { temp: -1, gpu: -1, disk: -1 });
+    assert.deepEqual(sys.hwProbe("temp=61\ngpu=34\nnoise\ndisk=999\n"), { temp: 61, gpu: 34, disk: 100, gputemp: -1, ssdtemp: -1, diskused: -1, disksize: -1 });
+    assert.equal(Object.values(sys.hwProbe("constructor=5\n")).every(v => v === -1), true);
+    assert.deepEqual(sys.coreSamples("cpu  10 0 0 10\ncpu0 4 0 0 6\ncpu1 6 0 0 4\nintr 1\n"), [{ busy: 4, total: 10 }, { busy: 6, total: 10 }]);
+    assert.deepEqual(sys.memInfo("MemTotal:  1000 kB\nMemAvailable:   250 kB\n"), { used: 750, total: 1000 });
+    assert.deepEqual(sys.memInfo(""), { used: 0, total: 0 });
 });
 test("cava frames parse and clamp", () => {
     assert.deepEqual(cava.parseFrame("0;500;1000;2000;x;\n".trim(), 1000), [0, 0.5, 1, 1, 0]);
@@ -1019,6 +1024,23 @@ test("a widget's options set and clear", () => {
         const warns = [];
         o.values.forEach(v => { layout.widget(layout.setOption(w, o.key, v), "t", m => warns.push(m), place === "bar" ? layout.WIDGETS : layout.KIT); });
         assert.equal(warns.length, 0);
+    }
+});
+test("sky: moon and sun", () => {
+    const day = (y, m, d, h) => Date.UTC(y, m - 1, d, h);
+    assert.ok(sky.moon(day(2026, 12, 24, 1)).lit > 0.98);              // full 2026-12-24 01:28 UTC
+    assert.ok(sky.moon(day(2026, 12, 9, 1)).lit < 0.02);               // new 2026-12-09 00:52 UTC
+    assert.equal(sky.moon(day(2026, 12, 20, 0)).waxing, true);
+    const s = sky.sun(day(2026, 12, 22, 12), 52.52, 13.4), near = (a, b) => Math.abs(a - b) < 6 * 60000;   // Berlin 08:15-15:54 CET
+    assert.ok(near(s.rise, Date.UTC(2026, 11, 22, 7, 15)) && near(s.set, Date.UTC(2026, 11, 22, 14, 54)), new Date(s.rise) + " " + new Date(s.set));
+    assert.equal(sky.sun(day(2026, 12, 22, 12), 78, 15), null);        // polar night
+});
+test("vault packing: no overlap, inside the grid, biggest first", () => {
+    const sizes = [6e6, 2e6, 1.9e6, 9e5, 8e5, 3e5, 2e5, 1e5, 1e5, 1e5, 1e5, 1e5, 1e5, 1e5];
+    for (let n = 0; n <= sizes.length; n++) {
+        const cells = kit.pack(sizes.slice(0, n), 6, 4), used = new Set();
+        for (const c of cells) for (let x = c.x; x < c.x + c.w; x++) for (let y = c.y; y < c.y + c.h; y++) { assert.ok(x < 6 && y < 4 && !used.has(x + "," + y)); used.add(x + "," + y); }
+        if (n <= 6) assert.equal(cells.length, n);
     }
 });
 const dock = load("dock.js");

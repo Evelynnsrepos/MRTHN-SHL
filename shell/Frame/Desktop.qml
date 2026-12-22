@@ -9,29 +9,34 @@ import "../Services/layout.js" as LayoutJs
 
 // The desktop layer: big field-kit widgets on the wallpaper, under every window. Each entry in the
 // layout's "desktop" list has x/y (share of the screen, 0-1, its top-left corner) and size (scale).
+// A second one of these, with `above` set, holds the widgets whose layer is "windows": it floats over
+// the windows (under a fullscreen one). Later entries lie on top of earlier ones.
 // Edit mode (ipc `desktop edit`): outlines appear and widgets can be dragged; dropping one saves its
 // place for this monitor in config.json.
 PanelWindow {
     id: root
     required property var frame
+    property bool above: false
     readonly property var list: frame.profile.desktop
+    function mine(w) { return (typeof w === "object" && w.layer === "windows") === above; }
     readonly property bool editing: !!frame.panels && frame.panels.desktopEdit
     screen: frame.screen
-    visible: list.length > 0
+    visible: list.some(mine)
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.namespace: "mrthn-desktop"
-    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.layer: above ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // the visualizers take the pointer (their media card), all widgets while editing; the rest of the desktop stays clickable
-    mask: Region { item: editing ? fullArea : null; regions: root.hits }
+    // widgets with something to click take the pointer, all of them while editing; the rest stays clickable
+    mask: Region { item: editing && !above ? fullArea : null; regions: root.hits }
     property list<Region> hits
     function findHits() {
         const out = [];
-        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && LayoutJs.widgetId(s.modelData) === "spectrum") out.push(s.hit); }
+        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && s.own && (editing || LayoutJs.widgetId(s.modelData) === "spectrum" || (s.kit && s.kit.clickable))) out.push(s.hit); }
         hits = out;
     }
+    onEditingChanged: findHits()
     Item { id: fullArea; anchors.fill: parent }
 
     // writes into the list this screen shows: its own if it has one, else the ALL SCREENS one, so
@@ -60,6 +65,9 @@ PanelWindow {
             readonly property Region hit: Region { item: slot }
             required property var modelData
             required property int index
+            readonly property bool own: root.mine(modelData)
+            readonly property alias kit: host.item
+            visible: own
             readonly property var o: typeof modelData === "string" ? ({}) : modelData
             property real live: 0                      // the size while the corner is being dragged
             readonly property real scale0: live || LayoutJs.clamp(o.size, 0.3, 4, 1)
@@ -69,12 +77,16 @@ PanelWindow {
             height: host.item ? host.item.implicitHeight * scale0 : 0
             KitHost {
                 id: host
+                active: slot.own
+                onLoaded: Qt.callLater(root.findHits)
                 spec: slot.modelData
                 frame: root.frame
                 desktop: true
                 cardWidth: LayoutJs.clamp(slot.o.width, 200, 2000, 460)
-                scale: slot.scale0
-                transformOrigin: Item.TopLeft
+                // a tilt turns it around its middle, the size grows it from its top left corner
+                transform: Scale { xScale: slot.scale0; yScale: slot.scale0 }
+                zoom: slot.scale0
+                transformOrigin: Item.Center
             }
             Rectangle {
                 visible: root.editing

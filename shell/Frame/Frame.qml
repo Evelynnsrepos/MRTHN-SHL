@@ -40,6 +40,7 @@ Scope {
     Dock { frame: root }
     Hud { id: hud; frame: root }
     Desktop { frame: root }
+    Desktop { frame: root; above: true }
     // what each edge keeps for itself, so marks over the desktop stay clear of the bars
     function reserved(which) {
         const e = edges[which];

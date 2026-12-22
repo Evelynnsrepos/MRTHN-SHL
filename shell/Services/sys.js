@@ -16,6 +16,16 @@ function cpuPercent(prev, cur) {
     if (!prev || !cur || cur.total <= prev.total) return 0;
     return Math.max(0, Math.min(100, Math.round((cur.busy - prev.busy) * 100 / (cur.total - prev.total))));
 }
+// the same for every core: /proc/stat -> [{ busy, total }]
+function coreSamples(stat) {
+    return (stat || "").split("\n").filter(function (l) { return /^cpu\d+ /.test(l); }).map(function (l) { return cpuSample(l.replace(/^cpu\d+/, "cpu")); });
+}
+// /proc/meminfo -> { used, total } in KiB
+function memInfo(info) {
+    var m = {};
+    (info || "").split("\n").forEach(function (l) { var p = l.match(/^(MemTotal|MemAvailable):\s+(\d+)/); if (p) m[p[1]] = Number(p[2]); });
+    return m.MemTotal && m.MemAvailable !== undefined ? { used: m.MemTotal - m.MemAvailable, total: m.MemTotal } : { used: 0, total: 0 };
+}
 // /proc/meminfo -> percent used (MemTotal - MemAvailable)
 function memPercent(info) {
     var m = {};
@@ -54,12 +64,14 @@ function human(bps) {
     if (bps >= 1e3) return Math.round(bps / 1e3) + "K";
     return Math.round(bps) + "B";
 }
-// the hardware probe's output: "temp=61\ngpu=34\ndisk=72\n" (any line may be missing) -> numbers or -1
+// the hardware probe's output: "temp=61\ngpu=34\ndisk=72\n" (any line may be missing) -> numbers or -1.
+// temps in degrees, gpu and disk in percent, diskused and disksize in KiB
 function hwProbe(text) {
-    var r = { temp: -1, gpu: -1, disk: -1 };
+    var max = { temp: 150, gpu: 100, disk: 100, gputemp: 150, ssdtemp: 150, diskused: 1e13, disksize: 1e13 }, r = {};
+    for (var k in max) r[k] = -1;
     (text || "").split("\n").forEach(function (l) {
-        var m = l.match(/^(temp|gpu|disk)=(\d+)$/);
-        if (m) r[m[1]] = Math.min(m[1] === "temp" ? 150 : 100, Number(m[2]));
+        var m = l.match(/^([a-z]+)=(\d+)$/);
+        if (m && max.hasOwnProperty(m[1])) r[m[1]] = Math.min(max[m[1]], Number(m[2]));
     });
     return r;
 }

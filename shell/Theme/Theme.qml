@@ -62,6 +62,7 @@ Singleton {
     readonly property FontLoader departure: FontLoader { source: Qt.resolvedUrl("../fonts/DepartureMono.otf") }
     readonly property FontLoader jetbrains: FontLoader { source: Qt.resolvedUrl("../fonts/JetBrainsMono.ttf") }
     readonly property FontLoader zenKaku: FontLoader { source: Qt.resolvedUrl("../fonts/ZenKakuGothicNew-Black.ttf") }
+    readonly property FontLoader instrumentSerif: FontLoader { source: Qt.resolvedUrl("../fonts/InstrumentSerif.ttf") }
 
     // Headline candidates for the lab; the chosen one becomes `headline`.
     readonly property var headlineCandidates: [archivo.name, spaceGrotesk.name, bigShoulders.name]
@@ -69,6 +70,7 @@ Singleton {
     readonly property string mono: jetbrains.name
     readonly property string micro: departure.name
     readonly property string cjk: "Noto Sans CJK SC"
+    readonly property string serif: instrumentSerif.name
     readonly property string kanji: zenKaku.name    // bundled; the workspace label styles use it
 
     // Motion. `full` is the default; `calm` runs motion at 0.6x and never flashes or glitches (Cut, Glitch);
