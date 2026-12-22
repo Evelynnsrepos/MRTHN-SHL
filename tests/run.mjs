@@ -429,6 +429,9 @@ test("apptheme: every channel renders every template, readable", () => {
         Object.values(t).forEach(v => assert.match(v, /^#[0-9A-F]{6}$/, name));
         templates.forEach(tpl => assert.doesNotMatch(app.render(tpl, t), /\{\{/, name));
         JSON.parse(app.render(templates[templates.length - 1], t));   // kate.theme must stay valid JSON
+        const ty = JSON.parse(app.render(readFileSync(new URL("tympanicz.json", tplDir), "utf8"), t));
+        assert.equal(ty.theme, "signal", name);                       // Tympanicz: our look, never the one Noctalia's template picks
+        assert.equal(ty.accent, t.primary, name);
         ["primary", "secondary", "tertiary", "error", "terminal_normal_red", "terminal_normal_green", "terminal_normal_blue"]
             .forEach(k => assert.ok(app.contrast(t[k], t.surface) >= 3, name + " " + k));
         ["primary", "secondary", "error"].forEach(k => assert.ok(app.contrast(t[k], t["on_" + k]) >= 4.5, name + " on_" + k));

@@ -65,7 +65,7 @@ A NixOS module for a GRUB theme (menu left, countdown ring right) and a Plymouth
 <td width="50%" valign="top">
 
 **▍EVERYTHING FOLLOWS THE SHELL**<br>
-Opt-in app theming that updates live whenever the shell's colors change: GTK 3/4, KDE and qt5ct/qt6ct apps, Steam (Millennium), foot, kitty, ghostty, Alacritty, btop, fuzzel, Discord, Spotify (Spicetify), Zen, Firefox, Vivaldi, Kate, yazi, your Noctalia user templates and niri's own borders. Colors come from six channels, your wallpaper, or hex values you pin.
+Opt-in app theming that updates live whenever the shell's colors change: GTK 3/4, KDE and qt5ct/qt6ct apps, Steam (Millennium), foot, kitty, ghostty, Alacritty, btop, fuzzel, Discord, Spotify (Spicetify), Zen, Firefox, Vivaldi, Kate, yazi, Tympanicz, your Noctalia user templates and niri's own borders. Colors come from six channels, your wallpaper, or hex values you pin.
 
 </td>
 <td width="50%"><img src="docs/media/settings.jpg" alt="Settings screen"></td>
@@ -375,6 +375,7 @@ The shell writes its own theme files into `~/.config/mrthn-shl/theme/` and hooks
 | Kate / KWrite | an editor color theme `MRTHN.theme` in `~/.local/share/org.kde.syntax-highlighting/themes/` (only if that folder exists), and `katerc` is set to use it. Reopen Kate to see it |
 | Your Noctalia user templates (e.g. KMaterial's Kvantum, Kate and icon colors, mpv's uosc) | every `[theme.templates.user.*]` in `~/.config/noctalia/config.toml` is rendered with the shell's colors into its `output_path`, exactly where Noctalia writes it (even inside a dotfiles folder), and its `post_hook` runs when the file changed. So these apps follow whichever shell you logged into. If a Kate theme is among them, Kate is set to that theme instead of `MRTHN` |
 | yazi | the `noctalia` flavor (`~/.config/yazi/flavors/noctalia.yazi/flavor.toml`, which Noctalia v5 no longer writes) is refilled with the shell's colors; the old file is kept once as `.mrthn-bak` |
+| Tympanicz | `~/.config/tympanicz/colors.json` (only if that folder exists): its Signal theme in the shell's colors, instead of a Noctalia user template for the same file. Once: turn on Settings › Appearance › Follow my desktop shell's colors |
 | niri borders and focus ring | writes `~/.config/mrthn-shl/colors.kdl`, picked up by the include in your niri config |
 
 Safety: the first time the shell edits one of your files it keeps a copy next to it as `<file>.mrthn-bak`; the edits only add an import or include line or set those keys, and leave everything else as it was. A file that is a symlink, or sits in a symlinked folder (home-manager, a dotfiles repo), or is read-only is never touched: `mrthn-shl ipc status` lists the line to add there yourself under `appThemeByHand`. Terminal color numbers keep their meaning (red stays red) whatever the channel. GTK and Qt apps pick the new colors up when reopened, Steam after a restart. Other shells that theme the same apps (Noctalia, for example) and this one overwrite each other; whichever wrote last wins. Turning `appTheme` off stops the updates and leaves the last colors in place; to undo the hook-ups, put the `.mrthn-bak` copies back.

@@ -61,7 +61,10 @@ Singleton {
             { id: "spotify2", path: t + "/spicetify/MRTHN/user.css",    when: c + "/spicetify",   any: true, tpl: "spicetify.css" },
             { id: "vivaldi", path: t + "/vivaldi/mrthn.css",            when: c + "/vivaldi",     any: true, tpl: "vivaldi.css" },
             // Kate / KWrite editor colors (the window itself follows the KDE scheme)
-            { id: "kate",   path: data + "/org.kde.syntax-highlighting/themes/MRTHN.theme", when: data + "/org.kde.syntax-highlighting/themes", tpl: "kate.theme" }
+            { id: "kate",   path: data + "/org.kde.syntax-highlighting/themes/MRTHN.theme", when: data + "/org.kde.syntax-highlighting/themes", tpl: "kate.theme" },
+            // Tympanicz: "theme" in the file picks its Signal look, the rest is our colors (it watches the file).
+            // Ours, not the Noctalia template for the same file: that one picks Noctalia's look.
+            { id: "tympanicz", path: c + "/tympanicz/colors.json",      when: c + "/tympanicz",   tpl: "tympanicz.json" }
         ].concat(zenProfiles.reduce((a, z) => a.concat([
             { id: browser(z),       path: z + "/chrome/mrthn-userChrome.css",  when: "",       tpl: "zen-userChrome.css" },
             { id: browser(z) + "2", path: z + "/chrome/mrthn-userContent.css", when: "",       tpl: "zen-userContent.css" }
@@ -131,7 +134,7 @@ Singleton {
         if (!enabled || probe.running || zenScan.running) { if (enabled) debounce.restart(); return; }
         status = "WORKING";
         const nc = hookFile.createObject(root, { path: cfg + "/noctalia/config.toml" });
-        nocTemplates = AppJs.noctaliaTemplates(nc.text(), home);
+        nocTemplates = AppJs.noctaliaTemplates(nc.text(), home).filter(n => n.output !== cfg + "/tympanicz/colors.json");
         nc.destroy();
         zenScan.running = true;
     }
@@ -276,7 +279,7 @@ Singleton {
     Process { id: notify }
 
     readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",
-                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme", "yazi-flavor.toml"]
+                                      "spicetify.css", "vivaldi.css", "zen-userChrome.css", "zen-userContent.css", "kate.theme", "yazi-flavor.toml", "tympanicz.json"]
     Instantiator {
         id: templates
         model: root.tplNames
