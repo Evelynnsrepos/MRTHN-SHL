@@ -20,7 +20,8 @@ var PAGES = [
     "Bluetooth, weather, clipboard history and calendar events.",
     "Screen recording and the instant replay buffer.",
     "ONI, the optional assistant console. Off unless you turn it on.",
-    "Privacy mode: while sealed only your VPN and the apps on this list reach the web."
+    "Privacy mode: while sealed only your VPN and the apps on this list reach the web.",
+    "Read4U reads highlighted text, the clipboard or whatever you point at out loud, in a natural voice."
 ];
 
 // help: what the setting does. about: one line per value (choices, or "true"/"false" for switches).
@@ -256,6 +257,14 @@ var HELP = {
     "privacy.sealed":       { help: "Seal now: everything goes through the VPN only, and only the apps below may use it. Asks for your password.",
                               about: { "true": "Sealed. Red outline, no wallpaper.", "false": "Open. Every app reaches the web as usual." } },
     "privacy.apps":         { help: "Apps that may reach the web while sealed. Click one to remove it, + to add an installed app. Red ones need an account and ask once more." },
+    "read4u.status":        { help: "The screen reader behind the READ chip and the read-aloud binds. It is a program of its own.",
+                              about: { missing: "Not installed. Get it from github.com/Evelynnsrepos/Reed4U.", old: "Installed, but too old for this page. Update it from github.com/Evelynnsrepos/Reed4U." } },
+    "read4u.mode":          { help: "Whose voices and settings the shell reads with. Binds you gave r4u yourself in your niri config are not affected.",
+                              about: { shared: "The voices and settings you chose in Read4U, the same as everywhere else.", own: "Voices, settings and a reader of its own; your usual Read4U setup stays as it is." } },
+    "read4u.voice":         { help: "Who reads when you press a read-aloud key or the READ chip. Scrolling on the chip switches it too." },
+    "read4u.device":        { help: "Which part of the computer the voices run on.",
+                              about: { auto: "The graphics card when there is one that works, else the processor.", gpu: "The graphics card. Fastest.", cpu: "The processor. Keeps the graphics card free for games." } },
+    "read4u.setup":         { help: "Read4U's own window: clone your voice, and choose the German and audiobook voices. Settings closes when it opens." },
     "oni.voice":            { help: "How ONI answers.",
                               about: { terse: "Short, clipped answers.", plain: "Ordinary sentences.", verbose: "Long, detailed answers." } }
 };
@@ -263,7 +272,7 @@ var HELP = {
 // Group titles for the features.js pages
 var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
                audio: "Sound", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", settingsPanel: "Settings window", notifs: "Notifications", weather: "Weather",
-               record: "Recording", oni: "ONI" };
+               record: "Recording", oni: "ONI", read4u: "Read4U" };
 
 function help(hid) { return HELP[hid] || { help: "" }; }
 
@@ -328,7 +337,7 @@ var BAR_WIDGETS = {
     nightLight: "Night light on, off or on a schedule.", brightness: "Screen brightness; scroll to change it.",
     weather: "The weather outside right now.", oni: "Opens ONI, the assistant console.", mixer: "Opens the audio mixer.",
     privacy: "Privacy mode: OPEN or SEALED; click for the whitelist, right click to arm or disarm.",
-    read4u: "Read4U: click reads the highlighted text aloud (again: stop), right click the clipboard."
+    read4u: "Read4U: click reads the highlighted text aloud (again: stop), right click the clipboard, scroll switches the voice."
 };
 var KIT_WIDGETS = {
     spectrum: "The audio visualizer, big: bars, ring, horizon or the 3D ridge.", orbitClock: "A large clock with orbiting hands and the date.",

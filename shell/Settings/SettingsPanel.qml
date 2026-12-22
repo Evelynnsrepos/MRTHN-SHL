@@ -13,6 +13,7 @@ import "../Services/layout.js" as LayoutJs
 import "../Services/features.js" as FeaturesJs
 import "../Services/settings.js" as SetJs
 import "../Services/privacy.js" as PrivacyJs
+import "../Services/read4u.js" as Read4UJs
 
 // Settings, mouse first. Categories down the left (with a search over every setting), the picked
 // category's settings on the right in plain words: a menu for each choice that says what every option
@@ -37,8 +38,8 @@ PanelWindow {
     signal rowHit()
 
     // the categories down the left; settings.js PAGES has one line each
-    readonly property var pages: ["Bars", "Sidebar", "Dock", "Desktop widgets", "Wallpaper", "Windows", "Alerts", "Volume meter", "Launcher", "Colors", "Motion", "Away", "Services", "Recording", "ONI", "Privacy"]
-    readonly property var pageRows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows, privacyRows]
+    readonly property var pages: ["Bars", "Sidebar", "Dock", "Desktop widgets", "Wallpaper", "Windows", "Alerts", "Volume meter", "Launcher", "Colors", "Motion", "Away", "Services", "Recording", "ONI", "Privacy", "Read4U"]
+    readonly property var pageRows: [layoutRows, sideRows, dockRows, deskRows, wallRows, windowRows, alertRows, meterRows, launcherRows, colorRows, timingRows, awayRows, serviceRows, captureRows, oniRows, privacyRows, read4uRows]
     // search: every setting whose name, help or group holds the words (view-only lines left out)
     readonly property var rows: {
         const q = query.trim().toLowerCase();
@@ -105,6 +106,28 @@ PanelWindow {
                         { label: "CANCEL", note: "Leave it blocked.", act: () => {} }], 420);
     }
     function privacyDo(ok, what) { flash = ok ? what.toUpperCase() : "REFUSED // NOT A NAME THE HELPER TAKES"; cut.cut(2); }
+    // Read4U: the mode is the shell's own setting; the rest is asked from r4u and set through it
+    readonly property var read4uRows: [
+        { hid: "read4u.status", group: "Read4U", label: "Read4U", kind: "status", get: () => Read4U.state,
+          show: v => { const i = Read4U.info; return v === "ok" && i ? [i.version, i.app ? "JUST FOR MRTHN-SHL" : "MY READ4U SETTINGS", i.running ? "RUNNING" : "NOT RUNNING"].join(" · ") : v === "old" ? "UPDATE IT" : v === "missing" ? "NOT INSTALLED" : "ASKING…"; } },
+        fRow("read4u", "mode", v => v === "own" ? "JUST FOR MRTHN-SHL" : "MY READ4U SETTINGS")
+    ].concat(Read4U.info ? [
+        { hid: "read4u.voice", group: "Voice", label: "Hotkey voice", kind: "choice", choices: Read4U.info.voices, show: v => v, get: () => Read4U.info ? Read4U.info.voice : "", set: v => Read4U.change(["use", v]) },
+        { hid: "read4u.device", group: "Voice", label: "Runs on", kind: "choice", choices: Read4UJs.DEVICES, get: () => Read4U.info ? Read4U.info.device : "", set: v => Read4U.change(["device", v]) },
+        { hid: "read4u.setup", group: "Voice", label: "Open Read4U voices", kind: "button", act: () => { Read4U.setup(); open = false; } }
+    ] : [])
+    readonly property bool read4uPage: pages[page] === "Read4U" && !query
+    // asked when the page (or a search, which looks through its rows) opens, then every 5 s while the page
+    // shows. Once per opening when it is too old: a Read4U without `info` reads the word "info" out loud.
+    Timer {
+        property bool asked: false
+        running: root.open && (root.read4uPage || !!root.query && Read4U.state !== "old")
+        repeat: root.read4uPage; interval: 5000; triggeredOnStart: true
+        onRunningChanged: if (!running) asked = false
+        onTriggered: if (!asked || Read4U.state !== "old") { asked = true; Read4U.refresh(); }
+    }
+    // a change r4u refused comes back after write() said SAVED
+    Connections { target: Read4U; function onErrorChanged() { if (root.open && Read4U.error) root.flash = "REFUSED // " + Read4U.error.toUpperCase(); } }
     onPageChanged: {
         if (pages[page] === "Privacy") Privacy.reloadList();
         current = 0; mode = ""; flash = "";
@@ -640,7 +663,7 @@ PanelWindow {
                             readonly property string grp: root.groupOf(r)
                             readonly property bool newGroup: index === 0 || root.groupOf(root.rows[index - 1]) !== grp
                             readonly property bool wide: r.kind === "widgets" || r.kind === "apps" || content.narrow
-                            readonly property string now: r.kind === "choice" || r.kind === "bool" ? SetJs.about(r.hid, root.value(r)) : ""
+                            readonly property string now: r.kind === "choice" || r.kind === "bool" || r.kind === "status" ? SetJs.about(r.hid, root.value(r)) : ""
                             width: rowsCol.width
                             height: (newGroup ? 40 : 0) + body.height + 20
                             MText {
@@ -669,12 +692,21 @@ PanelWindow {
                                     x: line.wide ? 0 : parent.width - width
                                     y: line.wide ? text.height + 10 : 0
                                     width: line.r.kind === "widgets" || line.r.kind === "apps" ? parent.width : implicitWidth
-                                    sourceComponent: ({ choice: choiceC, bool: switchC, number: sliderC, text: fieldC, color: fieldC, widgets: zoneC, apps: zoneC, wallpaper: wallC })[line.r.kind] || null
+                                    sourceComponent: ({ choice: choiceC, bool: switchC, number: sliderC, text: fieldC, color: fieldC, widgets: zoneC, apps: zoneC, wallpaper: wallC, status: statusC, button: buttonC })[line.r.kind] || null
                                     Component { id: choiceC; ChoiceBox { row: line.r } }
                                     Component { id: switchC; Switch { row: line.r } }
                                     Component { id: sliderC; Slider { row: line.r } }
                                     Component { id: fieldC; Field { row: line.r } }
                                     Component { id: zoneC; Zone { row: line.r; width: body.width } }
+                                    Component {
+                                        id: statusC
+                                        // in an Item: the Loader would squeeze a bare text to the 0 px it starts with
+                                        Item {
+                                            implicitWidth: word.implicitWidth; implicitHeight: word.implicitHeight
+                                            MText { id: word; raw: root.shown(line.r); maxLength: 80; font.family: Theme.micro; font.pixelSize: 12; color: line.now ? Theme.alarm : Theme.main }
+                                        }
+                                    }
+                                    Component { id: buttonC; Chip { label: "OPEN"; onClicked: line.r.act() } }
                                     Component {
                                         id: wallC
                                         Rectangle {

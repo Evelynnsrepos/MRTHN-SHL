@@ -40,6 +40,7 @@ var ACTIONS = [
     // unbound by default: the niri config binds Mod+Shift+R / Mod+Alt+R to r4u in every session
     { id: "read4uSel",     label: "Read selection aloud",  args: ["read4u", "sel"],            def: "" },
     { id: "read4uClip",    label: "Read clipboard aloud",  args: ["read4u", "clip"],           def: "" },
+    { id: "read4uLook",    label: "Hover to read",         args: ["read4u", "look"],           def: "" },
     { id: "read4uStop",    label: "Stop reading",          args: ["read4u", "stop"],           def: "" },
     { id: "nightLight",    label: "Night light",           args: ["night", "toggle"],          def: "" },
     { id: "keepAwake",     label: "Keep awake",            args: ["idle", "wake"],             def: "" },

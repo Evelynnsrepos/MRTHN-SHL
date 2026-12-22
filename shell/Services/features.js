@@ -1,6 +1,6 @@
 .pragma library
 // Settings for the system features (idle, display, game mode, audio, Bluetooth, capture, weather, ONI,
-// launcher modes, notifications). One schema drives validation, defaults and the settings screen rows,
+// launcher modes, Read4U, notifications). One schema drives validation, defaults and the settings screen rows,
 // so a new option is one line here. Like config.js: the file is user data, never code.
 
 // kinds: bool | int {min,max,step} | choice {choices} | time ("HH:MM") | text {max}
@@ -71,6 +71,9 @@ var SCHEMA = {
     },
     settingsPanel: {
         mode:           { kind: "choice", def: "full", choices: ["full", "side"], label: "Settings window" }
+    },
+    read4u: {
+        mode:           { kind: "choice", def: "shared", choices: ["shared", "own"], label: "Voices and settings" }
     },
     notifs: {
         group:          { kind: "bool", def: true, label: "Group history by app" }

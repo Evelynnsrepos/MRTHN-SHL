@@ -303,7 +303,7 @@ Volume keys are left free (most configs already bind them). Binds in the fragmen
 
 `mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]`
 
-`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `read4u sel|clip|stop|pause|resume`, `status`.
+`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `read4u sel|clip|look|stop|pause|resume`, `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -397,7 +397,9 @@ Each monitor's layout starts from a preset and changes only what you set:
 
 `terminal` runs terminal apps from the launcher (for example `"kitty"` or `"foot"`). Left empty, the first one found of kitty, foot, alacritty, ghostty, konsole and xterm is used.
 
-System features each have a section (`idle`, `nightLight`, `brightness`, `gameMode`, `audio`, `bluetooth`, `record`, `weather`, `oni`, `launcher`, `notifs`), all editable on the SYSTEM, SERVICES, CAPTURE and ONI settings pages. On NixOS, recording needs `programs.gpu-screen-recorder.enable = true;` and DDC brightness needs `hardware.i2c.enable = true;` with your user in the `i2c` group. Weather is opt-in because it sends the place name to open-meteo.com. ONI's API key goes in its own file (default `~/.config/mrthn-shl/oni.key`, one line, `chmod 600`); it is passed to curl on stdin, never on the command line or in config.json. Ollama needs no key.
+System features each have a section (`idle`, `nightLight`, `brightness`, `gameMode`, `audio`, `bluetooth`, `record`, `weather`, `oni`, `launcher`, `read4u`, `notifs`), all editable on the settings screen. On NixOS, recording needs `programs.gpu-screen-recorder.enable = true;` and DDC brightness needs `hardware.i2c.enable = true;` with your user in the `i2c` group. Weather is opt-in because it sends the place name to open-meteo.com. ONI's API key goes in its own file (default `~/.config/mrthn-shl/oni.key`, one line, `chmod 600`); it is passed to curl on stdin, never on the command line or in config.json. Ollama needs no key.
+
+`read4u.mode` picks the setup [Read4U](https://github.com/Evelynnsrepos/Reed4U) reads with when the shell runs it: `shared` (your usual one) or `own` (voices, settings and a daemon just for the shell, in `~/.config/read4u/apps/mrthn-shl/`). The Read4U settings page also picks the voice and where it runs; Read4U keeps those itself. It needs `r4u` on PATH, from a version that has `r4u info`.
 
 `launcher.style` picks the launcher's look: palette (a box in the upper middle, the default), drop (a sheet under the top bar with results as tiles), column (down the left side) or flood (the original full-screen takeover).
 

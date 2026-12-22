@@ -19,7 +19,7 @@ function defaults() {
              colors: { source: "channel", wallpaper: "", bg: "", main: "", accent: "", ink: "", alarm: "" },
              layout: LayoutJs.layoutDefaults(), timings: LayoutJs.timingDefaults(), screens: LayoutJs.screenDefaults(),
              idle: f.idle, nightLight: f.nightLight, brightness: f.brightness, gameMode: f.gameMode, audio: f.audio,
-             bluetooth: f.bluetooth, record: f.record, weather: f.weather, oni: f.oni, launcher: f.launcher, dashboard: f.dashboard, settingsPanel: f.settingsPanel, notifs: f.notifs };
+             bluetooth: f.bluetooth, record: f.record, weather: f.weather, oni: f.oni, launcher: f.launcher, dashboard: f.dashboard, settingsPanel: f.settingsPanel, read4u: f.read4u, notifs: f.notifs };
 }
 
 // Returns { config, warnings }. Never throws.

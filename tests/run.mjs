@@ -30,6 +30,7 @@ const cava = load("cava.js");
 const feat = load("features.js");
 const priv = load("privacy.js");
 const sets = load("settings.js");
+const r4u = load("read4u.js");
 let passed = 0;
 function test(name, fn) { fn(); passed++; }
 
@@ -931,6 +932,23 @@ test("privacy: whitelist names from desktop entries, helper output", () => {
     assert.equal(acc.discord, "Discord sees you.");
     assert.equal(priv.accountNote("com.spotify.Client", acc), "Spotify links what you play.");
     assert.equal(priv.accountNote("mpv", acc), "");
+});
+
+test("read4u: which setup a command uses, what info and use print", () => {
+    assert.deepEqual(r4u.argv("shared", ["use", "my voice"]), ["env", "-u", "READ4U_APP", "r4u", "use", "my voice"]);
+    assert.deepEqual(r4u.argv("own", ["sel"]), ["env", "READ4U_APP=mrthn-shl", "r4u", "sel"]);
+    assert.equal(config.validate({ read4u: { mode: "own" } }).config.read4u.mode, "own");
+    assert.equal(config.validate({ read4u: { mode: "$(x)" } }).config.read4u.mode, "shared");
+    const i = r4u.parseInfo('{"version":"0.1.0","app":"","device":"cpu","voices":[{"label":"me","engine":"voxcpm","clone":true}],"builtin":["kokoro:af_heart"],"profiles":{"en":{"live":"me"}},"running":true}');
+    assert.deepEqual(i, { version: "0.1.0", app: "", device: "cpu", voice: "me", running: true, voices: ["me", "kokoro:af_heart"] });
+    assert.equal(r4u.parseInfo(""), null);
+    assert.equal(r4u.parseInfo('{"voices":[]}'), null);
+    const list = "* kokoro\n  me\n  kokoro:af_bella\n";
+    assert.equal(r4u.nextVoice(list, 1), "me");
+    assert.equal(r4u.nextVoice(list, -1), "kokoro:af_bella");
+    assert.equal(r4u.nextVoice("  a\n  b\n", 1), "a");       // the current voice is not in the list
+    assert.equal(r4u.nextVoice("  a\n  b\n", -1), "b");
+    assert.equal(r4u.nextVoice("", 1), "");
 });
 
 console.log(`ok ${passed} tests`);
