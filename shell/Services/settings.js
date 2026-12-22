@@ -59,7 +59,7 @@ var HELP = {
     // ── layout ──
     "layout.monitor": { help: "Which screen the next lines change. ALL is the base every screen starts from.",
                         about: { "*": "Changes apply to every screen without its own settings." } },
-    "layout.preset":  { help: "A whole ready-made layout. Picking one starts this screen over; desktop widgets stay.",
+    "layout.preset":  { help: "A whole ready-made layout. Picking one starts this screen over; widgets you placed on the desktop stay, or wait until you leave a preset that brings its own.",
                         about: { instrument: "A live map of your windows on top, a thin line of readings at the bottom.",
                                  plate: "A tall solid bar with big blocks for the workspace and clock.",
                                  wire: "A thin line bar with a scrolling ticker in the middle.",
@@ -78,6 +78,9 @@ var HELP = {
                                  cable: "One wire across the screen that every widget plugs into.",
                                  stairs: "Blocks that step down along the edge, one per widget.",
                                  type: "The workspace name, huge and cropped, with widgets on the letters.",
+                                 helmet: "Your health, party, tools and messages float over your windows like a helmet display.",
+                                 pile: "A desktop heaped with tilted cards over a big globe, with a dock and no bar.",
+                                 cinema: "Big pieces from the intro film overlapping each other, with the oversized type bar.",
                                  frame: "Bands on all four edges with corner squares, the original look.",
                                  bar: "A classic bar on top and a task bar at the bottom.",
                                  dock: "Floating blocks on top and an app dock at the bottom.",

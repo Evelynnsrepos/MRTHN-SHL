@@ -70,7 +70,8 @@ PanelWindow {
             visible: own
             readonly property var o: typeof modelData === "string" ? ({}) : modelData
             property real live: 0                      // the size while the corner is being dragged
-            readonly property real scale0: live || LayoutJs.clamp(o.size, 0.3, 4, 1)
+            readonly property real fit: o.fit ? Math.min(root.width / 1920, root.height / 1080) : 1     // preset desktops
+            readonly property real scale0: live || LayoutJs.clamp(o.size, 0.3, 4, 1) * fit
             x: LayoutJs.clamp(o.x, 0, 1, 0.05 + 0.3 * (index % 3)) * root.width
             y: LayoutJs.clamp(o.y, 0, 1, 0.1 + 0.3 * (Math.floor(index / 3) % 3)) * root.height
             width: host.item ? host.item.implicitWidth * scale0 : 0
@@ -113,7 +114,7 @@ PanelWindow {
                     property real baseW: 1
                     onActiveChanged: {
                         if (active) { from = slot.scale0; baseW = Math.max(1, slot.width / slot.scale0); }
-                        else if (slot.live) { root.save(slot.index, slot.x, slot.y, slot.live); slot.live = 0; }
+                        else if (slot.live) { root.save(slot.index, slot.x, slot.y, slot.live / slot.fit); slot.live = 0; }
                     }
                     onTranslationChanged: if (active) slot.live = Math.max(0.3, Math.min(4, from + translation.x / baseW))
                 }

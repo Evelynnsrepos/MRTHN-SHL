@@ -19,7 +19,7 @@ var SIDEBAR_LOOKS = ["plain", "plate", "wire", "ruler", "console", "slab"];
 var SIDEBAR_ARRANGE = ["column", "pile", "tabs"];
 var CARD_LOOKS = ["box", "ticks", "plate", "bare"];
 var SLOTS = ["start", "center", "end"];
-var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "hud", "tabs", "footer", "lean", "notch", "vault", "pixel", "breaking", "shingle", "cable", "stairs", "type", "frame", "bar", "dock", "sidebar", "vertical", "none"];
+var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "hud", "tabs", "footer", "lean", "notch", "vault", "pixel", "breaking", "shingle", "cable", "stairs", "type", "helmet", "pile", "cinema", "frame", "bar", "dock", "sidebar", "vertical", "none"];
 // How an edge is drawn on top of its style: plain, or one of the bar looks (Frame/Edge.qml)
 var LOOKS = ["plain", "plate", "wire", "slant", "ruler", "console"];
 // Whole-bar looks on top of those (Frame/BarLook.qml): they draw the bar and the plates its widgets sit on.
@@ -111,6 +111,8 @@ function frameEdges() {
 function topLook(look, size, slots) {
     return { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: { top: looked(edge("bar", size, slots), look), bottom: none(), left: none(), right: none() } };
 }
+function floats(id, x, y, size) { return { id: id, x: x, y: y, size: size, fit: true, layer: "windows" }; }
+function docked(shape, tone) { var d = clone(DOCK_OFF); d.mode = "always"; d.shape = shape; d.tone = tone; return d; }
 // Each preset is a full profile. "instrument" is the default: a live map of niri's strip on top, a
 // 22 px line of readings at the bottom; the shell marks the focused window itself (Frame/Targets.qml).
 // "frame" is exactly the look from before layouts existed.
@@ -149,6 +151,20 @@ var PRESETS = {
     cable: topLook("cable", 44, { start: ["workspaces", "windowTitle"], center: [{ id: "clock", format: "" }], end: ["cpu", "volume", "tray", "notifications"] }),
     stairs: topLook("stairs", 42, { start: ["workspaceName", "windowTitle", "media", "telemetry"], end: ["tray", "notifications", { id: "clock", format: "" }] }),
     type: topLook("type", 60, { start: ["windowTitle"], end: ["telemetry", "volume", "tray", "notifications", { id: "clock", format: "" }] }),
+    // whole desktops with widgets that overlap. x and y are shares of the screen, fit grows them with it (size is for 1920x1080)
+    helmet: Object.assign(topLook("hud", 44, { start: ["runTimer", "workspaceName"], center: ["heading"], end: ["contract", "tray", "notifications"] }), { desktop: [
+        floats("crew", 0.03, 0.28, 1), floats("vitals", 0.03, 0.84, 1.15), floats("tiles", 0.4, 0.86, 1), floats("ammo", 0.73, 0.85, 1.1),
+        floats("contracts", 0.77, 0.09, 1), floats("loot", 0.77, 0.52, 1)] }),
+    pile: { corners: false, sidebar: SIDEBAR_OFF, edges: { top: none(), bottom: none(), left: none(), right: none() },
+        dock: docked("ability", "grey"), desktop: [
+        { id: "globe", x: 0.25, y: 0, size: 3.6, fit: true }, { id: "slab", x: 0, y: 0, size: 2.1, fit: true }, { id: "rank", tone: "ink", x: 0.23, y: 0.05, size: 1, fit: true, tilt: 6 },
+        { id: "inspect", x: 0.26, y: 0.39, size: 1.2, fit: true }, { id: "pass", x: 0.02, y: 0.58, size: 1.2, fit: true, tilt: -6 }, { id: "titleCard", tone: "ink", x: 0.6, y: 0.06, size: 1.2, fit: true },
+        { id: "vault", x: 0.69, y: 0.54, size: 1.1, fit: true }, { id: "banner", x: 0.13, y: 0.82, size: 1, fit: true }] },
+    cinema: Object.assign(topLook("type", 60, { start: ["windowTitle"], end: ["telemetry", "volume", "tray", "notifications", { id: "clock", format: "" }] }), {
+        dock: docked("orbit", "auto"), desktop: [
+        { id: "checker", x: 0.03, y: 0.1, size: 2, fit: true }, { id: "slice", x: 0.05, y: 0.36, size: 1.9, fit: true }, { id: "trajectory", x: 0.5, y: 0.12, size: 2, fit: true }, { id: "frames", x: 0.03, y: 0.56, size: 1.7, fit: true },
+        { id: "spectrum", style: "ridge", x: 0.43, y: 0.5, size: 1.1, fit: true, tilt: -3 }, { id: "twin", x: 0.67, y: 0.56, size: 1.2, fit: true },
+        { id: "holdRing", x: 0.83, y: 0.7, size: 1, fit: true }, { id: "pass", x: 0.62, y: 0.08, size: 0.9, fit: true, tilt: 3 }] }),
     frame: { edges: frameEdges(), corners: true, sidebar: SIDEBAR_OFF, dock: DOCK_OFF },
     bar: { corners: false, sidebar: SIDEBAR_OFF, dock: DOCK_OFF, edges: {
         top: edge("bar", 38, { start: ["workspaces", "workspaceName", "windowTitle"], center: ["media", "visualizer"], end: ["tray", "cpu", "ram", "volume", "mic", "network", "keyboard", "notifications", "clock"] }),
@@ -332,6 +348,7 @@ function profilePatch(raw, where, warn) {
     if (raw.dock !== undefined) p.dock = dockPatch(raw.dock, function (m) { warn(where + "." + m); });
     // desktop layer: [{ id, x, y, size, ...options }], x/y as a share of the screen (0-1)
     if (raw.desktop !== undefined) { var d = widgetList(raw.desktop, where + ".desktop", warn, 32, ALL_KIT); if (d) p.desktop = d; }
+    if (raw.desktopKept !== undefined) { var k = widgetList(raw.desktopKept, where + ".desktopKept", warn, 32, ALL_KIT); if (k) p.desktopKept = k; }
     return p;
 }
 
@@ -392,17 +409,28 @@ function validateScreens(raw, warn) {
     return s;
 }
 
+// Picking a preset starts a monitor's (or "*"'s) entry over, but never loses the widgets placed on its
+// desktop: under a preset with a desktop of its own they wait in desktopKept, and come back after it.
+function pickPreset(l, o, target, v) {
+    var now = target === "*" ? l.preset : o.preset || (l.monitors["*"] || {}).preset || l.preset;
+    var mine = o.desktopKept || ((PRESETS[now] || {}).desktop ? null : o.desktop);
+    Object.keys(o).forEach(function (k) { delete o[k]; });
+    if (mine) o[PRESETS[v].desktop ? "desktopKept" : "desktop"] = mine;
+    if (target === "*") l.preset = v; else o.preset = v;
+}
 // The profile one monitor uses: its preset (own, else "*", else the global one), then "*"'s changes,
 // then its own. Edges, sidebar and dock merge key by key, so one changed slot keeps the rest of the preset.
 function profileFor(layout, output) {
     layout = layout || layoutDefaults();
     var all = (layout.monitors || {})["*"] || {}, own = (layout.monitors || {})[output] || {};
     var p = clone(PRESETS[own.preset || all.preset || layout.preset] || PRESETS.instrument);
+    // a monitor's own preset that comes with a desktop shows that one, not the "*" widgets
+    var ownDesk = !!own.preset && !!(PRESETS[own.preset] || {}).desktop;
     [all, own].forEach(function (patch) {
         if (patch.corners !== undefined) p.corners = patch.corners;
         if (patch.edges) EDGES.forEach(function (e) { for (var k in (patch.edges[e] || {})) p.edges[e][k] = clone(patch.edges[e][k]); });
         ["sidebar", "dock"].forEach(function (sec) { for (var k in (patch[sec] || {})) p[sec][k] = clone(patch[sec][k]); });
-        if (patch.desktop) p.desktop = clone(patch.desktop);
+        if (patch.desktop && !(ownDesk && patch === all)) p.desktop = clone(patch.desktop);
     });
     if (!p.desktop) p.desktop = [];
     // an edge with style none takes no space, whatever its size says

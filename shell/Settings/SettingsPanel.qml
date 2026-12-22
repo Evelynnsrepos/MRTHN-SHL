@@ -182,8 +182,8 @@ PanelWindow {
         monitorRow,
         { hid: "layout.preset", group: "Whole screen", label: "Preset", kind: "choice", choices: Config.presets,
           get: () => (Config.fileConfig.layout.monitors[target] || {}).preset || (target === "*" ? Config.fileConfig.layout.preset : (Config.fileConfig.layout.monitors["*"] || {}).preset || Config.fileConfig.layout.preset),
-          // a preset starts this target over (its desktop widgets stay)
-          set: v => patchLayout((l, o) => { const d = o.desktop; Object.keys(o).forEach(k => delete o[k]); if (d) o.desktop = d; if (target === "*") l.preset = v; else o.preset = v; }) },
+          // a preset starts this target over (its desktop widgets are kept)
+          set: v => patchLayout((l, o) => LayoutJs.pickPreset(l, o, target, v)) },
         { hid: "layout.bottom", group: "Whole screen", label: "Bottom line", kind: "choice", choices: LayoutJs.BOTTOM_MODES, get: () => LayoutJs.bottomMode(prof.edges.bottom),
           set: v => patchLayout((l, o) => { o.edges = o.edges || {}; o.edges.bottom = Object.assign(o.edges.bottom || {}, LayoutJs.bottomPatch(v)); }) },
         { hid: "layout.corners", group: "Whole screen", label: "Corner squares", kind: "bool", get: () => prof.corners, set: v => patchLayout((l, o) => o.corners = v) },

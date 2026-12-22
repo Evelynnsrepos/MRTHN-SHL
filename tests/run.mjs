@@ -675,8 +675,24 @@ test("every preset only uses known widgets", () => {
         layout.EDGES.forEach(e => layout.SLOTS.forEach(s => p.edges[e][s].forEach(w => assert.ok(layout.widgetFile(w), n + " " + w))));
         if (p.edges.left.style === "none") assert.equal(p.edges.left.size, 0);
         p.sidebar.widgets.forEach(w => assert.ok(layout.kitFile(w), n + " sidebar " + w));
-        assert.deepEqual(p.desktop, []);
+        p.desktop.forEach(w => assert.ok(layout.kitFile(w) && w.x >= 0 && w.x < 1 && w.y >= 0 && w.y < 1, n + " desktop " + w.id));
+        assert.equal(p.desktop.length > 0, ["helmet", "pile", "cinema"].includes(n), n);
     });
+});
+test("a preset with its own desktop shows it, and your widgets come back after it", () => {
+    const l = { preset: "instrument", monitors: { "*": { desktop: [{ id: "weather", x: 0.1 }], edges: { top: { size: 20 } } }, "DP-3": {} } };
+    const ids = o => layout.profileFor(l, o).desktop.map(w => w.id || w);
+    layout.pickPreset(l, l.monitors["DP-3"], "DP-3", "helmet");
+    assert.equal(ids("DP-3")[0], "crew");
+    assert.deepEqual(ids("DP-2"), ["weather"]);
+    layout.pickPreset(l, l.monitors["*"], "*", "pile");
+    assert.equal(ids("DP-2")[0], "globe");
+    l.monitors["*"].desktop = ["vitals"];                      // moved something on the pile
+    layout.pickPreset(l, l.monitors["*"], "*", "cinema");
+    assert.equal(ids("DP-2")[0], "checker");
+    const again = config.parse(JSON.stringify({ layout: l })).config.layout;
+    layout.pickPreset(again, again.monitors["*"], "*", "wire");
+    assert.deepEqual(again.monitors["*"], { desktop: [{ id: "weather", x: 0.1 }] });
 });
 test("monitor overrides merge over presets key by key", () => {
     const r = config.parse(JSON.stringify({ layout: { preset: "bar", monitors: {
