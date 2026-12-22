@@ -201,9 +201,9 @@ PanelWindow {
         { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
         { hid: "layout.opacity", group: edgeGroup, label: "Opacity", kind: "number", min: 0, max: 1, step: 0.05, get: () => prof.edges[edgeSel].opacity, set: v => edgeSet("opacity", v) },
         { hid: "layout.autohide", group: edgeGroup, label: "Autohide", kind: "choice", choices: LayoutJs.AUTOHIDE, get: () => prof.edges[edgeSel].autohide, set: v => edgeSet("autohide", v) },
-        { hid: "layout.start", group: edgeGroup, label: "Start", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].start, set: v => edgeSet("start", v) },
-        { hid: "layout.center", group: edgeGroup, label: "Center", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].center, set: v => edgeSet("center", v) },
-        { hid: "layout.end", group: edgeGroup, label: "End", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.edges[edgeSel].end, set: v => edgeSet("end", v) }
+        { hid: "layout.start", group: edgeGroup, label: "Start", kind: "widgets", catalog: LayoutJs.ALL_WIDGETS, get: () => prof.edges[edgeSel].start, set: v => edgeSet("start", v) },
+        { hid: "layout.center", group: edgeGroup, label: "Center", kind: "widgets", catalog: LayoutJs.ALL_WIDGETS, get: () => prof.edges[edgeSel].center, set: v => edgeSet("center", v) },
+        { hid: "layout.end", group: edgeGroup, label: "End", kind: "widgets", catalog: LayoutJs.ALL_WIDGETS, get: () => prof.edges[edgeSel].end, set: v => edgeSet("end", v) }
     ]
     readonly property var sideRows: [
         monitorRow,
@@ -212,7 +212,7 @@ PanelWindow {
         { hid: "side.width", group: "Sidebar", label: "Width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
         { hid: "side.look", group: "Sidebar // Look", label: "Look", kind: "choice", choices: LayoutJs.SIDEBAR_LOOKS, get: () => prof.sidebar.look, set: v => secSet("sidebar", "look", v) },
         { hid: "side.card", group: "Sidebar // Look", label: "Cards", kind: "choice", choices: LayoutJs.CARD_LOOKS, get: () => prof.sidebar.card, set: v => secSet("sidebar", "card", v) },
-        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", kit: true, catalog: LayoutJs.KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
+        { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", kit: true, catalog: LayoutJs.ALL_KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
     ]
     readonly property var dockRows: [
         monitorRow,
@@ -229,12 +229,12 @@ PanelWindow {
         { hid: "dock.cell", group: "Dock // Look", label: "Icon cells", kind: "choice", choices: LayoutJs.DOCK_CELLS, get: () => prof.dock.cell, set: v => secSet("dock", "cell", v) },
         { hid: "dock.marker", group: "Dock // Look", label: "Open marker", kind: "choice", choices: LayoutJs.DOCK_MARKS, get: () => prof.dock.marker, set: v => secSet("dock", "marker", v) },
         { hid: "dock.hover", group: "Dock // Look", label: "Hover", kind: "choice", choices: LayoutJs.DOCK_HOVER, get: () => prof.dock.hover, set: v => secSet("dock", "hover", v) },
-        { hid: "dock.start", group: "Dock // Widgets", label: "Before icons", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.dock.start, set: v => secSet("dock", "start", v) },
-        { hid: "dock.end", group: "Dock // Widgets", label: "After icons", kind: "widgets", catalog: LayoutJs.WIDGETS, get: () => prof.dock.end, set: v => secSet("dock", "end", v) }
+        { hid: "dock.start", group: "Dock // Widgets", label: "Before icons", kind: "widgets", catalog: LayoutJs.ALL_WIDGETS, get: () => prof.dock.start, set: v => secSet("dock", "start", v) },
+        { hid: "dock.end", group: "Dock // Widgets", label: "After icons", kind: "widgets", catalog: LayoutJs.ALL_WIDGETS, get: () => prof.dock.end, set: v => secSet("dock", "end", v) }
     ]
     readonly property var deskRows: [
         monitorRow,
-        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", kit: true, place: "desktop", catalog: LayoutJs.KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
+        { hid: "desk.widgets", group: "Desktop", label: "Desktop widgets", kind: "widgets", kit: true, place: "desktop", catalog: LayoutJs.ALL_KIT, get: () => prof.desktop, set: v => patchLayout((l, o) => o.desktop = v) },
         { hid: "desk.move", group: "Desktop", label: "Move widgets", kind: "bool", get: () => !!panels && panels.desktopEdit, set: v => { if (panels) panels.desktopEdit = v; if (v) open = false; return []; } }
     ]
     function tRow(label, key, min, max, step, group) { return { hid: "timings." + key, group: group, label: label, kind: "number", min: min, max: max, step: step, get: () => Config.timings[key], set: v => timingSet(key, v) }; }
@@ -362,7 +362,10 @@ PanelWindow {
     }
     function addMenu(item, r) {
         const kit = !!r.kit;     // a flag: the catalog object is copied on its way through the row, so === never matches
-        openMenu(item, Object.keys(r.catalog).map(id => ({ label: wname(id), note: SetJs.widgetAbout(id, kit), act: () => listEdit(r, x => x.push(id)) })), 420);
+        openMenu(item, LayoutJs.addGroups(kit ? "kit" : "bar").map(g => ({ label: g[0].toUpperCase() + " ▸", note: g[1].length + " widgets", act: () => Qt.callLater(groupMenu, item, r, g[1], kit) })), 300);
+    }
+    function groupMenu(item, r, ids, kit) {
+        openMenu(item, ids.map(id => ({ label: wname(id), note: SetJs.widgetAbout(id, kit), act: () => listEdit(r, x => x.push(id)) })), 420);
     }
     function pickWallpaper() {
         if (wallFiles.count === 0) return;

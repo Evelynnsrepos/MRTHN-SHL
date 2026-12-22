@@ -28,7 +28,8 @@ Item {
     readonly property color onTone: 0.3 * tone.r + 0.59 * tone.g + 0.11 * tone.b > 0.4 === Theme.bg.hslLightness < 0.5 ? Theme.bg : Theme.ink
     readonly property color dark: Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.1))
     readonly property int inset: free && card === "bare" ? 0 : 12
-    readonly property real fit: free ? (width - 2 * inset) / art.width : 1
+    property real maxFit: 99                       // how far a sidebar may blow it up
+    readonly property real fit: free ? Math.min(maxFit, (width - 2 * inset) / art.width) : 1
     // canvas pixels per drawing pixel (Pen.zoom)
     readonly property real zoom: fit * (host && host.zoom ? host.zoom : 1)
     property int bodyHeight: 200

@@ -71,6 +71,21 @@ var KIT = {
     twin: "Twin", wordFlood: "WordFlood", holdRing: "HoldRing", fax: "Fax"
 };
 
+// Anything goes anywhere: a bar also takes the big widgets, shrunk to its thickness (Widgets/KitPiece),
+// and the sidebar and the desktop also take the bar ones (Kit/BarPiece). Where both have a widget of
+// one name (ticker, target, media, weather, notifications), each place uses its own.
+var ALL_WIDGETS = Object.assign({}, KIT, WIDGETS), ALL_KIT = Object.assign({}, WIDGETS, KIT);
+// the add menus: [title, ids]
+var KIT_GROUPS = (function () {
+    var ids = Object.keys(KIT), game = ids.indexOf("vitals"), film = ids.indexOf("defrag");
+    return [["Field kit", ids.slice(0, game)], ["From the game", ids.slice(game, film)], ["From the intro", ids.slice(film)]];
+})();
+function addGroups(place) {
+    var bar = ["Bar widgets", Object.keys(WIDGETS)];
+    return place === "bar" ? [bar].concat(KIT_GROUPS.map(function (g) { return [g[0], g[1].filter(function (i) { return !WIDGETS[i]; })]; }))
+                           : KIT_GROUPS.concat([[bar[0], bar[1].filter(function (i) { return !KIT[i]; })]]);
+}
+
 function edge(style, size, slots) {
     var e = { style: style, size: size, margin: 0, opacity: 1, autohide: "off", look: "plain", plates: "auto", turn: "upright", start: [], center: [], end: [] };
     for (var k in (slots || {})) e[k] = slots[k];
@@ -192,9 +207,11 @@ function stepLook(w, dir) {
 var TONES = ["main", "accent", "ink", "alarm"];
 var TILTS = [-15, -10, -6, -3, 3, 6, 10, 15];
 function widgetOptions(w, place) {
-    var out = [];
-    if (place === "bar") return [{ key: "look", values: widgetLooks(w) }, { key: "plates", values: PLATES.slice(1) }, { key: "turn", values: TURNS }];
+    var out = [], id = widgetId(w), sits = [{ key: "plates", values: PLATES.slice(1) }, { key: "turn", values: TURNS }];
+    if (place === "bar" && WIDGETS[id]) return [{ key: "look", values: widgetLooks(w) }].concat(sits);
+    if (place !== "bar" && !KIT[id]) out.push({ key: "look", values: widgetLooks(w) });
     if (KIT_STYLES[widgetId(w)]) out.push({ key: "style", values: KIT_STYLES[widgetId(w)] });
+    if (place === "bar") return out.concat([{ key: "tone", values: TONES }], sits);
     out.push({ key: "tone", values: TONES }, { key: "card", values: CARD_LOOKS }, { key: "tilt", values: TILTS });
     if (place === "desktop") out.push({ key: "layer", values: ["windows"] });
     return out;
@@ -234,7 +251,7 @@ function short(v) { return String(v).slice(0, 32); }
 
 // A widget is "name" or { id: "name", ...plain options }. Options are text/number/bool only.
 function widget(w, where, warn, catalog) {
-    catalog = catalog || WIDGETS;
+    catalog = catalog || ALL_WIDGETS;
     var id = typeof w === "string" ? w : (isObj(w) ? w.id : undefined);
     if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(catalog, id)) { warn(where + ": unknown widget '" + short(id) + "'"); return null; }
     if (typeof w === "string") return w;
@@ -276,7 +293,7 @@ function sidebarPatch(raw, warn) {
     if (raw.side !== undefined) { if (raw.side === "left" || raw.side === "right") s.side = raw.side; else warn("sidebar.side must be left or right"); }
     if (raw.mode !== undefined) { if (SIDEBAR_MODES.indexOf(raw.mode) >= 0) s.mode = raw.mode; else warn("sidebar.mode must be one of " + SIDEBAR_MODES.join(", ")); }
     if (raw.width !== undefined) { if (num(raw.width, 200, 900)) s.width = Math.round(raw.width); else warn("sidebar.width must be 200-900"); }
-    if (raw.widgets !== undefined) { var l = widgetList(raw.widgets, "sidebar.widgets", warn, 12, KIT); if (l) s.widgets = l; }
+    if (raw.widgets !== undefined) { var l = widgetList(raw.widgets, "sidebar.widgets", warn, 24, ALL_KIT); if (l) s.widgets = l; }
     if (raw.look !== undefined) { if (SIDEBAR_LOOKS.indexOf(raw.look) >= 0) s.look = raw.look; else warn("sidebar.look must be one of " + SIDEBAR_LOOKS.join(", ")); }
     if (raw.card !== undefined) { if (CARD_LOOKS.indexOf(raw.card) >= 0) s.card = raw.card; else warn("sidebar.card must be one of " + CARD_LOOKS.join(", ")); }
     return s;
@@ -310,7 +327,7 @@ function profilePatch(raw, where, warn) {
     if (raw.sidebar !== undefined) p.sidebar = sidebarPatch(raw.sidebar, function (m) { warn(where + "." + m); });
     if (raw.dock !== undefined) p.dock = dockPatch(raw.dock, function (m) { warn(where + "." + m); });
     // desktop layer: [{ id, x, y, size, ...options }], x/y as a share of the screen (0-1)
-    if (raw.desktop !== undefined) { var d = widgetList(raw.desktop, where + ".desktop", warn, 16, KIT); if (d) p.desktop = d; }
+    if (raw.desktop !== undefined) { var d = widgetList(raw.desktop, where + ".desktop", warn, 32, ALL_KIT); if (d) p.desktop = d; }
     return p;
 }
 
@@ -396,6 +413,6 @@ function bottomPatch(mode) {
     return mode === "overview" ? { style: "none" } : { style: "bar", size: 22, autohide: mode === "autohide" ? "hover" : "off" };
 }
 function widgetId(w) { return typeof w === "string" ? w : w.id; }
-function widgetFile(w) { return WIDGETS[widgetId(w)] || ""; }
-function kitFile(w) { return KIT[widgetId(w)] || ""; }
+function widgetFile(w) { var id = widgetId(w); return WIDGETS[id] || (KIT[id] ? "KitPiece" : ""); }
+function kitFile(w) { var id = widgetId(w); return KIT[id] || (WIDGETS[id] ? "BarPiece" : ""); }
 function clamp(v, lo, hi, d) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }

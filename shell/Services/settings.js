@@ -451,4 +451,4 @@ var KIT_WIDGETS = {
     twin: "The weather in two languages. Needs weather on.", wordFlood: "The song title as a wall of tilted type. Click plays or pauses.",
     holdRing: "Hold it until the ring closes to power off, or suspend, reboot, log out or lock.", fax: "Your last screenshot, dithered. Click opens it."
 };
-function widgetAbout(id, kit) { return (kit ? KIT_WIDGETS : BAR_WIDGETS)[id] || ""; }
+function widgetAbout(id, kit) { return (kit ? KIT_WIDGETS : BAR_WIDGETS)[id] || KIT_WIDGETS[id] || BAR_WIDGETS[id] || ""; }

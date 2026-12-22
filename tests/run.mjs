@@ -699,7 +699,7 @@ test("bad layout values fall back with warnings", () => {
     const r = config.parse(JSON.stringify({ layout: { preset: "nope", monitors: { "*": {
         edges: { top: { style: "wavy", size: 9999, start: ["clock", "rm -rf", { id: "label", text: "HI", evil: { x: 1 } }] } },
         sidebar: { mode: "pinned", widgets: ["media", "weather2"] }, dock: { pinned: ["firefox", 5] },
-        desktop: [{ id: "orbitClock", x: 0.1, y: 0.2 }, "clock"] } } },
+        desktop: [{ id: "orbitClock", x: 0.1, y: 0.2 }, "rm -rf"] } } },
         timings: { speed: 10, fast: 50, boot: "maybe" }, screens: { notifications: { corner: "middle", max: 3 }, hud: false } }));
     const t = r.config.layout.monitors["*"].edges.top;
     assert.equal(r.config.layout.preset, "instrument");
@@ -1016,13 +1016,24 @@ test("side edges: every look loads, widgets lie down by edge, by widget or by na
     assert.deepEqual([lies("upright", "clock"), lies("sideways", "clock"), lies("sideways", { id: "clock", turn: "upright" }), lies("upright", { id: "clock", turn: "sideways" }), lies("upright", "heading")],
         [false, true, false, true, true]);
 });
+test("any widget goes anywhere, each place keeping its own of a shared name", () => {
+    const warns = [], ids = [...new Set([...Object.keys(layout.WIDGETS), ...Object.keys(layout.KIT)])];
+    for (const id of ids) {
+        const l = layout.validateLayout({ monitors: { "*": { edges: { top: { start: [id] } }, sidebar: { widgets: [id] }, desktop: [id] } } }, w => warns.push(w));
+        assert.equal(l.monitors["*"].edges.top.start[0], id);
+        assert.ok(layout.widgetFile(id) && layout.kitFile(id));
+    }
+    assert.equal(warns.length, 0);
+    assert.deepEqual([layout.widgetFile("media"), layout.kitFile("media"), layout.widgetFile("vault"), layout.kitFile("tray")], ["Media", "MediaCard", "KitPiece", "BarPiece"]);
+    for (const place of ["bar", "kit"]) assert.deepEqual(layout.addGroups(place).flatMap(g => g[1]).sort(), ids.slice().sort());
+});
 test("a widget's options set and clear", () => {
     assert.deepEqual(layout.setOption("clock", "plates", "cell"), { id: "clock", plates: "cell" });
     assert.equal(layout.setOption({ id: "clock", plates: "cell" }, "plates", undefined), "clock");
-    for (const [w, place] of [["clock", "bar"], ["spectrum", "side"], ["spectrum", "desktop"]]) for (const o of layout.widgetOptions(w, place)) {
+    for (const [w, place] of [["clock", "bar"], ["spectrum", "side"], ["spectrum", "desktop"], ["holdRing", "bar"], ["clock", "desktop"]]) for (const o of layout.widgetOptions(w, place)) {
         assert.ok(sets.optionLabel(o.key) && sets.optionValue(o.key, undefined, w), o.key);
         const warns = [];
-        o.values.forEach(v => { layout.widget(layout.setOption(w, o.key, v), "t", m => warns.push(m), place === "bar" ? layout.WIDGETS : layout.KIT); });
+        o.values.forEach(v => { layout.widget(layout.setOption(w, o.key, v), "t", m => warns.push(m), place === "bar" ? layout.ALL_WIDGETS : layout.ALL_KIT); });
         assert.equal(warns.length, 0);
     }
 });
