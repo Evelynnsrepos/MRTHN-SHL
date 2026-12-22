@@ -5,6 +5,7 @@ import Quickshell.Widgets
 import qs.Theme
 import qs.Services
 import qs.Components
+import "../Services/palette.js" as PaletteJs
 
 // The dock: pinned apps (desktop-file ids from the config), then running apps that aren't pinned, then
 // the launcher button. A bar under an icon = it has windows. Click: focus its window (again: the next
@@ -25,7 +26,11 @@ Scope {
     readonly property int tierH: look === "console" ? 16 : 0
     readonly property int body: cellThick + tierH            // the drawn dock, also the space it reserves
     readonly property int room: hover === "none" ? 0 : Math.round(icon * 0.35)   // grown/lifted icons reach in here
-    readonly property int thick: body + room
+    // the other shapes (DockShape.qml) are for the top and bottom edges; a side dock is always a row
+    readonly property string shape: vertical ? "row" : spec.shape || "row"
+    readonly property bool shaped: shape !== "row"
+    readonly property int thick: shaped ? Math.ceil(Math.max(win.shapeH, sideThick)) + room : body + room
+    readonly property int sideThick: (spec.start || []).length + (spec.end || []).length ? cellThick : 0
     property bool revealed: false
     readonly property bool shown: spec.mode === "always" || revealed
 
@@ -85,17 +90,20 @@ Scope {
             left: root.edge === "left" || (!root.vertical && root.spec.align === "start")
             right: root.edge === "right" || (!root.vertical && root.spec.align === "end")
         }
-        margins { top: 10; bottom: 10; left: 10; right: 10 }
-        implicitWidth: root.vertical ? (root.shown ? root.thick : 2) : list.implicitWidth + root.pad * 2 + 8
+        margins { top: root.shape === "orbit" && root.edge === "top" ? 0 : 10; bottom: root.shape === "orbit" && root.edge === "bottom" ? 0 : 10; left: 10; right: 10 }
+        implicitWidth: root.shaped ? shapeRow.implicitWidth + 24 : root.vertical ? (root.shown ? root.thick : 2) : list.implicitWidth + root.pad * 2 + 8
         implicitHeight: root.vertical ? list.implicitHeight + root.pad * 2 + 8 : (root.shown ? root.thick : 2)
-        exclusionMode: root.spec.mode === "always" ? ExclusionMode.Auto : ExclusionMode.Normal
-        exclusiveZone: root.spec.mode === "always" ? root.body : 0
+        exclusionMode: root.spec.mode === "always" && !root.shaped ? ExclusionMode.Auto : ExclusionMode.Normal
+        exclusiveZone: root.spec.mode !== "always" ? 0 : root.shaped ? Math.round(Math.max(win.shapeBase, root.sideThick)) : root.body
+        readonly property real shapeH: shapeL.item ? shapeL.item.implicitHeight : 0
+        readonly property real shapeBase: shapeL.item ? shapeL.item.base : 0
         color: "transparent"
         WlrLayershell.namespace: "mrthn-dock"
         WlrLayershell.layer: root.spec.mode === "always" ? WlrLayer.Top : WlrLayer.Overlay
         // the hover room stays click-through; only the drawn dock takes the pointer
-        mask: root.shown && root.room > 0 ? bodyRegion : null
+        mask: !root.shown ? null : root.shaped ? shapeRegion : root.room > 0 ? bodyRegion : null
         Region { id: bodyRegion; item: bodyBox }
+        Region { id: shapeRegion; regions: shapeL.item ? shapeL.item.hits : []; Region { item: startBox } Region { item: endBox } }
 
         HoverHandler {
             enabled: root.spec.mode === "autohide"
@@ -104,13 +112,35 @@ Scope {
         Timer { id: hide; interval: Config.timings.autohide; onTriggered: if (win.holds) restart(); else root.revealed = false }
 
         // the drawn dock: flush with the screen edge, the hover room on the side facing the screen
+        // the shapes: the bar's look behind them (plain = nothing), bar widgets on both sides
+        Row {
+            id: shapeRow
+            z: 1
+            visible: root.shown && root.shaped
+            x: 12; spacing: 16
+            y: root.edge === "top" ? 0 : parent.height - height
+            Row {
+                id: startBox
+                spacing: 12
+                anchors.bottom: root.edge === "top" ? undefined : parent.bottom
+                Repeater { model: root.shaped ? root.spec.start || [] : []; Item { required property var modelData; width: sw.width; height: root.cellThick; WidgetHost { id: sw; spec: modelData; edge: win; anchors.verticalCenter: parent.verticalCenter } } }
+            }
+            Loader { id: shapeL; active: root.shaped; anchors.bottom: root.edge === "top" ? undefined : parent.bottom; sourceComponent: DockShape { dock: root } }
+            Row {
+                id: endBox
+                spacing: 12
+                anchors.bottom: root.edge === "top" ? undefined : parent.bottom
+                Repeater { model: root.shaped ? root.spec.end || [] : []; Item { required property var modelData; width: ew.width; height: root.cellThick; WidgetHost { id: ew; spec: modelData; edge: win; anchors.verticalCenter: parent.verticalCenter } } }
+            }
+        }
         Item {
             id: bodyBox
-            visible: root.shown
+            // a shape stands free unless the dock was given a look
+            visible: root.shown && !(root.shaped && root.look === "plain")
             x: root.edge === "left" || !root.vertical ? 0 : root.room
-            y: root.edge === "top" || root.vertical ? 0 : root.room
+            y: root.edge === "top" || root.vertical ? 0 : parent.height - height
             width: root.vertical ? root.body : parent.width
-            height: root.vertical ? parent.height : root.body
+            height: root.vertical ? parent.height : root.shaped ? Math.max(win.shapeBase, root.cellThick) + root.tierH : root.body
 
             // inner side: the one facing the screen; rule(t) is a strip t thick along it
             function rule(t) {
@@ -179,7 +209,7 @@ Scope {
 
         Grid {
             id: list
-            visible: root.shown
+            visible: root.shown && !root.shaped
             // centred in the drawn dock, clear of the console strip
             x: root.vertical ? bodyBox.x + (root.edge === "left" ? root.tierH : 0) + (root.cellThick - width) / 2 : (parent.width - width) / 2
             y: root.vertical ? (parent.height - height) / 2 : bodyBox.y + (root.edge === "top" ? root.tierH : 0) + (root.cellThick - height) / 2
@@ -190,18 +220,19 @@ Scope {
             verticalItemAlignment: Grid.AlignVCenter
 
             Repeater {
-                model: root.spec.start || []
+                model: root.shaped ? [] : root.spec.start || []
                 WidgetHost { required property var modelData; spec: modelData; edge: win }
             }
             Rectangle { visible: (root.spec.start || []).length > 0; width: root.vertical ? root.icon : 1; height: root.vertical ? 1 : root.icon; color: Qt.alpha(Theme.main, 0.4) }
             Repeater {
-                model: root.items
+                model: root.shaped ? [] : root.items
                 Item {
                     id: cell
                     required property var modelData
                     readonly property bool focused: modelData.wins.some(w => w.isFocused)
                     readonly property int open: modelData.wins.length
-                    readonly property color edgeColor: focused ? Theme.main : Qt.alpha(Theme.ink, 0.25)
+                    readonly property color tone: root.spec.tone === "app" ? PaletteJs.appTone(modelData.entry.id, Theme.main) : root.spec.tone === "accent" ? Theme.accent : root.spec.tone === "grey" ? Qt.alpha(Theme.ink, 0.7) : Theme.main
+                    readonly property color edgeColor: focused || root.spec.tone === "app" ? tone : Qt.alpha(Theme.ink, 0.25)
                     width: root.icon + 4; height: root.icon + 4
                     z: ma.containsMouse ? 2 : 0
                     // hover: grow from the screen edge, or lift off it
@@ -241,7 +272,7 @@ Scope {
                     Rectangle {     // plate: solid, one corner cut
                         anchors.fill: parent
                         visible: root.cellLook === "plate"
-                        color: cell.focused ? Theme.main : Qt.alpha(Theme.ink, 0.12)
+                        color: cell.focused ? cell.tone : Qt.alpha(Theme.ink, 0.12)
                         clip: true
                         Rectangle { width: 14; height: 14; rotation: 45; x: -7; y: -7; color: Theme.bg }
                     }
@@ -298,7 +329,7 @@ Scope {
             }
             Rectangle { visible: (root.spec.end || []).length > 0; width: root.vertical ? root.icon : 1; height: root.vertical ? 1 : root.icon; color: Qt.alpha(Theme.main, 0.4) }
             Repeater {
-                model: root.spec.end || []
+                model: root.shaped ? [] : root.spec.end || []
                 WidgetHost { required property var modelData; spec: modelData; edge: win }
             }
         }

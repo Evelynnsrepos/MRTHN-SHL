@@ -1011,6 +1011,20 @@ test("a widget's options set and clear", () => {
         assert.equal(warns.length, 0);
     }
 });
+const dock = load("dock.js");
+test("dock shapes: a cell per app, inside the dock, for any count", () => {
+    for (const s of layout.DOCK_SHAPES.filter(s => s !== "row" && s !== "names")) for (let n = 0; n <= 14; n++) for (const hover of [-1, 0]) {
+        const p = dock.place(s, n, 48, Math.min(2, n - 1), hover, 1, []);
+        assert.equal(p.cells.length, n, s + n);
+        for (const c of p.cells) if (!c.off) {
+            assert.ok([c.x, c.y, c.w, c.h].every(Number.isFinite) && c.x >= -1 && c.x + c.w <= p.w + 1 && c.y >= -1 && (s === "orbit" || c.y + c.h <= p.h + 1), s + " " + n + JSON.stringify(c));
+        }
+        assert.ok(p.base <= p.h || !n, s);
+    }
+    // loot cells never overlap
+    for (let n = 1; n <= 14; n++) { const c = dock.place("loot", n, 48, -1, -1, 0, []).cells;
+        c.forEach((a, i) => c.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "loot " + n))); }
+});
 const todo = load("todo.js"), head = load("heading.js");
 test("to-do file round trip", () => {
     const l = todo.parse("one\nx two\n\n  \nthree\u0007 x\n");
