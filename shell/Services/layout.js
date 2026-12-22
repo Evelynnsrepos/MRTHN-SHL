@@ -175,14 +175,16 @@ function timingDefaults() {
 function screenDefaults() {
     return { notifications: { corner: "topRight", max: 5 }, osd: { position: "bottom" }, hud: true, breaking: true,
              monitor: "focused", targets: true, veil: true, rail: true,
-             wsLabels: "name", frame: "none", outline: "brackets", wsLook: "band" };
+             wsLabels: "name", frame: "none", outline: "brackets", wsLook: "band", toast: "message", meter: "disc" };
 }
 
 // Settings that pick one of a fixed list (first entry = default)
 var SCREEN_CHOICES = {
     wsLabels: ["name", "number", "chinese", "japanese", "marathon"],
     frame: ["none", "corners", "ticks", "outline", "crosshair", "letterbox", "ruler", "lattice", "chassis"],
-    outline: ["brackets", "reticle", "cable", "stepped", "ledger"],   // the focused-window marker
+    outline: ["brackets", "reticle", "cable", "stepped", "ledger", "titlecard", "spill", "pixel", "crossed"],   // the focused-window marker
+    toast: ["message", "loot", "briefing", "stub", "headline"],      // how a pop-up message is drawn
+    meter: ["disc", "ammo", "checker", "ring", "crop"],              // the volume and brightness pop-up
     wsLook: ["band", "trajectory", "ring", "wall", "stack", "tabs", "shingle"]          // top-bar workspaces + the switch flash
 };
 
@@ -296,9 +298,9 @@ function sidebarPatch(raw, warn) {
     if (raw.width !== undefined) { if (num(raw.width, 200, 900)) s.width = Math.round(raw.width); else warn("sidebar.width must be 200-900"); }
     if (raw.widgets !== undefined) { var l = widgetList(raw.widgets, "sidebar.widgets", warn, 24, ALL_KIT); if (l) s.widgets = l; }
     if (raw.look !== undefined) { if (SIDEBAR_LOOKS.indexOf(raw.look) >= 0) s.look = raw.look; else warn("sidebar.look must be one of " + SIDEBAR_LOOKS.join(", ")); }
+    if (raw.arrange !== undefined) { if (SIDEBAR_ARRANGE.indexOf(raw.arrange) >= 0) s.arrange = raw.arrange; else warn("sidebar.arrange must be one of " + SIDEBAR_ARRANGE.join(", ")); }
     if (raw.card !== undefined) { if (CARD_LOOKS.indexOf(raw.card) >= 0) s.card = raw.card; else warn("sidebar.card must be one of " + CARD_LOOKS.join(", ")); }
     return s;
-    if (raw.arrange !== undefined) { if (SIDEBAR_ARRANGE.indexOf(raw.arrange) >= 0) s.arrange = raw.arrange; else warn("sidebar.arrange must be one of " + SIDEBAR_ARRANGE.join(", ")); }
 }
 function dockPatch(raw, warn) {
     var d = {};

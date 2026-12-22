@@ -7,6 +7,7 @@ import qs.Components
 import qs.Effects
 import QtQuick.Shapes
 import "../Services/niri.js" as NiriJs
+import "../Services/kit.js" as KitJs
 
 // The shell marks your windows instead of framing the screen: registration brackets and a label
 // tag on the focused window, a halftone veil over the other windows on screen, and an alarm tag on
@@ -14,7 +15,8 @@ import "../Services/niri.js" as NiriJs
 // brackets (corner brackets), reticle (dashed target frame, crosshair, a leader to the plate), cable
 // (a wire bundle from the top bar to the plate, a dotted path to the next window), stepped (pixel-
 // stepped corners, slanted tab, dither under it) or ledger (rule bank down the left edge, the app's
-// name sideways in outline). Click-through, on the top layer (under fullscreen
+// name sideways in outline), titlecard (the name big, half outside), spill (a colored plate slips out
+// from behind the window), pixel (blocks crumbling off its side) or crossed (rules run past its corners). Click-through, on the top layer (under fullscreen
 // windows and the shell's own panels). niri only: positions come from its IPC (25.08+).
 //
 // niri reports where tiles come to rest, not where they are mid-animation, so the brackets glide
@@ -101,6 +103,31 @@ PanelWindow {
             color: Theme.alarm
             opacity: root.settled ? 1 : 0
             MText { id: alarmTxt; anchors.centerIn: parent; text: "■ ALERT"; font.family: Theme.micro; font.pixelSize: 10; color: Theme.bg }
+        }
+    }
+
+    // spill's plate: under every window, so only what sticks out shows
+    PanelWindow {
+        screen: root.frame.screen
+        visible: root.visible && target.visible && target.look === "spill"
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        mask: Region {}
+        WlrLayershell.namespace: "mrthn-spill"
+        WlrLayershell.layer: WlrLayer.Bottom
+        Rectangle { x: target.x - 14; y: target.y - 14; width: target.width + 8; height: target.height + 8; rotation: -2; antialiasing: true; color: Theme.main }
+    }
+
+    // briefing pop-ups: a line from the window to its card
+    Repeater {
+        model: Config.screens.toast === "briefing" && root.frame.output === Compositor.focusedOutput ? root.alerted.slice(0, 1) : []
+        Leader {
+            required property var modelData
+            readonly property string corner: Config.screens.notifications.corner
+            x1: Math.max(20, Math.min(root.width - 20, modelData.layout.x + modelData.layout.w * 0.6)); y1: Math.max(40, Math.min(root.height - 40, modelData.layout.y + modelData.layout.h * 0.4))
+            x2: corner.endsWith("Left") ? 440 : root.width - 440; y2: corner.startsWith("top") ? root.reserved("top") + 40 : root.height - root.reserved("bottom") - 40
+            color: Qt.hsla((Theme.main.hslHue + 0.42) % 1, 0.9, 0.6, 1)
         }
     }
 
@@ -258,9 +285,57 @@ PanelWindow {
             style: Text.Outline; styleColor: Theme.main
         }
 
+        // ── titlecard: corner squares and the app's name, half outside the window ──
+        Repeater {
+            model: target.look === "titlecard" ? 4 : 0
+            Rectangle { required property int index; width: 11; height: 11; color: Theme.main; x: index % 2 ? target.width - 8 + target.squeeze : -3 - target.squeeze; y: index > 1 ? target.height - 8 + target.squeeze : -3 - target.squeeze }
+        }
+        Word {
+            visible: target.look === "titlecard"
+            x: 2; y: Math.max(-height * 0.55, root.reserved("top") - target.y - 14)
+            raw: root.focusedAny ? root.short(root.focusedAny.appId) : ""; maxLength: 20
+            font.pixelSize: 58; font.letterSpacing: -2; color: Theme.main; style: Text.Outline; styleColor: Theme.bg
+        }
+        // ── spill: the plate itself is behind the window (below); this is its label ──
+        Rectangle {
+            visible: target.look === "spill"
+            x: -4; y: target.height - 26; width: spillT.implicitWidth + 20; height: 32; rotation: -2; color: Theme.bg
+            Word { id: spillT; anchors.centerIn: parent; raw: root.focusedAny ? root.short(root.focusedAny.appId) + (root.focusedAny.title ? " / " + root.focusedAny.title : "") : ""; maxLength: 34; font.pixelSize: 15; color: Theme.main }
+        }
+        // ── pixel: blocks off the right side, off the left when only that is free, else just inside ──
+        Pen {
+            id: crumbs
+            visible: target.look === "pixel"
+            readonly property bool outR: root.free(target.x + target.width, target.x + target.width + 72)
+            readonly property bool outL: !outR && root.free(target.x - 72, target.x)
+            readonly property bool inside: !outR && !outL
+            width: 72; height: Math.max(0, target.height - 2 * target.pad); y: target.pad
+            x: inside ? target.width - target.pad - 36 : outL ? target.pad - 72 : target.width - target.pad
+            deps: [Theme.main, height, outL, inside, visible]
+            pen: g => { g.fillStyle = Theme.main; for (let r = 0; r * 12 < height; r++) for (let c = 0; c < (inside ? 2 : 4); c++) if (KitJs.rnd(r * 4 + c + 5) > (inside ? 0.45 : 0.22) + c * 0.2) g.fillRect(outL || inside ? (inside ? 36 : 72) - (c + 1) * 18 : c * 18, r * 12, 18, Math.min(12, height - r * 12)); }
+        }
+        // ── crossed: the window's edges drawn across the whole screen ──
+        Repeater {
+            model: target.look === "crossed" ? 4 : 0
+            Rectangle {
+                required property int index
+                readonly property bool level: index < 2
+                color: Theme.ink
+                x: level ? -target.x : index === 2 ? target.pad - 2 - target.squeeze : target.width - target.pad + target.squeeze
+                y: !level ? -target.y : index === 0 ? target.pad - 2 - target.squeeze : target.height - target.pad + target.squeeze
+                width: level ? root.width : 2; height: level ? 2 : root.height
+            }
+        }
+        Rectangle {
+            visible: target.look === "crossed"
+            x: target.pad; y: Math.max(target.pad - height, root.reserved("top") - target.y); width: crossT.implicitWidth + 16; height: 22; color: Theme.bg
+            Micro { id: crossT; anchors.centerIn: parent; raw: root.focusedAny ? root.short(root.focusedAny.appId) + " · " + Math.round(root.focusedAny.layout.w) + "×" + Math.round(root.focusedAny.layout.h) : ""; maxLength: 50; font.pixelSize: 13; color: Theme.main }
+        }
+
         // name plate on the top edge, kept clear of the top bar; fullscreen windows cover it (top layer)
         Row {
             id: tag
+            visible: ["titlecard", "spill", "crossed"].indexOf(target.look) < 0
             x: target.look === "reticle" ? (room ? target.width + 60 : target.width - width - 56) : target.look === "stepped" ? target.pad + 34 : target.look === "ledger" ? target.pad + 10 : target.pad + 30
             y: target.look === "reticle" ? (room ? Math.max(-height - 10, root.reserved("top") - target.y + 4) : target.pad + 22)
              : target.look === "ledger" || target.look === "cable" ? target.pad + 10

@@ -260,6 +260,7 @@ PanelWindow {
         { hid: "screens.rail", group: "Overview", label: "Readings in overview", kind: "bool", get: () => Config.screens.rail, set: v => screenSet(["rail"], v) }
     ]
     readonly property var alertRows: [
+        { hid: "screens.toast", group: "Popups", label: "Popup look", kind: "choice", choices: Config.screenChoices.toast, get: () => Config.screens.toast, set: v => screenSet(["toast"], v) },
         { hid: "screens.corner", group: "Popups", label: "Popup corner", kind: "choice", choices: ["topLeft", "topRight", "bottomLeft", "bottomRight"], get: () => Config.screens.notifications.corner, set: v => screenSet(["notifications", "corner"], v) },
         { hid: "screens.max", group: "Popups", label: "Max popups", kind: "number", min: 1, max: 10, step: 1, get: () => Config.screens.notifications.max, set: v => screenSet(["notifications", "max"], v) },
         tRow("Popup stays", "notification", 1000, 120000, 500, "Popups"),
@@ -267,6 +268,7 @@ PanelWindow {
         tRow("Critical band runs", "breaking", 500, 20000, 100, "Critical")
     ].concat(fRows("gameMode"), fRows("notifs"))
     readonly property var meterRows: [
+        { hid: "screens.meter", group: "Meter", label: "Meter look", kind: "choice", choices: Config.screenChoices.meter, get: () => Config.screens.meter, set: v => screenSet(["meter"], v) },
         { hid: "screens.osd", group: "Meter", label: "Volume meter", kind: "choice", choices: ["top", "bottom", "off"], get: () => Config.screens.osd.position, set: v => screenSet(["osd", "position"], v) },
         tRow("Meter stays", "osd", 300, 20000, 100, "Meter")
     ].concat(fRows("audio"), fRows("brightness"))

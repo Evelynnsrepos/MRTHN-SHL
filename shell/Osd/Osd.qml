@@ -20,12 +20,15 @@ PanelWindow {
     onVisibleChanged: pinnedScreen = visible ? screen : null
     screen: Compositor.panelScreen(pinnedScreen)
     visible: dissolve.progress > 0 && Config.screens.osd.position !== "off"
-    anchors.bottom: Config.screens.osd.position === "bottom"
-    anchors.top: Config.screens.osd.position === "top"
-    margins.bottom: 110
-    margins.top: 110
-    implicitWidth: 340
-    implicitHeight: 150
+    // screens.meter: disc (below) or one of OsdLook's. ammo sits in the right corner, ring on the right edge
+    readonly property string look: Config.screens.meter
+    anchors.bottom: look !== "ring" && Config.screens.osd.position === "bottom"
+    anchors.top: look !== "ring" && Config.screens.osd.position === "top"
+    anchors.right: look === "ring" || look === "ammo"
+    margins.bottom: look === "ammo" ? 60 : 110
+    margins.top: look === "ammo" ? 60 : 110
+    implicitWidth: look === "disc" ? 340 : other.implicitWidth
+    implicitHeight: look === "disc" ? 150 : other.implicitHeight
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     mask: Region {}
@@ -59,9 +62,20 @@ PanelWindow {
             progress: 0
             block: 8
 
+            OsdLook {
+                id: other
+                visible: root.look !== "disc"; look: root.look
+                level: root.kind === "mic" ? 1 : root.level
+                off: root.kind === "mic" ? Audio.micMuted : !root.bright && Audio.muted
+                tone: root.tone
+                icon: root.bright ? "wake" : root.kind === "mic" ? "mic" : Audio.muted ? "mute" : "sound"
+                word: root.bright ? "BRIGHTNESS" : root.kind === "mic" ? "MICROPHONE" : Audio.deviceName
+            }
+
             // a black disc with the ring, the level as a sideways word beside it
             Rectangle {
                 id: disc
+                visible: root.look === "disc"
                 width: 132; height: 132; radius: 66
                 anchors.verticalCenter: parent.verticalCenter
                 x: 40
@@ -75,6 +89,7 @@ PanelWindow {
                 }
             }
             Item {
+                visible: disc.visible
                 anchors { left: parent.left; verticalCenter: disc.verticalCenter }
                 width: 32; height: side.implicitWidth
                 Headline {
@@ -87,6 +102,7 @@ PanelWindow {
                 }
             }
             Column {
+                visible: disc.visible
                 anchors { left: disc.right; leftMargin: 14; right: parent.right; verticalCenter: disc.verticalCenter }
                 spacing: 6
                 MText {

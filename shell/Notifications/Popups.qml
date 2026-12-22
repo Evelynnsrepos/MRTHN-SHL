@@ -38,6 +38,7 @@ PanelWindow {
             Item {
               id: slot
               required property var modelData
+              required property int index
               width: stack.width
               implicitHeight: card.implicitHeight
               clip: true
@@ -52,9 +53,21 @@ PanelWindow {
 
                 Item {
                     anchors.fill: parent
-                    NotificationCard {
-                        id: content
-                        width: parent.width
+                    readonly property bool plain: Config.screens.toast === "message"
+                    Loader { id: content; width: parent.width; sourceComponent: parent.plain ? classic : other }
+                    Component {
+                      id: other
+                      ToastCard {
+                        look: Config.screens.toast; index: slot.index
+                        app: card.e.app; summary: card.e.summary; body: card.e.body; urgency: card.n.urgency
+                        actions: card.n.actions.map(a => ({ text: a.text, invoke: () => a.invoke() }))
+                        onActivated: card.activate()
+                        onCloseRequested: card.leave(() => Notifs.dismiss(card.n))
+                      }
+                    }
+                    Component {
+                      id: classic
+                      NotificationCard {
                         app: card.e.app
                         summary: card.e.summary
                         body: card.e.body
@@ -62,15 +75,17 @@ PanelWindow {
                         image: card.e.image
                         icon: card.e.icon
                         actions: card.n.actions.map(a => ({ text: a.text, invoke: () => a.invoke() }))
-                        onActivated: {
-                            const def = card.n.actions.find(a => a.identifier === "default");
-                            if (def) def.invoke();
-                            card.leave(() => Notifs.dismiss(card.n));
-                        }
+                        onActivated: card.activate()
                         onCloseRequested: card.leave(() => Notifs.dismiss(card.n))
+                      }
                     }
                 }
 
+                function activate() {
+                    const def = card.n.actions.find(a => a.identifier === "default");
+                    if (def) def.invoke();
+                    leave(() => Notifs.dismiss(card.n));
+                }
                 // exit: cut, slide back out to the right, then the slot folds shut and the stack closes up
                 property var after: null
                 function leave(fn) {

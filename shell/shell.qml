@@ -65,6 +65,7 @@ ShellRoot {
     }
 
     Popups { held: dashboardPanel.open }
+    HeadlineWall {}
     History { id: historyPanel; onOpenChanged: if (open) root.solo(historyPanel) }
     Osd {}
     Launcher { id: launcherPanel; onOpenChanged: if (open) root.solo(launcherPanel) }

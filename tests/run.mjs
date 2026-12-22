@@ -729,6 +729,14 @@ test("dock looks mix and match, bad ones fall back", () => {
     assert.deepEqual(d.pinned, layout.PRESETS.instrument.dock.pinned);
     assert.ok(r.warnings.some(w => /dock.marker/.test(w)) && r.warnings.some(w => /rm -rf/.test(w)), r.warnings.join("|"));
 });
+test("new looks load, bad ones fall back", () => {
+    const r = config.parse(JSON.stringify({ screens: { toast: "loot", meter: "ring", outline: "spill" }, layout: { monitors: { "*": { sidebar: { look: "slab", arrange: "pile" } }, "DP-3": { sidebar: { arrange: "heap" } } } } }));
+    assert.deepEqual([r.config.screens.toast, r.config.screens.meter, r.config.screens.outline], ["loot", "ring", "spill"]);
+    assert.equal(layout.profileFor(r.config.layout, "DP-2").sidebar.arrange, "pile");
+    assert.ok(r.warnings.some(w => /sidebar.arrange/.test(w)), r.warnings.join("|"));
+    const bad = config.parse(JSON.stringify({ screens: { toast: "../x", meter: 3 } }));
+    assert.deepEqual([bad.config.screens.toast, bad.config.screens.meter], ["message", "disc"]);
+});
 test("sidebar looks and cards, bad ones fall back", () => {
     const r = config.parse(JSON.stringify({ layout: { monitors: { "*": { sidebar: { look: "ruler", card: "shiny" } } } } }));
     const s = layout.profileFor(r.config.layout, "DP-2").sidebar;
