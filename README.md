@@ -106,13 +106,13 @@ No swayidle needed: lock, screens off and suspend after idle, paused by media an
 <td width="50%" valign="top">
 
 **▍READ ALOUD**<br>
-With [Read4U](https://github.com/Evelynnsrepos/Reed4U) installed, the shell reads highlighted text, the clipboard, or whatever you point at, in a natural voice that runs on your own computer. The **READ** chip: click to read or stop, right click for the clipboard, scroll to switch voice. While it speaks, the chip shows the sentence.
+With [Read4U](https://github.com/Evelynnsrepos/Reed4U) installed, the shell reads highlighted text, the clipboard, or whatever you point at, in a natural voice that runs on your own computer. The **READ** chip: click to read or stop, right click for the clipboard, scroll to switch voice. While it speaks, the chip shows the sentence. Keys can also read faster or slower, skip or repeat a sentence, line up the next text, and read a box you draw on the screen.
 
 </td>
 <td width="50%" valign="top">
 
 **▍ITS OWN VOICE, OR YOURS**<br>
-Settings › Read4U picks between your usual Read4U setup and one just for the shell, sets the voice and whether it runs on the graphics card or the processor, and opens Read4U's own window for cloning your voice.
+Settings › Read4U picks between your usual Read4U setup and one just for the shell, sets the voice for each language, how fast it reads, its quality, where it runs, the caption strip and a sleep timer, and opens Read4U's own window for cloning your voice.
 
 </td>
 </tr>
@@ -331,7 +331,7 @@ Volume keys are left free (most configs already bind them). Binds in the fragmen
 
 `mrthn-shl [run | preview | lab | perf-test | ipc <function> [args]]`
 
-`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `read4u sel|clip|look|stop|pause|resume`, `status`.
+`ipc` functions: `lab`, `launcher`, `overview`, `dashboard`, `screenshot`, `clipboard`, `keybinds`, `settings`, `power`, `lock`, `notifications toggle|open|close|clear|dnd`, `volume up|down|mute|mic`, `perf start|stop`, `perfReport`, `sidebar focused|all`, `desktop edit|done`, `layout instrument|frame|bar|dock|sidebar|vertical|none`, `channel RED|LIME|UPLINK|SIGNAL|VOX|NEURO`, `colors channel|wallpaper`, `wallpaper <path>`, `intensity full|calm|off`, `mixer`, `links`, `optics`, `oni`, `ask <question>`, `idle wake|screensoff|status`, `night off|on|schedule|toggle`, `brightness up|down <output|all|"">`, `record`, `replay`, `read4u <command>` (`sel`, `clip`, `look`, `box`, `stop`, `pause`, `resume`, `next`, `back`, `caption`, `"add sel"`, `"queue next"`, `"queue clear"`, `"speed +"`, `"speed 1.5"`, `"sleep 30"`), `status`.
 
 There is intentionally no IPC function that runs arbitrary commands.
 
@@ -432,7 +432,7 @@ Rest the pointer on a visualizer (bar, dock, sidebar or desktop) and it opens in
 
 Players don't share what is up next, so `media.spotifyQueue` (off by default) gets it from a small [Spicetify](https://spicetify.app) extension over a connection that stays on this computer (127.0.0.1:8975, Spotify's page only). Copy `spotify/mrthn-queue.js` from the shell's folder into Spicetify's `Extensions` folder, then `spicetify config extensions mrthn-queue.js && spicetify apply`.
 
-`read4u.mode` picks the setup [Read4U](https://github.com/Evelynnsrepos/Reed4U) reads with when the shell runs it: `shared` (your usual one) or `own` (voices, settings and a daemon just for the shell, in `~/.config/read4u/apps/mrthn-shl/`). The Read4U settings page also picks the voice and where it runs; Read4U keeps those itself. It needs `r4u` on PATH, from a version that has `r4u info`.
+`read4u.mode` picks the setup [Read4U](https://github.com/Evelynnsrepos/Reed4U) reads with when the shell runs it: `shared` (your usual one) or `own` (voices, settings and a daemon just for the shell, in `~/.config/read4u/apps/mrthn-shl/`). Everything else on the Read4U settings page is kept by Read4U itself. It needs `r4u` on PATH, from a version that has `r4u info`; an older one simply shows fewer settings. `media.oneAtATime` leaves reading aloud out: it doesn't pause your music.
 
 `launcher.style` picks the launcher's look: palette (a box in the upper middle, the default), drop (a sheet under the top bar with results as tiles), column (down the left side) or flood (the original full-screen takeover).
 

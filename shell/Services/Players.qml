@@ -23,7 +23,7 @@ Singleton {
     property bool settled: false
     Timer { running: true; interval: 1500; onTriggered: root.settled = true }
     function started(p) {
-        if (!settled) return;
+        if (!settled || MediaJs.isReader(p.dbusName)) return;
         last = p;
         picked = null;
         if (oneAtATime) all.forEach(o => { if (o !== p && o.isPlaying && o.canPause) o.pause(); });

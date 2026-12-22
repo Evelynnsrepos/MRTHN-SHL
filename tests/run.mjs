@@ -890,6 +890,7 @@ test("settings: every row and every feature setting has plain words, none left o
     const qml = readFileSync(new URL("../shell/Settings/SettingsPanel.qml", import.meta.url), "utf8");
     const used = new Set([...qml.matchAll(/hid: "([\w.]*\w)"/g)].map(m => m[1]));
     for (const m of qml.matchAll(/tRow\("[^"]*", "(\w+)"/g)) used.add("timings." + m[1]);
+    for (const l in r4u.LANGS) used.add("read4u.voice." + l);
     for (const sec of feat.SECTIONS) for (const k in feat.SCHEMA[sec]) {
         used.add(sec + "." + k);
         const f = feat.SCHEMA[sec][k];
@@ -956,7 +957,11 @@ test("read4u: which setup a command uses, what info and use print", () => {
     assert.equal(config.validate({ read4u: { mode: "own" } }).config.read4u.mode, "own");
     assert.equal(config.validate({ read4u: { mode: "$(x)" } }).config.read4u.mode, "shared");
     const i = r4u.parseInfo('{"version":"0.1.0","app":"","device":"cpu","voices":[{"label":"me","engine":"voxcpm","clone":true}],"builtin":["kokoro:af_heart"],"profiles":{"en":{"live":"me"}},"running":true}');
-    assert.deepEqual(i, { version: "0.1.0", app: "", device: "cpu", voice: "me", running: true, voices: ["me", "kokoro:af_heart"] });
+    assert.deepEqual(i, { version: "0.1.0", app: "", running: true, values: { voice: "me", device: "cpu" },
+                          menu: { voices: ["me", "kokoro:af_heart"], langs: [], speeds: false, controls: false } });
+    const n = r4u.parseInfo('{"version":"0.1.0","quality":"fast","threads":0,"speed":1.5,"caption":false,"voices":[{"label":"me"}],"builtin":[],"profiles":{"en":{"live":"me"},"de":{"live":"pocket-de"},"ja":{"live":"kokoro:jf_alpha"}},"more":{"ja":{"voices":["kokoro:jf_alpha"],"extra":"ja"}}}');
+    assert.deepEqual(n.values, { voice: "me", device: "auto", quality: "fast", threads: 0, speed: 1.5, caption: false, "voice.de": "pocket-de", "voice.ja": "kokoro:jf_alpha" });
+    assert.deepEqual(n.menu, { voices: ["me"], langs: [{ lang: "de", voices: ["me"], extra: "" }, { lang: "ja", voices: ["me", "kokoro:jf_alpha"], extra: "ja" }], speeds: true, controls: true });
     assert.equal(r4u.parseInfo(""), null);
     assert.equal(r4u.parseInfo('{"voices":[]}'), null);
     const list = "* kokoro\n  me\n  kokoro:af_bella\n";
@@ -965,6 +970,20 @@ test("read4u: which setup a command uses, what info and use print", () => {
     assert.equal(r4u.nextVoice("  a\n  b\n", 1), "a");       // the current voice is not in the list
     assert.equal(r4u.nextVoice("  a\n  b\n", -1), "b");
     assert.equal(r4u.nextVoice("", 1), "");
+});
+test("read4u: commands the IPC takes, the live view, its media player", () => {
+    assert.deepEqual(r4u.command("sel"), { args: ["sel"], isNew: false });
+    assert.deepEqual(r4u.command(" speed  1.5 "), { args: ["speed", "1.5"], isNew: true });
+    // anything r4u doesn't know it reads out loud, so nothing else gets through
+    ["", "hello", "sel x", "speed", "speed fast", "sleep 0", "add ~/secret", "queue", "--app x sel"].forEach(c => assert.equal(r4u.command(c), null, c));
+    binds.ACTIONS.filter(a => a.args[0] === "read4u").forEach(a => assert.ok(r4u.command(a.args[1]), a.id));
+    const f = r4u.parseFollow('{"speaking":true,"paused":false,"current":"Hi.","i":0,"n":2,"sleep":12,"queue":["a","b"]}');
+    assert.deepEqual(f, { speaking: true, paused: false, current: "Hi.", error: "", sleep: 12, waiting: 2 });
+    assert.equal(r4u.parseFollow('{"speaking":false,"current":"error: no voice","sleep":null,"queue":[]}').error, "no voice");
+    assert.equal(r4u.parseFollow("Loading"), null);
+    assert.ok(r4u.isPlayer("shared", "org.mpris.MediaPlayer2.read4u") && !r4u.isPlayer("own", "org.mpris.MediaPlayer2.read4u"));
+    assert.ok(r4u.isPlayer("own", "org.mpris.MediaPlayer2.read4u.app_mrthn_shl"));
+    assert.ok(media.isReader("org.mpris.MediaPlayer2.read4u.app_x") && !media.isReader("org.mpris.MediaPlayer2.spotify"));
 });
 
 console.log(`ok ${passed} tests`);

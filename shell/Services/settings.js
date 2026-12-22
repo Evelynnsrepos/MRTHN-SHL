@@ -268,10 +268,23 @@ var HELP = {
     "read4u.voice":         { help: "Who reads when you press a read-aloud key or the READ chip. Scrolling on the chip switches it too." },
     "read4u.device":        { help: "Which part of the computer the voices run on.",
                               about: { auto: "The graphics card when there is one that works, else the processor.", gpu: "The graphics card. Fastest.", cpu: "The processor. Keeps the graphics card free for games." } },
-    "read4u.setup":         { help: "Read4U's own window: clone your voice, and choose the German and audiobook voices. Settings closes when it opens." },
+    "read4u.quality":       { help: "How much time a voice may take to sound better. A change stops what is being read, and the voice loads again.",
+                              about: { auto: "Balanced for the hotkeys, best for audiobooks.", best: "The best sound, however long it takes.", balanced: "Good sound without a long wait.", fast: "Starts soonest and sounds plainer." } },
+    "read4u.threads":       { help: "How many processor threads the voices may use. Fewer leave more for games. A change stops what is being read, and the voice loads again.", zero: "automatic" },
+    "read4u.speed":         { help: "How fast it reads. Changes at once, also in the middle of a sentence. Audiobooks stay at normal speed.", unit: "×" },
+    "read4u.caption":       { help: "A strip on the screen with the sentence being read.",
+                              about: { "true": "Shows while a read-aloud key reads.", "false": "Hidden." } },
+    "read4u.sleep":         { help: "Pauses the reading after a while; resume goes on from there. Works while something is being read." },
+    "read4u.queue":         { help: "Texts waiting to be read after this one. Give 'Read selection next' a key to add some." },
+    "read4u.orca":          { help: "Offers Read4U's voices to Orca, the screen reader for the whole desktop. Log out and in after a change.",
+                              about: { "true": "Pick read4u in Orca's voice settings.", "false": "Orca doesn't see them." } },
+    "read4u.setup":         { help: "Clone your voice, choose the audiobook voices, the text size and font, the reading focus, and what to skip. Settings closes when it opens." },
     "oni.voice":            { help: "How ONI answers.",
                               about: { terse: "Short, clipped answers.", plain: "Ordinary sentences.", verbose: "Long, detailed answers." } }
 };
+
+// one row per other language Read4U reads (read4u.js LANGS)
+["de", "es", "fr", "it", "pt", "hi", "ja", "zh"].forEach(function (l) { HELP["read4u.voice." + l] = { help: "Who reads text in this language. Read4U notices the language by itself." }; });
 
 // Group titles for the features.js pages
 var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",

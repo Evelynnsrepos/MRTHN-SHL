@@ -23,6 +23,9 @@ function source(identity, url) {
 // playerctld mirrors another player: pausing "the others" would pause the one just started
 function isMirror(dbusName) { return /(^|\.)playerctld$/.test(String(dbusName || "")); }
 
+// Read4U is a player while it reads. A sentence read aloud must not stop the music for good.
+function isReader(dbusName) { return /^org\.mpris\.MediaPlayer2\.read4u(\.|$)/.test(String(dbusName || "")); }
+
 // One line from scripts/mrthn-queue: {"next": [{"title", "artist"}]}. null = not a queue.
 function parseQueue(line, max) {
     var o;

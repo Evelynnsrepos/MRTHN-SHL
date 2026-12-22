@@ -111,11 +111,32 @@ PanelWindow {
         { hid: "read4u.status", group: "Read4U", label: "Read4U", kind: "status", get: () => Read4U.state,
           show: v => { const i = Read4U.info; return v === "ok" && i ? [i.version, i.app ? "JUST FOR MRTHN-SHL" : "MY READ4U SETTINGS", i.running ? "RUNNING" : "NOT RUNNING"].join(" · ") : v === "old" ? "UPDATE IT" : v === "missing" ? "NOT INSTALLED" : "ASKING…"; } },
         fRow("read4u", "mode", v => v === "own" ? "JUST FOR MRTHN-SHL" : "MY READ4U SETTINGS")
-    ].concat(Read4U.info ? [
-        { hid: "read4u.voice", group: "Voice", label: "Hotkey voice", kind: "choice", choices: Read4U.info.voices, show: v => v, get: () => Read4U.info ? Read4U.info.voice : "", set: v => Read4U.change(["use", v]) },
-        { hid: "read4u.device", group: "Voice", label: "Runs on", kind: "choice", choices: Read4UJs.DEVICES, get: () => Read4U.info ? Read4U.info.device : "", set: v => Read4U.change(["device", v]) },
-        { hid: "read4u.setup", group: "Voice", label: "Open Read4U voices", kind: "button", act: () => { Read4U.setup(); open = false; } }
-    ] : [])
+    ].concat(Read4U.menu ? read4uSets(JSON.parse(Read4U.menu)) : [])
+    // m: what this Read4U offers (read4u.js parseInfo); an older one has no speed settings or reading controls
+    function read4uSets(m) {
+        // a setting that `r4u COMMAND VALUE` changes and `r4u info` shows
+        const row = (r, args) => Object.assign({ get: () => Read4U.value(r.key) ?? "", set: v => Read4U.change(r.key, v, args(v)) }, r, { key: undefined });
+        const speeds = !m.speeds ? [] : [
+            row({ hid: "read4u.quality", key: "quality", group: "Speed", label: "Quality", kind: "choice", choices: Read4UJs.QUALITIES }, v => ["quality", v]),
+            row({ hid: "read4u.threads", key: "threads", group: "Speed", label: "Processor threads", kind: "number", min: 0, max: 256, step: 1 }, v => ["threads", String(v)])
+        ];
+        const controls = !m.controls ? [] : [
+            row({ hid: "read4u.speed", key: "speed", group: "Reading", label: "Reading speed", kind: "number", min: 0.5, max: 4, step: 0.1 }, v => ["speed", String(v)]),
+            row({ hid: "read4u.caption", key: "caption", group: "Reading", label: "Caption strip", kind: "bool" }, v => ["caption", v ? "on" : "off"]),
+            { hid: "read4u.sleep", group: "Reading", label: "Sleep timer", kind: "choice", choices: Read4UJs.SLEEP, get: () => Read4U.wanted.sleep ?? Read4U.sleep, set: v => Read4U.setSleep(v),
+              show: v => v === "off" ? "OFF" : v === "end" ? "END OF THE CHAPTER" : v + " MIN" },
+            { hid: "read4u.queue", group: "Reading", label: "Queue", kind: "button", button: () => Read4U.waiting ? "EMPTY IT · " + Read4U.waiting + " WAITING" : "NOTHING WAITING", act: () => { if (Read4U.waiting) Read4U.run("queue clear"); } },
+            { hid: "read4u.orca", group: "Screen reader", label: "Voices for Orca", kind: "bool", get: () => (Read4U.wanted.orca ?? Read4U.orca) === "on", set: v => Read4U.setOrca(v) }
+        ];
+        return [
+            row({ hid: "read4u.voice", key: "voice", group: "Voice", label: "Hotkey voice", kind: "choice", choices: m.voices, show: v => v }, v => ["use", v]),
+            row({ hid: "read4u.device", key: "device", group: "Voice", label: "Runs on", kind: "choice", choices: Read4UJs.DEVICES }, v => ["device", v])
+        ].concat(speeds, controls, m.langs.map(l => {
+            const r = { hid: "read4u.voice." + l.lang, key: "voice." + l.lang, group: "Other languages", label: Read4UJs.LANGS[l.lang] };
+            return l.extra ? Object.assign(r, { kind: "status", get: () => "extra", show: () => "ADD " + l.extra + " TO READ4U_EXTRA" })
+                           : row(Object.assign(r, { kind: "choice", choices: l.voices, show: v => v }), v => ["use", v, "--lang", l.lang]);
+        }), [{ hid: "read4u.setup", group: "More", label: "Open Read4U's own window", kind: "button", act: () => { Read4U.setup(); open = false; } }]);
+    }
     readonly property bool read4uPage: pages[page] === "Read4U" && !query
     // asked when the page (or a search, which looks through its rows) opens, then every 5 s while the page
     // shows. Once per opening when it is too old: a Read4U without `info` reads the word "info" out loud.
@@ -706,7 +727,7 @@ PanelWindow {
                                             MText { id: word; raw: root.shown(line.r); maxLength: 80; font.family: Theme.micro; font.pixelSize: 12; color: line.now ? Theme.alarm : Theme.main }
                                         }
                                     }
-                                    Component { id: buttonC; Chip { label: "OPEN"; onClicked: line.r.act() } }
+                                    Component { id: buttonC; Chip { label: line.r.button ? line.r.button() : "OPEN"; onClicked: line.r.act() } }
                                     Component {
                                         id: wallC
                                         Rectangle {
