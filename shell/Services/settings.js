@@ -176,7 +176,7 @@ var HELP = {
                         about: { box: "A framed dark card.", ticks: "See-through with corner ticks.", plate: "Solid, with two corners cut.", bare: "No card at all." } },
     "widget.tilt":    { help: "Leans it to one side, in degrees." },
     "widget.layer":   { help: "Whether it lies under your windows or floats over them.",
-                        about: { windows: "Floats over every window; clicks go through it." } },
+                        about: { windows: "Floats over every window; clicks go through it, except where it has something to click." } },
 
     // ── desktop ──
     "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Click one to move or remove it; + adds one." },

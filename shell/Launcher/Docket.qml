@@ -169,7 +169,7 @@ Item {
     readonly property real ox: root.x0 + root.w - 40 - 132 * root.k * 0.5
     readonly property real oy: root.y0 + 176 + (root.l ? root.l.current : 0) * 76 + 66
     readonly property var facts: !sel ? [] : [
-        sel.kind === "window" ? "WINDOW // " + (sel.genericName || "?") : sel.kind === "emoji" ? "GLYPH" : (sel.genericName || "APPLICATION"),
+        sel.kind === "window" ? "WINDOW // " + (sel.genericName || "?") : sel.kind === "emoji" ? "GLYPH" : sel.kind === "todo" ? "TO DO" : (sel.genericName || "APPLICATION"),
         sel.kind ? "" : win ? "RUNNING // WS " + root.l.wsIdx(win) : "NOT RUNNING",
         sel.comment || ""
     ].filter(t => t)
@@ -211,7 +211,7 @@ Item {
     MText {
         x: root.x0 + 40; y: root.y0 + 30 * 22 + 14
         opacity: root.st(9, 10)
-        text: "= CALC   : GLYPH   > WINDOW   ↑↓ SELECT   ⏎ " + (root.l ? root.l.verb : "") + "   ESC ABORT"
+        text: "= CALC   : GLYPH   > WINDOW   + TASK   ↑↓ SELECT   ⏎ " + (root.l ? root.l.verb : "") + "   ESC ABORT"
         font.family: Theme.micro; color: Theme.main
     }
 }

@@ -30,7 +30,7 @@ WidgetBase {
             visible: root.prefix !== ""
             target: root.prefix ? Qt.formatDateTime(clk.date, root.prefix) : ""
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
-            color: Theme.ink
+            color: root.plate ? Theme.bg : Theme.ink
         }
         Roll { value: Qt.formatDateTime(clk.date, root.secs ? "hh:mm:ss" : "hh:mm"); family: Theme.headline; weight: Font.Black; pixelSize: root.px; color: root.plate ? Theme.bg : root.look === "console" ? Theme.accent : Theme.ink }
     }

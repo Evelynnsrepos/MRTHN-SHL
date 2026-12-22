@@ -11,6 +11,7 @@ function mode(query, opts) {
     if (c === "=") return "calc";
     if (c === ":" && (!opts || opts.emoji)) return "emoji";
     if (c === ">" && (!opts || opts.windows)) return "windows";
+    if (c === "+") return "todo";
     return "apps";
 }
 // emoji matching "party" etc. -> entries shaped like apps, so the same cards show them

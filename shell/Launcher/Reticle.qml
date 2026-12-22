@@ -163,7 +163,7 @@ Item {
     }
     MText {
         x: root.cx - width / 2; y: root.cy + root.r + 60
-        text: "= CALC   : GLYPH   > WINDOW   ⇥ ROTATE   ⏎ " + (root.l ? root.l.verb : "") + "   ESC ABORT"
+        text: "= CALC   : GLYPH   > WINDOW   + TASK   ⇥ ROTATE   ⏎ " + (root.l ? root.l.verb : "") + "   ESC ABORT"
         font.family: Theme.micro; color: Theme.main
     }
 }

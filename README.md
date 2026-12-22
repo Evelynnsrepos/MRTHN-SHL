@@ -75,7 +75,7 @@ Opt-in app theming that updates live whenever the shell's colors change: GTK 3/4
 <td width="50%" valign="top">
 
 **▍AND THE REST OF A SHELL**<br>
-Launcher with a `=` calculator, overview as an orbit map with a radar sweep, notifications with history and do-not-disturb, volume/mic OSD, dashboard (calendar, media, audio outputs, Wi-Fi, Bluetooth, battery, live telemetry), screenshot picker, opt-in clipboard history, polkit prompt, power menu that asks `ASSERT: …?` before it does anything.
+Launcher with a `=` calculator and `+` for a new to-do, overview as an orbit map with a radar sweep, notifications with history and do-not-disturb, volume/mic OSD, dashboard (calendar, media, audio outputs, Wi-Fi, Bluetooth, battery, live telemetry), screenshot picker, opt-in clipboard history, polkit prompt, power menu that asks `ASSERT: …?` before it does anything.
 
 </td>
 </tr>

@@ -879,6 +879,7 @@ test("launcher modes", () => {
     assert.equal(launcher.mode(":party"), "emoji");
     assert.equal(launcher.mode(":party", { emoji: false, windows: true }), "apps");
     assert.equal(launcher.mode(">fire"), "windows");
+    assert.equal(launcher.mode("+ buy milk"), "todo");
     assert.ok(launcher.emoji("party", 6).some(e => e.char === "🎉"));
     assert.equal(launcher.windows([{ id: 4, title: "Steam", appId: "steam" }, { id: 5, title: "Zen", appId: "zen" }], "ste", 6)[0].id, 4);
 });

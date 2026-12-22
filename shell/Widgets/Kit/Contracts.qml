@@ -32,6 +32,6 @@ KitBase {
                 MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Todo.toggle(row.e.i) }
             }
         }
-        Rectangle { visible: !root.list.length; width: 400; height: 36; color: Qt.alpha(Theme.bg, 0.85); Micro { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "ALL DONE"; font.pixelSize: 14; color: root.tone } }
+        Rectangle { visible: !root.list.length; width: 400; height: 36; color: Qt.alpha(Theme.bg, 0.85); Micro { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "ALL DONE · TYPE + IN THE LAUNCHER"; font.pixelSize: 14; color: root.tone } }
     }
 }

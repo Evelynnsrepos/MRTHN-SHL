@@ -16,7 +16,7 @@ import "../Services/launcher.js" as LauncherJs
 //   band     a flood band across the middle with the query over a word wall, results as tiles under it
 //   flood    the original full-screen takeover: the screen floods with color, the desktop shrinks into
 //            a live card, apps orbit a core, results stand as archive cards under a terminal prompt
-// Type to search, "=" for the calculator, ":" emoji, ">" windows. Enter runs, arrows move, Esc or a
+// Type to search, "=" for the calculator, ":" emoji, ">" windows, "+" a new to-do. Enter runs, arrows move, Esc or a
 // click outside closes. All but flood leave the desktop in view.
 PanelWindow {
     id: root
@@ -32,7 +32,8 @@ PanelWindow {
     readonly property string calcResult: calcMode ? (LauncherJs.calc(query.trim().slice(1)) || "") : ""
     readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
     readonly property string term: mode === "apps" ? query : query.trim().slice(1)
-    readonly property var results: calcMode ? [] : mode === "emoji" ? LauncherJs.emoji(term, limit)
+    readonly property var results: calcMode ? [] : mode === "todo" ? (term.trim() ? [{ kind: "todo", id: "todo", name: term.trim(), genericName: "Add to the to-do list", icon: "list-add", keywords: [] }] : [])
+        : mode === "emoji" ? LauncherJs.emoji(term, limit)
         : mode === "windows" ? LauncherJs.windows(Compositor.allWindows, term, limit) : LauncherJs.filter(apps, query, limit)
     readonly property var selected: results[current] || null
 
@@ -62,6 +63,7 @@ PanelWindow {
             const app = selected;
             if (!app) { cut.cut(2); return; }
             if (app.kind === "emoji") Quickshell.execDetached(["wl-copy", "--", app.char]);
+            else if (app.kind === "todo") Todo.add(app.name);
             else if (app.kind === "window") Compositor.focusWindow(app.id);
             else if (app.runInTerminal && app.command.length) {
                 // Terminal apps: the configured terminal, else the first one found. Values arrive as
@@ -184,7 +186,7 @@ PanelWindow {
             Headline { text: "System"; font.pixelSize: 24; color: root.ink }
             ScrambleText {
                 id: status
-                target: root.calcMode ? "ARITHMETIC" : root.mode === "emoji" ? "GLYPHS" : root.mode === "windows" ? "WINDOWS (" + Compositor.allWindows.length + ")" : "APPS (" + root.apps.length + ")"
+                target: root.calcMode ? "ARITHMETIC" : root.mode === "emoji" ? "GLYPHS" : root.mode === "windows" ? "WINDOWS (" + Compositor.allWindows.length + ")" : root.mode === "todo" ? "TO DO (" + Todo.open.length + ")" : "APPS (" + root.apps.length + ")"
                 font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 52
                 font.variableAxes: ({ "wdth": 125 })
                 color: root.hot
@@ -326,7 +328,7 @@ PanelWindow {
                     MText {
                         visible: row.active
                         anchors { right: parent.right; rightMargin: 80; top: parent.top; topMargin: 12 }
-                        text: root.mode === "emoji" ? "ENTER // COPY" : root.mode === "windows" ? "ENTER // FOCUS" : "ENTER // DEPLOY"
+                        text: root.mode === "emoji" ? "ENTER // COPY" : root.mode === "todo" ? "ENTER // ADD" : root.mode === "windows" ? "ENTER // FOCUS" : "ENTER // DEPLOY"
                         font.family: Theme.micro
                         color: Theme.palette.blue
                     }
@@ -359,10 +361,10 @@ PanelWindow {
     readonly property var topEdge: screen ? Config.profileFor(screen.name).edges.top : null
     readonly property int topClear: !topEdge || topEdge.style === "none" ? 0 : topEdge.size + (topEdge.style === "floating" || topEdge.style === "islands" ? topEdge.margin : 0)
     // what the looks print: the mode's word, its kanji twin, and a short line about the pick
-    readonly property string modeWord: calcMode ? "COMPUTE" : mode === "emoji" ? "GLYPHS" : mode === "windows" ? "WINDOWS" : "APPS"
-    readonly property string modeTwin: calcMode ? "計算" : mode === "emoji" ? "記号" : mode === "windows" ? "窓" : "起動"
+    readonly property string modeWord: calcMode ? "COMPUTE" : mode === "emoji" ? "GLYPHS" : mode === "windows" ? "WINDOWS" : mode === "todo" ? "TO DO" : "APPS"
+    readonly property string modeTwin: calcMode ? "計算" : mode === "emoji" ? "記号" : mode === "windows" ? "窓" : mode === "todo" ? "用事" : "起動"
     readonly property int pool: mode === "windows" ? Compositor.allWindows.length : mode === "emoji" ? 0 : apps.length
-    readonly property string verb: calcMode || mode === "emoji" ? "COPY" : mode === "windows" ? "FOCUS" : "DEPLOY"
+    readonly property string verb: calcMode || mode === "emoji" ? "COPY" : mode === "windows" ? "FOCUS" : mode === "todo" ? "ADD" : "DEPLOY"
     function code(i) { return "A-" + String(i + 1).padStart(3, "0"); }
     // a window of this app, for the "running" line
     function windowOf(app) {
