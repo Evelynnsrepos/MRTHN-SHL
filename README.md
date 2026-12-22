@@ -102,6 +102,20 @@ No swayidle needed: lock, screens off and suspend after idle, paused by media an
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**▍READ ALOUD**<br>
+With [Read4U](https://github.com/Evelynnsrepos/Reed4U) installed, the shell reads highlighted text, the clipboard, or whatever you point at, in a natural voice that runs on your own computer. The **READ** chip: click to read or stop, right click for the clipboard, scroll to switch voice. While it speaks, the chip shows the sentence.
+
+</td>
+<td width="50%" valign="top">
+
+**▍ITS OWN VOICE, OR YOURS**<br>
+Settings › Read4U picks between your usual Read4U setup and one just for the shell, sets the voice and whether it runs on the graphics card or the processor, and opens Read4U's own window for cloning your voice.
+
+</td>
+</tr>
 </table>
 
 <details>
@@ -173,6 +187,20 @@ services.gnome.evolution-data-server.enable = true;
 services.gnome.gnome-online-accounts.enable = true;
 environment.systemPackages = [ pkgs.gnome-online-accounts-gtk ];   # the app you sign in with
 ```
+
+**Reading aloud** (optional) needs [Read4U](https://github.com/Evelynnsrepos/Reed4U) 0.1.0 or newer, with `r4u` on PATH:
+
+```nix
+# flake.nix
+inputs.read4u.url = "github:Evelynnsrepos/Reed4U/stable";
+inputs.read4u.inputs.nixpkgs.follows = "nixpkgs";
+```
+
+```nix
+environment.systemPackages = [ inputs.read4u.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+```
+
+Run `r4u info` once in a terminal afterwards: the first run downloads several GB of Python packages, and the settings page waits for it. Other distros: see [Read4U's install guide](https://github.com/Evelynnsrepos/Reed4U#any-other-linux).
 
 ### ◆ Arch Linux
 
@@ -295,7 +323,7 @@ Shell keys live in niri, not in the shell. Open the editor with Mod+F2 (or `mrth
 | Mod+Ctrl+R | record screen | Mod+Ctrl+Shift+R | save replay |
 | Mod+H | hotkey hint (keymap; niri's focus-left stays on Mod+Left) | | |
 
-Night light, keep awake and brightness up/down have actions without default keys; bind them in the editor. Right click opens the matching console on the volume (MIX), Bluetooth (LINKS) and WAKE / NIGHT chips (OPTICS); right click on REC saves the replay.
+Night light, keep awake, brightness up/down and reading aloud (selection, clipboard, hover to read, stop) have actions without default keys; bind them in the editor. Right click opens the matching console on the volume (MIX), Bluetooth (LINKS) and WAKE / NIGHT chips (OPTICS); right click on REC saves the replay.
 
 Volume keys are left free (most configs already bind them). Binds in the fragment override niri binds on the same keys; two shell actions on the same keys show as CONFLICT and nothing is saved until you fix it. Bare letters (or Shift plus a letter) are refused, since they would swallow normal typing; F-keys, Print and media keys may go alone.
 
@@ -371,7 +399,7 @@ Each monitor's layout starts from a preset and changes only what you set:
 - A horizontal edge too narrow for its widgets (a portrait monitor) tucks the ones that don't fit behind a ⋯ chip that opens them in a menu; the strip map never takes more than 45% of its edge.
 - `monitors["*"]` applies to every monitor, a monitor's own entry after it.
 - `edges.top|bottom|left|right`: `style` none | band | bar | floating | islands, `size`, `margin`, `opacity` (0–1), `autohide` off | hover, and `start` / `center` / `end` widget lists.
-- Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, strip (niri strip map, `width`), readout (`items`: cpu,gpu,mem,net,vol,mic), spacer (`size`), divider.
+- Widgets (a name, or `{ "id": name, ...options }`): workspaces, workspaceName, windowTitle, taskbar (`scope` output|workspace, `icons`, `width`), launcher, media (any MPRIS player; click pause, wheel skip), visualizer, clock (`format`, `seconds`), date (`format`), tray, volume, mic (`always`), network, bluetooth, battery, keyboard, cpu, ram (`alarm`), telemetry, netRate, notifications, dnd, dashboard, settings, idleInhibit, clipboard, screenshot, power, codes, counts, label (`text`), marquee (`text`, `width`), rules, target (`source`), events, ticker, read4u (the READ chip), strip (niri strip map, `width`), readout (`items`: cpu,gpu,mem,net,vol,mic), spacer (`size`), divider.
 - `sidebar`: `mode` off | pinned | slide, `side` left | right, `width`, `widgets` (field kit below), `look` plain | plate | wire | ruler | console, `card` box | ticks | plate | bare.
 - `dock`: `mode` off | always | autohide, `edge`, `iconSize`, `pinned` (desktop-file ids like `firefox`), `running`, `launcher`. Its looks mix and match like the bars: `look` (the bar looks plain | plate | wire | slant | ruler | console), `cell` box | ticks | plate | ring | bare, `marker` bar | dot | tick | count, `align` start | center | end, `hover` none | grow | lift, and bar widgets in `start` / `end` slots around the icons.
 - `desktop`: field-kit widgets on the wallpaper, under windows, each with `x`, `y` (share of the screen, 0–1), `size` (scale) and `width`. `mrthn-shl ipc desktop edit` lets you drag them; dropping saves.
@@ -419,6 +447,7 @@ System features each have a section (`idle`, `nightLight`, `brightness`, `gameMo
 | Layouts, field kit, dock, visualizer | ✅ built, tested in the preview |
 | Boot theme | ✅ built, tested in a VM |
 | Idle chain, consoles (MIX, LINKS, OPTICS, ONI), recording, weather, emoji/window search | ✅ built, tested in the preview (audio, Bluetooth, DDC and recording need real hardware) |
+| Read4U: READ chip, settings page, hover to read | ✅ built, tested in the preview with a silent stand-in voice |
 | Lock with a real password, keybinds, app theming, layouts on a real session | ⬜ not yet |
 | Hyprland backend | ⬜ basic only |
 
