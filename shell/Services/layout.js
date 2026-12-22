@@ -15,7 +15,8 @@ var DOCK_SHAPES = ["row", "ability", "loot", "strip", "nodes", "orbit", "shuffle
 var DOCK_TONES = ["auto", "app", "main", "accent", "grey"];
 var DOCK_HOVER = ["none", "grow", "lift"];
 // sidebar looks: the panel (the bar looks without slant) and the cards in it (like the dashboard tiles)
-var SIDEBAR_LOOKS = ["plain", "plate", "wire", "ruler", "console"];
+var SIDEBAR_LOOKS = ["plain", "plate", "wire", "ruler", "console", "slab"];
+var SIDEBAR_ARRANGE = ["column", "pile", "tabs"];
 var CARD_LOOKS = ["box", "ticks", "plate", "bare"];
 var SLOTS = ["start", "center", "end"];
 var PRESET_NAMES = ["instrument", "plate", "wire", "islands", "ruler", "console", "hud", "tabs", "footer", "lean", "notch", "vault", "pixel", "breaking", "shingle", "cable", "stairs", "type", "frame", "bar", "dock", "sidebar", "vertical", "none"];
@@ -94,7 +95,7 @@ function edge(style, size, slots) {
 function none() { return edge("none", 0); }
 function looked(e, look) { e.look = look; return e; }
 var SIDEBAR_OFF = { side: "right", mode: "off", width: 420, widgets: ["media", { id: "spectrum", style: "bars" }, "orbitClock", "lattice", "telemetryArcs", "notifications", "toggles"],
-                    look: "plain", card: "box" };
+                    look: "plain", card: "box", arrange: "column" };
 var DOCK_OFF = { edge: "bottom", mode: "off", iconSize: 48, pinned: ["firefox", "kitty", "org.gnome.Nautilus", "steam", "spotify", "discord"], running: true, launcher: true,
                  shape: "row", tone: "auto", look: "plain", cell: "box", marker: "bar", align: "center", hover: "none", start: [], end: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -297,6 +298,7 @@ function sidebarPatch(raw, warn) {
     if (raw.look !== undefined) { if (SIDEBAR_LOOKS.indexOf(raw.look) >= 0) s.look = raw.look; else warn("sidebar.look must be one of " + SIDEBAR_LOOKS.join(", ")); }
     if (raw.card !== undefined) { if (CARD_LOOKS.indexOf(raw.card) >= 0) s.card = raw.card; else warn("sidebar.card must be one of " + CARD_LOOKS.join(", ")); }
     return s;
+    if (raw.arrange !== undefined) { if (SIDEBAR_ARRANGE.indexOf(raw.arrange) >= 0) s.arrange = raw.arrange; else warn("sidebar.arrange must be one of " + SIDEBAR_ARRANGE.join(", ")); }
 }
 function dockPatch(raw, warn) {
     var d = {};

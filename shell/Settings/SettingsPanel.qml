@@ -211,6 +211,7 @@ PanelWindow {
         { hid: "side.side", group: "Sidebar", label: "Side", kind: "choice", choices: ["left", "right"], get: () => prof.sidebar.side, set: v => secSet("sidebar", "side", v) },
         { hid: "side.width", group: "Sidebar", label: "Width", kind: "number", min: 200, max: 900, step: 10, get: () => prof.sidebar.width, set: v => secSet("sidebar", "width", v) },
         { hid: "side.look", group: "Sidebar // Look", label: "Look", kind: "choice", choices: LayoutJs.SIDEBAR_LOOKS, get: () => prof.sidebar.look, set: v => secSet("sidebar", "look", v) },
+        { hid: "side.arrange", group: "Sidebar // Look", label: "Arranged as", kind: "choice", choices: LayoutJs.SIDEBAR_ARRANGE, get: () => prof.sidebar.arrange || "column", set: v => secSet("sidebar", "arrange", v) },
         { hid: "side.card", group: "Sidebar // Look", label: "Cards", kind: "choice", choices: LayoutJs.CARD_LOOKS, get: () => prof.sidebar.card, set: v => secSet("sidebar", "card", v) },
         { hid: "side.widgets", group: "Sidebar", label: "Widgets", kind: "widgets", kit: true, catalog: LayoutJs.ALL_KIT, get: () => prof.sidebar.widgets, set: v => secSet("sidebar", "widgets", v) }
     ]

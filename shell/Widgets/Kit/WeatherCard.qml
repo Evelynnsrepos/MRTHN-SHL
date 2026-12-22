@@ -35,7 +35,7 @@ KitBase {
         x: temp.implicitWidth + 18; y: 10
         spacing: 4
         MText { raw: root.w ? String(root.w.word).toUpperCase() : ""; maxLength: 40; font.family: Theme.micro; font.pixelSize: 13; color: Theme.main }
-        MText { raw: root.w ? "FEELS " + Math.round(root.w.feels) + Weather.unit + " · WIND " + Math.round(root.w.wind) + " · HUM " + Math.round(root.w.humidity) + "%" : ""; maxLength: 80; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
+        MText { width: temp.parent.width - temp.implicitWidth - 18; wrapMode: Text.Wrap; maximumLineCount: 2; raw: root.w ? "FEELS " + Math.round(root.w.feels) + Weather.unit + " · WIND " + Math.round(root.w.wind) + " · HUM " + Math.round(root.w.humidity) + "%" : ""; maxLength: 80; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
     }
     Rectangle { visible: !!root.w; y: 100; width: parent.width; height: 1; color: Qt.alpha(Theme.main, 0.4) }
     Repeater {

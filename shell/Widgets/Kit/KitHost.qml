@@ -10,6 +10,7 @@ Loader {
     property var edge: null             // the sidebar it sits in
     property bool desktop: false
     property string card: "box"         // sidebar card look: box, ticks, plate, bare
+    property bool plated: false         // on a solid color: free drawings get a card too
     property real cardWidth: 0          // sidebar: the column width; desktop: option width (default 460)
     property real zoom: 1               // how much bigger it is drawn than laid out
     rotation: typeof opts.tilt === "number" ? Math.max(-45, Math.min(45, opts.tilt)) : 0

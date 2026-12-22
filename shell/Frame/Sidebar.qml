@@ -10,7 +10,9 @@ import qs.Widgets.Kit
 // like a bar; "slide" stays hidden until toggled (ipc `sidebar`) or the pointer touches that screen
 // edge, and closes when the pointer leaves; "off" draws nothing.
 // look: plain, plate (solid, heavy rule), wire (no panel, a hairline with squares), ruler (ticks along
-// the inner edge), console (solid, a micro line on top); card: how each widget's card is drawn.
+// the inner edge), console (solid, a micro line on top), slab (flat color, a pull tab with arrows);
+// card: how each widget's card is drawn. arrange: column, pile (cards overlap, the one you touch comes
+// forward), tabs (names down the outer side, one widget at a time).
 Scope {
     id: root
     required property var frame
@@ -20,6 +22,9 @@ Scope {
     readonly property bool right: spec.side !== "left"
     readonly property string look: spec.look || "plain"
     readonly property int tierH: look === "console" ? 18 : 0
+    readonly property string arrange: spec.arrange || "column"
+    property int tab: 0
+    readonly property int tabNow: Math.min(tab, Math.max(0, spec.widgets.length - 1))
     readonly property string which: right ? "right" : "left"
     property int holds: 0               // open media cards: don't slide away under them
     property bool open: false
@@ -50,12 +55,18 @@ Scope {
             width: parent.width; height: parent.height
             x: restX
             Behavior on x { NumberAnimation { duration: Theme.dur(Theme.tSlow); easing.type: Easing.OutCubic } }
-            color: root.look === "wire" ? "transparent" : Qt.alpha(Theme.bg, root.look === "plate" || root.look === "console" ? 1 : root.look === "ruler" ? 0.8 : 0.94)
+            color: root.look === "wire" ? "transparent" : root.look === "slab" ? Theme.main : Qt.alpha(Theme.bg, root.look === "plate" || root.look === "console" ? 1 : root.look === "ruler" ? 0.8 : 0.94)
             // the inner edge: a hairline (plain, wire, ruler) or a heavy rule (plate, console)
             readonly property int ruleW: root.look === "plate" || root.look === "console" ? 3 : 1
             Rectangle {
                 width: body.ruleW; height: parent.height; x: root.right ? 0 : parent.width - body.ruleW
                 color: root.look === "plain" ? Qt.alpha(Theme.main, 0.35) : Theme.main
+            }
+            Column {        // slab: arrows on a tab halfway down the inner edge; click closes a sliding one
+                visible: root.look === "slab"
+                x: root.right ? 3 : parent.width - 15; anchors.verticalCenter: parent.verticalCenter; spacing: -4
+                Repeater { model: 3; Word { text: root.right ? "›" : "‹"; font.pixelSize: 26; color: Theme.bg } }
+                TapHandler { enabled: root.slide; onTapped: root.open = false }
             }
             Repeater {      // wire: squares at both ends of the line
                 model: root.look === "wire" ? 2 : 0
@@ -90,18 +101,72 @@ Scope {
                 }
             }
 
+            Flickable {     // tabs: the widgets' names, sideways down the outer side
+                id: tabs
+                visible: root.arrange === "tabs"
+                x: root.right ? parent.width - width : 0; y: root.tierH; width: visible ? 34 : 0; height: parent.height - root.tierH
+                contentHeight: tabCol.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: tabCol
+                    spacing: 2
+                    Repeater {
+                        model: tabs.visible ? root.spec.widgets : []
+                        Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool on: index === root.tabNow
+                            width: 34; height: tabT.implicitWidth + 24
+                            color: on ? (root.look === "slab" ? Theme.bg : Theme.main) : Qt.alpha(root.look === "slab" ? Theme.bg : Theme.ink, tabHover.hovered ? 0.3 : 0.12)
+                            Word {
+                                id: tabT
+                                anchors.centerIn: parent; rotation: root.right ? 90 : -90
+                                raw: typeof modelData === "string" ? modelData : modelData.id; maxLength: 14; font.pixelSize: 13
+                                color: parent.on ? (root.look === "slab" ? Theme.main : Theme.bg) : root.look === "slab" ? Theme.bg : Theme.ink
+                            }
+                            HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.tab = index }
+                        }
+                    }
+                }
+            }
+
             Flickable {
-                anchors { fill: parent; margins: 16; topMargin: 16 + root.tierH }
+                anchors { fill: parent; margins: 16; topMargin: 16 + root.tierH; leftMargin: root.right ? 16 : 16 + tabs.width; rightMargin: root.right ? 16 + tabs.width : 16 }
                 contentHeight: col.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Column {
                     id: col
                     width: parent.width
-                    spacing: 14
+                    readonly property bool pile: root.arrange === "pile"
+                    spacing: pile ? 0 : 14
                     Repeater {
                         model: root.spec.widgets
-                        KitHost { required property var modelData; spec: modelData; frame: root.frame; edge: root; card: root.spec.card || "box"; cardWidth: col.width }
+                        Item {
+                            id: slot
+                            required property var modelData
+                            required property int index
+                            // pile: each card but the last shows 60 % of itself, alternately left and right, a little crooked
+                            readonly property bool last: index === root.spec.widgets.length - 1
+                            visible: root.arrange !== "tabs" || index === root.tabNow
+                            width: col.width; height: col.pile && !last ? kit.height * 0.6 : kit.height
+                            z: col.pile && touch.hovered ? 100 : index
+                            Item {
+                                width: kit.width; height: kit.height
+                                x: col.pile && slot.index % 2 ? col.width - width : 0
+                                rotation: col.pile && !touch.hovered ? [-1.6, 1.2, -0.8, 2][slot.index % 4] : 0
+                                Behavior on rotation { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
+                                layer.enabled: rotation !== 0; layer.smooth: true
+                                HoverHandler { id: touch }
+                                Rectangle { visible: col.pile; anchors.fill: parent; color: Theme.bg; border.color: Qt.alpha(Theme.main, touch.hovered ? 1 : 0.5); antialiasing: true }
+                                KitHost {
+                                    id: kit
+                                    spec: slot.modelData; frame: root.frame; edge: root; card: root.spec.card || "box"
+                                    plated: col.pile || root.look === "slab"
+                                    cardWidth: col.pile ? col.width * 0.92 : col.width
+                                }
+                            }
+                        }
                     }
                 }
             }

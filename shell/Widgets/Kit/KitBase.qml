@@ -22,7 +22,7 @@ Item {
     property real lean: 0                           // free drawings: turned away at the right (+) or the left (-), like a helmet display
     property bool clickable: false                  // takes the pointer on the desktop too
     property bool framed: !free && (!host || !host.desktop)     // desktop widgets float bare on the wallpaper
-    readonly property string card: LayoutJs.CARD_LOOKS.indexOf(opts.card) >= 0 ? opts.card : framed ? (host && host.card ? host.card : "box") : "bare"
+    readonly property string card: LayoutJs.CARD_LOOKS.indexOf(opts.card) >= 0 ? opts.card : framed ? (host && host.card ? host.card : "box") : host && host.plated ? "box" : "bare"
     readonly property color tone: ({ main: Theme.main, accent: Theme.accent, ink: Theme.ink, alarm: Theme.alarm })[opts.tone] || Theme.main
     // text on top of the tone color
     readonly property color onTone: 0.3 * tone.r + 0.59 * tone.g + 0.11 * tone.b > 0.4 === Theme.bg.hslLightness < 0.5 ? Theme.bg : Theme.ink
