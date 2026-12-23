@@ -206,7 +206,7 @@ PanelWindow {
           // floating with no gap looks just like a bar, so it gets one
           set: v => patchLayout(l => { LayoutJs.setAt(l, target, ["edges", edgeSel, "style"], v); if ((v === "floating" || v === "islands") && !prof.edges[edgeSel].margin) LayoutJs.setAt(l, target, ["edges", edgeSel, "margin"], 12); }) },
         { hid: "layout.look", group: edgeGroup, label: "Look", kind: "choice", choices: LayoutJs.BAR_LOOKS, get: () => prof.edges[edgeSel].look || "plain", set: v => edgeSet("look", v) },
-        { hid: "layout.plates", group: edgeGroup, label: "Widget plates", kind: "choice", choices: LayoutJs.PLATES, get: () => prof.edges[edgeSel].plates || "auto", set: v => edgeSet("plates", v) },
+        { hid: "layout.plates", group: edgeGroup, label: "Widget plates", kind: "choice", choices: LayoutJs.platesFor(prof.edges[edgeSel].look, prof.edges[edgeSel].plates), get: () => prof.edges[edgeSel].plates || "auto", set: v => edgeSet("plates", v) },
         { hid: "layout.turn", group: edgeGroup, label: "Widgets on the sides", kind: "choice", choices: LayoutJs.TURNS, get: () => prof.edges[edgeSel].turn || "upright", set: v => edgeSet("turn", v) },
         { hid: "layout.size", group: edgeGroup, label: "Thickness", kind: "number", min: 8, max: 160, step: 2, get: () => prof.edges[edgeSel].size || LayoutJs.PRESETS.bar.edges.top.size, set: v => edgeSet("size", v) },
         { hid: "layout.margin", group: edgeGroup, label: "Margin", kind: "number", min: 0, max: 200, step: 2, get: () => prof.edges[edgeSel].margin, set: v => edgeSet("margin", v) },
@@ -440,8 +440,8 @@ PanelWindow {
     property var editRows: []
     function openWidget(r, i) {
         editing = { row: r, i: i };
-        const w = value(r)[i];
-        editRows = LayoutJs.widgetOptions(w, r.place || (r.kit ? "side" : "bar")).map(o => ({
+        const w = value(r)[i], onDock = r.hid.indexOf("dock.") === 0;
+        editRows = LayoutJs.widgetOptions(w, r.place || (r.kit ? "side" : "bar"), r.kit || r.place ? null : onDock ? prof.dock : prof.edges[edgeSel], onDock ? "" : edgeSel).map(o => ({
             hid: "widget." + o.key, label: SetJs.optionLabel(o.key), kind: "choice", choices: [""].concat(o.values), at: o.key,
             pics: o.key === "look" ? (LayoutJs.widgetId(w) === "workspaces" ? "screens.wsLook" : "layout.look") : o.key === "plates" ? "layout.plates" : "",
             get: () => (typeof editSpec === "object" ? editSpec[o.key] : undefined) ?? "",

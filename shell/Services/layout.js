@@ -32,6 +32,8 @@ function platesOf(e, w) {
     var own = w && typeof w === "object" && PLATES.indexOf(w.plates) > 0 ? w.plates : "";
     return own || (e.plates && e.plates !== "auto" ? e.plates : LOOK_PLATES[e.look] || "none");
 }
+// the plates worth offering: one that is what auto already gives is left out, unless it is picked
+function platesFor(look, now) { return PLATES.filter(function (p) { return p === "auto" || p === now || p !== (LOOK_PLATES[look] || "none"); }); }
 // On the left and right edges a widget stands upright or lies on its side; these only have one shape
 // and always lie. For the edge, or for one widget ({ id: "clock", turn: "sideways" }).
 var TURNS = ["upright", "sideways"];
@@ -224,14 +226,30 @@ function stepLook(w, dir) {
 // the default. A bar widget picks its look and its plate; a big one its style, color, card, tilt, and
 // on the desktop whether it floats over the windows.
 var TONES = ["main", "accent", "ink", "alarm"];
+// the ones drawn in the plain text color; the others are drawn in the main one
+var INKY = ["barcode", "pass", "clock", "windowTitle", "counts", "runTimer", "hints", "tiles", "breaking"], ACCENTED = ["nightLight", "oni", "brightness"];
+function tonesFor(id, place) {
+    var own = INKY.indexOf(id) >= 0 || (id === "ticker" && place === "bar") ? "ink" : ACCENTED.indexOf(id) >= 0 ? "accent" : "main";
+    return TONES.filter(function (t) { return t !== own; });
+}
 var TILTS = [-15, -10, -6, -3, 3, 6, 10, 15];
-function widgetOptions(w, place) {
+// bar: the edge or the dock it sits on, which: that edge's name ("" = the dock, which has no plates)
+function widgetOptions(w, place, bar, which) {
+    if (bar) {
+        var o = typeof w === "string" ? {} : w, same = { look: widgetId(w) === "workspaces" ? "" : bar.look, plates: platesOf(bar, "x"), turn: bar.turn };
+        return widgetOptions(w, place).filter(function (r) {
+            return r.key === "plates" ? !!which && widgetId(w) !== "divider" : r.key === "turn" ? (which === "left" || which === "right") && ONLY_SIDEWAYS.concat("workspaces").indexOf(widgetId(w)) < 0 : true;
+        // what the bar already does is what "the bar's" means
+        }).map(function (r) { return { key: r.key, values: r.values.filter(function (v) { return v === o[r.key] || v !== same[r.key] && !(v === "vault" && (which === "left" || which === "right")); }) }; });
+    }
     var out = [], id = widgetId(w), sits = [{ key: "plates", values: PLATES.slice(1) }, { key: "turn", values: TURNS }];
-    if (place === "bar" && WIDGETS[id]) return [{ key: "look", values: widgetLooks(w) }].concat(sits);
-    if (place !== "bar" && !KIT[id]) out.push({ key: "look", values: widgetLooks(w) });
+    if (id === "spacer") return [];              // nothing to paint
+    if (place === "bar" && WIDGETS[id]) return [{ key: "look", values: widgetLooks(w) }, { key: "tone", values: tonesFor(id, place) }].concat(sits);
+    if (place !== "bar" && !KIT[id]) out.push({ key: "look", values: id === "workspaces" ? widgetLooks(w) : widgetLooks(w).slice(1) });
     if (KIT_STYLES[widgetId(w)]) out.push({ key: "style", values: KIT_STYLES[widgetId(w)] });
-    if (place === "bar") return out.concat([{ key: "tone", values: TONES }], sits);
-    out.push({ key: "tone", values: TONES }, { key: "card", values: CARD_LOOKS }, { key: "tilt", values: TILTS });
+    if (place === "bar") return out.concat([{ key: "tone", values: tonesFor(id, place) }], sits);
+    // on the desktop they have no card to begin with
+    out.push({ key: "tone", values: tonesFor(id, place) }, { key: "card", values: place === "desktop" ? CARD_LOOKS.slice(0, 3) : CARD_LOOKS }, { key: "tilt", values: TILTS });
     if (place === "desktop") out.push({ key: "layer", values: ["windows"] });
     return out;
 }

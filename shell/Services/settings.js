@@ -195,7 +195,7 @@ var HELP = {
     "dock.iconSize":  { help: "How big the dock's icons are.", unit: "px" },
     "dock.running":   { help: "Show open apps in the dock too, not just pinned ones.",
                         about: { "true": "Open apps get an icon until they close.", "false": "Pinned apps only." } },
-    "dock.launcher":  { help: "A button at the end of the dock that opens the launcher.",
+    "dock.launcher":  { help: "A button at the end of the dock that opens the launcher. In the orbit shape it is the last stop: scroll over the dock to turn to it.",
                         about: { "true": "Button shown.", "false": "No button." } },
     "dock.pinned":    { help: "Apps that always have an icon. Click one to move or remove it." },
     "dock.shape":     { help: "How the icons are laid out. Shapes other than ROW work on the top and bottom edges; the look below draws behind them.",

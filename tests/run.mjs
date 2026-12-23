@@ -1096,6 +1096,24 @@ test("a widget's options set and clear", () => {
         assert.equal(warns.length, 0);
     }
 });
+test("the settings leave out choices that would change nothing", () => {
+    const vals = (w, place, bar, which) => Object.fromEntries([...layout.widgetOptions(w, place, bar, which)].map(o => [o.key, [...o.values]]));
+    const top = { look: "tabs", plates: "auto", turn: "upright" };
+    // tabs sits its widgets on cells already, and only side bars turn them
+    let v = vals("cpu", "bar", top, "top");
+    assert.ok(!v.plates.includes("cell") && v.plates.includes("none") && !v.turn && !v.tone.includes("main"));
+    assert.deepEqual(vals("cpu", "bar", { look: "plain", turn: "sideways" }, "left").turn, ["upright"]);
+    assert.ok(!vals("heading", "bar", { look: "plain", turn: "upright" }, "left").turn);
+    assert.ok(!vals("cpu", "bar", layout.PRESETS.dock.dock, "").plates);                    // the dock has no plates
+    assert.ok(vals({ id: "cpu", plates: "cell" }, "bar", top, "top").plates.includes("cell"));   // but what is picked stays in sight
+    assert.ok(vals("workspaces", "bar", top, "top").look.includes("tabs"));                 // that is a workspace look, not the bar's
+    assert.ok(!vals("clock", "desktop").tone.includes("ink") && !vals("spectrum", "desktop").card.includes("bare"));
+    assert.ok(!vals("workspaces", "bar", top, "left").turn && !vals("taskbar", "bar", top, "left").look.includes("vault") && vals("taskbar", "bar", top, "top").look.includes("vault"));
+    assert.deepEqual(vals("spacer", "desktop"), {});
+    assert.ok(!vals("oni", "bar", top, "top").tone.includes("accent") && vals("oni", "bar", top, "top").tone.includes("main"));   // it is accent by itself
+    assert.deepEqual([...layout.platesFor("hud", "auto")].includes("solid"), false);
+    assert.deepEqual([...layout.platesFor("hud", "solid")].includes("solid"), true);
+});
 test("sky: moon and sun", () => {
     const day = (y, m, d, h) => Date.UTC(y, m - 1, d, h);
     assert.ok(sky.moon(day(2026, 12, 24, 1)).lit > 0.98);              // full 2026-12-24 01:28 UTC
