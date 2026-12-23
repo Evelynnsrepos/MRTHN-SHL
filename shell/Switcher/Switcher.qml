@@ -56,6 +56,8 @@ PanelWindow {
     property real life: open ? 1 : 0
     Behavior on life { NumberAnimation { duration: Theme.dur(root.open ? Theme.tFast : 120) } }
     visible: open || life > 0
+    mask: open ? null : gone            // on its way out it must not catch clicks meant for the windows
+    Region { id: gone }
     anchors { top: true; left: true; right: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

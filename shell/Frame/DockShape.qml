@@ -32,7 +32,7 @@ Item {
 
     function unread(a) {
         if (a.launcher || !Notifs.unread) return 0;
-        const n = a.entry.name.toLowerCase();
+        const n = (a.entry.name || "").toLowerCase();
         return Notifs.history.slice(0, Notifs.unread).filter(e => e.app.toLowerCase() === n).length;
     }
     function run(a) { if (!a.launcher) dock.activate(a); else if (dock.frame.panels && dock.frame.panels.launcher) dock.frame.panels.launcher.toggle(); }

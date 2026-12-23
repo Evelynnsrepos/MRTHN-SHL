@@ -17,8 +17,8 @@ PanelWindow {
     required property var frame
     readonly property var root: frame
     property bool ready: false          // not on startup
-    function flash() {
-        if (!ready || !Theme.motionOn || Perf.running || !Config.screens.hud || Compositor.boardOpen) return;
+    function flash(test) {
+        if (!ready || !Theme.motionOn || Perf.running || !(test || Config.screens.hud) || Compositor.boardOpen) return;
         hudText.text = root.activeWs ? (root.activeWs.name || "Sector").toUpperCase() : "";
         if (look !== "band") { deckIn.restart(); hold.restart(); return; }
         band.show(Theme.tBase);
@@ -30,7 +30,10 @@ PanelWindow {
     Timer { id: idxIn; interval: Theme.dur(Theme.tBase); onTriggered: hud.idx = root.activeWs ? String(root.activeWs.idx).padStart(2, "0") : "00" }
     Timer { running: true; interval: 1500; onTriggered: { hud.idx = root.activeWs ? String(root.activeWs.idx).padStart(2, "0") : "00"; hud.ready = true; } }
     Timer { id: hold; interval: Config.timings.hud; onTriggered: { if (hud.look === "band") band.hide(Theme.tBase); else deckOut.restart(); } }
-    readonly property string look: Config.screens.wsLook
+    // tabs and shingle are bar looks; their switch flash is the stack's
+    readonly property string look: ["tabs", "shingle"].indexOf(Config.screens.wsLook) >= 0 ? "stack" : Config.screens.wsLook
+    // a look picked in the middle of a flash: the old one would never be told to leave, and cover the screen for good
+    onLookChanged: { hold.stop(); deckIn.stop(); deck.opacity = 0; band.clear(); }
     readonly property var list: root.workspaces
     readonly property int act: Math.max(0, list.findIndex(w => w.isActive))
     function word(w) { return w ? (w.name || "Sector").toUpperCase() : ""; }

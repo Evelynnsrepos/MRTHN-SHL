@@ -20,6 +20,8 @@ Item {
     function show(ms) { hiding = false; anim.stop(); anim.from = progress >= 1 ? 0 : progress; anim.to = 1; anim.duration = Theme.dur(ms || 260); anim.easing.type = Easing.OutCubic; anim.start(); }
     function hide(ms) { hiding = true; anim.stop(); anim.from = progress; anim.to = 0; anim.duration = Theme.dur(ms || 180); anim.easing.type = Easing.InCubic; anim.start(); }
 
+    function clear() { anim.stop(); progress = 0; }
+
     visible: progress > 0
 
     Item {

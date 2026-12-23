@@ -19,7 +19,7 @@ import "../Services/layout.js" as LayoutJs
 // (islands as slanted pieces), ruler (a measured scale along the inner edge), console (a micro
 // telemetry line on top of a two-tier bar).
 // The other looks draw in BarLook.qml and may reach past the bar's own thickness (LayoutJs.OVERHANG)
-// over your windows; that part lets clicks through, except on widgets. hud keeps no space at all.
+// over your windows; that part lets every click through. hud keeps the space its plates take.
 // Every widget sits on a plate picked apart from the look (BarWidget.qml).
 // On the left and right edges the same drawings are turned a quarter (`stage`); widgets stand upright
 // there or lie sideways (`turn`, for the edge or one widget).
@@ -60,14 +60,14 @@ PanelWindow {
     implicitHeight: vertical ? 0 : (open ? full : 2)
     implicitWidth: vertical ? (open ? full : 2) : 0
     exclusionMode: autohide || over ? ExclusionMode.Normal : ExclusionMode.Auto
-    exclusiveZone: autohide || floats ? 0 : size
+    exclusiveZone: autohide ? 0 : floats ? size + 10 : size       // hud plates start 10 px down
     mask: over && !autohide ? hits : null
     Region {
         id: hits
         item: root.floats ? null : strip
-        Region { item: startSlot.visible ? startSlot : null }
-        Region { item: centerSlot.visible ? centerSlot : null }
-        Region { item: endSlot.visible ? endSlot : null }
+        Region { item: root.floats && startSlot.visible ? startSlot : null }
+        Region { item: root.floats && centerSlot.visible ? centerSlot : null }
+        Region { item: root.floats && endSlot.visible ? endSlot : null }
         Region { item: more.visible ? more : null }
     }
     Item {

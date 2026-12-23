@@ -31,6 +31,8 @@ PanelWindow {
     onVisibleChanged: pinnedScreen = visible ? screen : null
     screen: Compositor.panelScreen(pinnedScreen)
     visible: open || dissolve.progress > 0
+    mask: open ? null : gone            // on its way out it must not catch clicks meant for the windows
+    Region { id: gone }
     anchors { top: true; right: true; bottom: true }
     margins { top: 8; right: 8; bottom: 8 }
     implicitWidth: 440

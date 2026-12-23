@@ -28,12 +28,13 @@ PanelWindow {
     WlrLayershell.namespace: "mrthn-desktop"
     WlrLayershell.layer: above ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // widgets with something to click take the pointer, all of them while editing; the rest stays clickable
+    // widgets with something to click take the pointer, all of them while editing; the rest stays clickable.
+    // Over the windows none of them does: it would swallow clicks meant for the app below.
     mask: Region { item: editing && !above ? fullArea : null; regions: root.hits }
     property list<Region> hits
     function findHits() {
         const out = [];
-        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && s.own && (editing || LayoutJs.widgetId(s.modelData) === "spectrum" || (s.kit && s.kit.clickable))) out.push(s.hit); }
+        for (let i = 0; i < slots.count; i++) { const s = slots.itemAt(i); if (s && s.own && (editing || !above && ( LayoutJs.widgetId(s.modelData) === "spectrum" || (s.kit && s.kit.clickable)))) out.push(s.hit); }
         hits = out;
     }
     onEditingChanged: findHits()

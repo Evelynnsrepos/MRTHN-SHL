@@ -45,6 +45,8 @@ PanelWindow {
 
     screen: Compositor.panelScreen(pinnedScreen)
     visible: open || flood.level > 0 || lookLoader.opacity > 0
+    mask: open ? null : gone            // on its way out it must not catch clicks meant for the windows
+    Region { id: gone }
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore

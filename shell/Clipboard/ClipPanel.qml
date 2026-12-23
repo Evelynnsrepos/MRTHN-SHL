@@ -27,6 +27,8 @@ PanelWindow {
 
     screen: Compositor.panelScreen(pinnedScreen)
     visible: open || panel.progress > 0
+    mask: open ? null : gone            // on its way out it must not catch clicks meant for the windows
+    Region { id: gone }
     anchors { top: true }
     implicitWidth: Math.min(screen ? screen.width - 120 : 900, 900)
     implicitHeight: 520
