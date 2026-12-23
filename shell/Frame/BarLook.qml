@@ -23,7 +23,17 @@ Item {
         transform: Scale { yScale: root.flip ? -1 : 1; origin.y: root.height / 2 }
 
         // footer: a hairline on the inner side
-        Rectangle { visible: root.look === "footer"; y: root.size - 1; width: parent.width; height: 1; color: Qt.alpha(Theme.ink, 0.25) }
+        Rectangle { visible: root.look === "footer"; y: root.size - 3; width: parent.width; height: 3; color: Theme.ink }
+
+        // vault: the slots of an inventory
+        Row {
+            visible: root.look === "vault"
+            x: 4; y: 4; spacing: 4
+            Repeater {
+                model: root.look === "vault" ? Math.ceil(root.width / root.size) : 0
+                Rectangle { width: root.size - 8; height: width; color: Qt.alpha(Theme.ink, 0.07); border.color: Qt.alpha(Theme.ink, 0.16) }
+            }
+        }
 
         // notch, pixel, breaking: solid color
         Rectangle { visible: ["notch", "pixel", "breaking"].indexOf(root.look) >= 0; width: parent.width; height: root.size; color: Theme.main }
