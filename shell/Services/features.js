@@ -74,7 +74,9 @@ var SCHEMA = {
                           legacy: { board: "hub", column: "trajectory" } }
     },
     settingsPanel: {
-        mode:           { kind: "choice", def: "full", choices: ["full", "side"], label: "Settings window" }
+        // side and full are the old names; full hid the desktop, so it opens beside it now
+        mode:           { kind: "choice", def: "right", choices: ["right", "left", "wide"], label: "Settings window",
+                          legacy: { side: "right", full: "right" } }
     },
     read4u: {
         mode:           { kind: "choice", def: "shared", choices: ["shared", "own"], label: "Voices and settings" }

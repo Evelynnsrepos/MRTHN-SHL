@@ -5,7 +5,6 @@ var HISTORY_MAX = 100;
 var BURST_WINDOW_MS = 10000;   // per-app popup rate limit window
 var BURST_MAX = 4;             // popups per app per window; the rest go to history only
 var DEFAULT_TIMEOUT_MS = 6000;
-var MAX_POPUPS = 4;
 
 var LOW = 0, NORMAL = 1, CRITICAL = 2;
 

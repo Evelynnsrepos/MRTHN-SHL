@@ -17,7 +17,7 @@ Singleton {
     property int unread: 0
     property var burst: ({})
 
-    readonly property int maxPopups: NotifsJs.MAX_POPUPS
+    readonly property int maxPopups: Config.screens.notifications.max
     // game mode: a fullscreen window (a game, a video) holds popups; they still land in history
     readonly property var gameCfg: Config.fileConfig.gameMode
     readonly property bool gameQuiet: gameCfg.quietFullscreen && !!ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.fullscreen

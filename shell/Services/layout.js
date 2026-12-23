@@ -411,12 +411,27 @@ function validateScreens(raw, warn) {
 
 // Picking a preset starts a monitor's (or "*"'s) entry over, but never loses the widgets placed on its
 // desktop: under a preset with a desktop of its own they wait in desktopKept, and come back after it.
+// Picked for "*" it reaches every monitor, also the ones that had something of their own.
 function pickPreset(l, o, target, v) {
+    if (target === "*") Object.keys(l.monitors).forEach(function (m) { if (m !== "*") { pickPreset(l, l.monitors[m], m, v); delete l.monitors[m].preset; } });
     var now = target === "*" ? l.preset : o.preset || (l.monitors["*"] || {}).preset || l.preset;
     var mine = o.desktopKept || ((PRESETS[now] || {}).desktop ? null : o.desktop);
     Object.keys(o).forEach(function (k) { delete o[k]; });
     if (mine) o[PRESETS[v].desktop ? "desktopKept" : "desktop"] = mine;
     if (target === "*") l.preset = v; else o.preset = v;
+}
+// Sets one value (["edges", "top", "look"]) for a monitor, or for all of them with "*": then the monitors'
+// own values for it go away, or the change would not show there. Widget lists of a desktop stay per monitor.
+function setAt(l, target, path, v) {
+    var o = l.monitors[target] || (l.monitors[target] = {}), last = path[path.length - 1];
+    path.slice(0, -1).forEach(function (k) { o = o[k] || (o[k] = {}); });
+    o[last] = v;
+    if (target === "*" && last !== "desktop") Object.keys(l.monitors).forEach(function (m) {
+        if (m === "*") return;
+        var x = l.monitors[m];
+        path.slice(0, -1).forEach(function (k) { x = x && x[k]; });
+        if (x) delete x[last];
+    });
 }
 // The profile one monitor uses: its preset (own, else "*", else the global one), then "*"'s changes,
 // then its own. Edges, sidebar and dock merge key by key, so one changed slot keeps the rest of the preset.
@@ -436,13 +451,6 @@ function profileFor(layout, output) {
     // an edge with style none takes no space, whatever its size says
     EDGES.forEach(function (e) { if (p.edges[e].style === "none") p.edges[e].size = 0; });
     return p;
-}
-// The bottom line's three modes, as edge settings: slim (always there), autohide (2 px until
-// hovered) or overview (gone; the full rail still shows in the overview).
-var BOTTOM_MODES = ["slim", "autohide", "overview"];
-function bottomMode(edge) { return edge.style === "none" ? "overview" : edge.autohide === "hover" ? "autohide" : "slim"; }
-function bottomPatch(mode) {
-    return mode === "overview" ? { style: "none" } : { style: "bar", size: 22, autohide: mode === "autohide" ? "hover" : "off" };
 }
 function widgetId(w) { return typeof w === "string" ? w : w.id; }
 function widgetFile(w) { var id = widgetId(w); return WIDGETS[id] || (KIT[id] ? "KitPiece" : ""); }

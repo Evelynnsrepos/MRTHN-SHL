@@ -56,6 +56,7 @@ ShellRoot {
         property var oni: oniPanel
         property var signal: signalPanel
         property var overview: overviewPanel
+        property var boot: bootScreen
         property bool desktopEdit: false
     }
     Variants {
@@ -78,8 +79,8 @@ ShellRoot {
     ClipPanel { id: clipPanel; onOpenChanged: if (open) root.solo(clipPanel) }
     PolkitPrompt {}
     KeybindPanel { id: keybindPanel; onOpenChanged: if (open) root.solo(keybindPanel) }
-    SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: shellPanels }
-    Boot {}
+    SettingsPanel { id: settingsPanel; onOpenChanged: if (open) root.solo(settingsPanel); panels: shellPanels; frames: frames.instances }
+    Boot { id: bootScreen }
     Breaking {}
     Sealed {}
     Mixer { id: mixerPanel; onOpenChanged: if (open) root.solo(mixerPanel) }

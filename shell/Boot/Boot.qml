@@ -25,8 +25,8 @@ Scope {
         onLoadFailed: if (Config.timings.boot === "once") root.start()
         onLoaded: if (Config.timings.boot === "always") root.start()
     }
-    function start() {
-        if (Theme.motionOn && !Perf.running && Config.timings.boot !== "never") { run = true; markFile.setText("1"); }
+    function start(now) {              // now: asked for in settings
+        if (Theme.motionOn && !Perf.running && (now || Config.timings.boot !== "never")) { run = true; markFile.setText("1"); }
     }
 
     Variants {

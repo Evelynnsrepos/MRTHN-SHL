@@ -3,26 +3,85 @@
 // way a person reads them ("15 MIN", "NEVER", "TOP RIGHT"). The panel's rows point here by `hid`;
 // tests check that every row and every features.js setting has text, and that no text is left over.
 
-// one line per part of the schematic, in the panel's `pages` order
-var PAGES = [
-    "The bars along the screen edges and what sits in them. Pick an edge, then its style and its widgets.",
-    "A tall panel of big widgets along one side of the screen.",
-    "A row of app icons along one edge, like a dock.",
-    "Widgets drawn on the desktop itself, under your windows.",
-    "The picture behind your windows.",
-    "Marks on and around your windows, and how workspaces are named.",
-    "Notification popups: where they show, how many, how long, and when they hold back.",
-    "The volume and brightness meter, and what the sound and brightness keys can do.",
-    "The app launcher: its look and its search shortcuts.",
-    "The colors the whole shell is painted in. Changes every part at once.",
-    "How fast things move. Changes every animation at once.",
-    "What happens when you step away: locking, screens off, sleep. And night light.",
-    "Media sources, Bluetooth, weather, clipboard history and calendar events.",
-    "Screen recording and the instant replay buffer.",
-    "ONI, the optional assistant console. Off unless you turn it on.",
-    "Privacy mode: while sealed only your VPN and the apps on this list reach the web.",
-    "Read4U reads highlighted text, the clipboard or whatever you point at out loud, in a natural voice."
-];
+// one line per page, by the page's name
+var PAGES = {
+    "Layout": "A whole ready-made desktop in one click. Start here, then change the parts on the pages below.",
+    "Bars": "The bars along the screen edges. Click an edge in the little screen, then change that bar.",
+    "Dock": "Your apps as icons along one edge.",
+    "Sidebar": "A tall panel of big widgets along one side.",
+    "Desktop widgets": "Widgets drawn on the desktop itself, under your windows.",
+    "Wallpaper": "The picture behind your windows.",
+    "Colors": "The colors of the whole shell.",
+    "Motion": "How much and how fast things move.",
+    "Windows": "Marks on and around your windows.",
+    "Workspaces": "How workspaces are named and shown.",
+    "Popups": "Messages from your apps: how they look, where they show and when they hold back.",
+    "Volume & light": "The volume and brightness meter, and what the keys can do.",
+    "Launcher": "The app launcher (Mod+D) and the dashboard (Mod+S).",
+    "Services": "Media, Bluetooth, weather, clipboard history and calendar.",
+    "Recording": "Screen recording and instant replay.",
+    "Read4U": "Reads highlighted text, the clipboard or whatever you point at out loud.",
+    "ONI": "The optional assistant console.",
+    "Away": "What happens when you step away, and night light.",
+    "Privacy": "While sealed, only your VPN and the apps on this list reach the web."
+};
+
+// Settings whose choices have a picture (Settings/pics/<hid>-<value>.png): [narrowest tile, height / width]
+var PICS = {
+    "layout.preset": [190, 0.5625], "layout.style": [240, 0.156], "layout.look": [240, 0.156], "layout.plates": [240, 0.156],
+    "side.look": [104, 1.43], "side.arrange": [104, 1.43], "side.card": [104, 1.43],
+    "dock.shape": [240, 0.234], "dock.look": [240, 0.234], "dock.cell": [240, 0.234], "dock.marker": [240, 0.234],
+    "screens.frame": [180, 0.5625], "screens.outline": [180, 0.5625], "screens.wsLook": [240, 0.156],
+    "screens.toast": [180, 0.5625], "screens.meter": [180, 0.5625], "launcher.style": [180, 0.5625], "dashboard.style": [180, 0.5625]
+};
+function pic(hid, v) { return PICS[hid] ? "pics/" + hid + "-" + v + ".png" : ""; }
+
+// Would this setting do nothing right now? Then the page leaves it out and says why. null = it works, else
+// { why, hid, value, fix }: the setting that brings it back, the value it needs, and the words on that button.
+// x: { c: config, edge, which, edges, side, dock } (the bar, sidebar and dock being edited)
+function off(hid, x) {
+    function no(why, by, value, fix) { return { why: why, hid: by, value: value, fix: fix }; }
+    var c = x.c, sec = hid.split(".")[0], key = hid.slice(sec.length + 1), e = x.edge;
+    if (sec === "layout" && ["monitor", "preset", "edge", "corners"].indexOf(key) < 0) {
+        if (e.style === "none") return key === "style" ? null : no("There is no bar on the " + x.which + " edge.", "layout.style", "bar", "PUT A BAR HERE");
+        if (key === "margin" && e.style !== "floating" && e.style !== "islands") return no("Only floating bars and islands have a gap.", "layout.style", "floating", "MAKE IT FLOAT");
+        if (key === "turn" && x.which !== "left" && x.which !== "right") return no("Only bars on the left or right turn their widgets.");
+        if (key === "opacity" && e.style !== "islands") {
+            if (["hud", "lean", "shingle", "cable", "stairs", "plate", "console", "notch", "pixel", "breaking"].indexOf(e.look) >= 0) return no("The " + e.look.toUpperCase() + " look has a fixed opacity.");
+            if (e.style === "band") return no("A band is always solid.", "layout.style", "bar", "USE A BAR");
+        }
+    }
+    if (hid === "layout.corners" && x.edges.top.style !== "band" && x.edges.bottom.style !== "band") return no("The squares sit on a top or bottom bar in the BAND style.");
+    if (sec === "side" && key !== "mode" && x.side.mode === "off") return no("The sidebar is off.", "side.mode", "pinned", "TURN IT ON");
+    if (sec === "dock" && key !== "mode") {
+        if (x.dock.mode === "off") return no("The dock is off.", "dock.mode", "always", "TURN IT ON");
+        var tall = x.dock.edge === "left" || x.dock.edge === "right";
+        if (key === "shape" && tall) return no("The other shapes only work on the top and bottom edges.", "dock.edge", "bottom", "MOVE IT TO THE BOTTOM");
+        if ((key === "cell" || key === "marker") && !tall && x.dock.shape !== "row") return no("The " + x.dock.shape.toUpperCase() + " shape draws its own icon tiles.", "dock.shape", "row", "USE A PLAIN ROW");
+    }
+    if (hid === "look.channel" && c.colors.source === "wallpaper") return no("Your colors come from the wallpaper.", "look.source", "channel", "USE A COLOR SET");
+    if (hid === "look.wallpaper" && !c.background && c.colors.source !== "wallpaper") return no("The shell does not draw the wallpaper.", "look.background", true, "DRAW IT");
+    if (hid === "screens.outline" && !c.screens.targets) return no("The focused window is not marked.", "screens.targets", true, "MARK IT");
+    if (hid === "screens.breaking" || hid === "timings.breaking" || hid === "timings.glitch") {
+        if (c.intensity !== "full") return no("Flashes only run at FULL motion.", "look.intensity", "full", "FULL MOTION");
+        if (hid !== "timings.glitch" && !c.timings.glitch) return no("Glitch + flash is off.", "timings.glitch", true, "TURN IT ON");
+        if (hid === "timings.breaking" && !c.screens.breaking) return no("The critical band is off.", "screens.breaking", true, "TURN IT ON");
+    }
+    if (["speed", "fast", "base", "slow", "stagger", "boot", "hud"].map(function (k) { return "timings." + k; }).concat("screens.hud").indexOf(hid) >= 0 && c.intensity === "off") return no("Motion is off.", "look.intensity", "full", "TURN IT ON");
+    if (hid === "timings.hud" && !c.screens.hud) return no("The workspace band is off.", "screens.hud", true, "TURN IT ON");
+    if ((hid === "screens.meter" || hid === "timings.osd") && c.screens.osd.position === "off") return no("The meter is off.", "screens.osd", "top", "TURN IT ON");
+    if (hid === "timings.autohide" && !Object.keys(x.edges).some(function (k) { return x.edges[k].autohide === "hover" && x.edges[k].style !== "none"; }) && x.dock.mode !== "autohide" && x.side.mode !== "slide") return no("No bar, dock or sidebar hides itself.");
+    if (sec === "idle" && key !== "enabled" && key !== "lockBeforeSleep" && !c.idle.enabled) return no("Idle actions are off.", "idle.enabled", true, "TURN THEM ON");
+    if (hid === "nightLight.temperature" && c.nightLight.mode === "off") return no("Night light is off.", "nightLight.mode", "on", "TURN IT ON");
+    if ((hid === "nightLight.from" || hid === "nightLight.to") && c.nightLight.mode !== "schedule") return no("Night light does not follow the clock.", "nightLight.mode", "schedule", "USE A SCHEDULE");
+    if (hid === "brightness.step" && !c.brightness.ddc) return no("Monitor brightness is off.", "brightness.ddc", true, "TURN IT ON");
+    if (hid === "gameMode.allowCritical" && !c.gameMode.quietFullscreen) return no("Popups are never held back.", "gameMode.quietFullscreen", true, "HOLD THEM BACK");
+    if (sec === "weather" && key !== "enabled" && !c.weather.enabled) return no("Weather is off.", "weather.enabled", true, "TURN IT ON");
+    if (sec === "oni" && key !== "enabled" && !c.oni.enabled) return no("ONI is off.", "oni.enabled", true, "TURN IT ON");
+    if (hid === "oni.keyFile" && c.oni.provider === "ollama") return no("A model on this computer needs no key.");
+    if (hid === "record.replaySeconds" && !c.record.replay) return no("Instant replay is off.", "record.replay", true, "TURN IT ON");
+    return null;
+}
 
 // help: what the setting does. about: one line per value (choices, or "true"/"false" for switches).
 // unit: shown after numbers. zero: what 0 means. auto: what an empty value falls back to.
@@ -38,7 +97,7 @@ var HELP = {
     "look.intensity": { help: "How much the shell moves.",
                         about: { full: "Every animation, flash and glitch.", calm: "Slower, softer motion. No flashes or glitches.", off: "Nothing moves. Panels just appear." } },
     "look.source":    { help: "Where the shell takes its colors from.",
-                        about: { channel: "From the channel above.", wallpaper: "Picked out of your wallpaper. Changes when the wallpaper does." } },
+                        about: { channel: "A ready-made color set (a channel), picked below.", wallpaper: "Picked out of your wallpaper. Changes when the wallpaper does." } },
     "look.main":      { help: "The loud color: lines, highlights, filled blocks.", auto: "from the channel or wallpaper" },
     "look.accent":    { help: "The second color, for whatever is selected or active.", auto: "from the channel or wallpaper" },
     "look.bg":        { help: "The dark field behind everything.", auto: "from the channel or wallpaper" },
@@ -57,8 +116,8 @@ var HELP = {
     "look.terminal":  { help: "The terminal the launcher opens terminal apps in.", auto: "the first one found (kitty, foot, alacritty…)" },
 
     // ── layout ──
-    "layout.monitor": { help: "Which screen the next lines change. ALL is the base every screen starts from.",
-                        about: { "*": "Changes apply to every screen without its own settings." } },
+    "layout.monitor": { help: "Which screen you are changing.",
+                        about: { "*": "Changes reach every screen." } },
     "layout.preset":  { help: "A whole ready-made layout. Picking one starts this screen over; widgets you placed on the desktop stay, or wait until you leave a preset that brings its own.",
                         about: { instrument: "A live map of your windows on top, a thin line of readings at the bottom.",
                                  plate: "A tall solid bar with big blocks for the workspace and clock.",
@@ -66,7 +125,7 @@ var HELP = {
                                  islands: "Separate slanted pills floating over the wallpaper.",
                                  ruler: "A bar with ruler ticks and the clock in the middle.",
                                  console: "A tall bar with a strip of live readings along its top.",
-                                 hud: "No bar: a compass of your day, a timer and a to-do float over your windows.",
+                                 hud: "No full bar: a compass of your day, a timer and a to-do float over your windows.",
                                  tabs: "System pills on the left, workspaces as tabs on the right.",
                                  footer: "A thin strip at the bottom with your shortcut keys.",
                                  lean: "Two halves that tilt inward like a helmet display.",
@@ -87,18 +146,16 @@ var HELP = {
                                  sidebar: "The frame bands plus a pinned panel of big widgets on the right.",
                                  vertical: "One bar down the left edge.",
                                  none: "No bars at all." } },
-    "layout.bottom":  { help: "The thin line of readings along the bottom.",
-                        about: { slim: "Always there.", autohide: "Hidden to 2 px until the pointer touches it.", overview: "Gone. The full readings only show in the overview." } },
     "layout.corners": { help: "Small registration squares in the screen corners.",
                         about: { "true": "Squares in all four corners.", "false": "Clean corners." } },
-    "layout.edge":    { help: "Which edge the lines below change. Nothing is saved by switching this." },
+    "layout.edge":    { help: "Click an edge to change its bar. Filled edges have one." },
     "layout.style":   { help: "How this edge's bar is drawn.",
                         about: { none: "No bar on this edge.", band: "A solid band flush with the screen edge.", bar: "A plain bar.",
                                  floating: "A bar that floats off the edge with a gap.", islands: "Separate blocks, one per group of widgets." } },
-    "layout.look":    { help: "How this bar is drawn: plain, solid plate, thin wire, slanted pills, ruler ticks, or a console with a readings strip.",
+    "layout.look":    { help: "How this bar is drawn.",
                         about: { plain: "Just the bar style above.", plate: "Solid, with a heavy rule and widgets on label plates.", wire: "A thin line with a square at each end.",
                                  slant: "Each group of widgets on a slanted pill.", ruler: "Ruler ticks along the inner edge.", console: "A strip of live readings along the top.",
-                                 hud: "Nothing behind the widgets; they float over your windows and take no space.", tabs: "Dark, with each widget on a grey cell.",
+                                 hud: "Nothing behind the widgets but a dark plate each.", tabs: "Dark, with each widget on a grey cell.",
                                  footer: "Thin and dark with a line on top.", lean: "Both ends tilt inward like a helmet display.",
                                  notch: "Solid color; the middle widgets hang out of it on a tab.", vault: "Tall and dark; the task bar turns into inventory cells.",
                                  pixel: "Solid color with an edge of blocks that grows with CPU load.", breaking: "A running headline between the two ends.",
@@ -115,9 +172,9 @@ var HELP = {
     "layout.opacity": { help: "How solid the bar is. 1 is fully solid, 0 is see-through." },
     "layout.autohide": { help: "Whether this bar hides when you are not using it.",
                         about: { off: "Always shown.", hover: "Hidden until the pointer reaches the edge." } },
-    "layout.start":   { help: "Widgets at the start of the bar (left, or top on a side edge). Click one for its look, to move or remove it; + adds one." },
-    "layout.center":  { help: "Widgets in the middle of the bar. Click one for its look, to move or remove it; + adds one." },
-    "layout.end":     { help: "Widgets at the end of the bar (right, or bottom on a side edge). Click one for its look, to move or remove it; + adds one." },
+    "layout.start":   { help: "Widgets at the start of the bar (left, or top on a side edge). Click one for its look, to move or remove it; + ADD opens all of them." },
+    "layout.center":  { help: "Widgets in the middle of the bar. Click one for its look, to move or remove it; + ADD opens all of them." },
+    "layout.end":     { help: "Widgets at the end of the bar (right, or bottom on a side edge). Click one for its look, to move or remove it; + ADD opens all of them." },
 
     // ── sidebar + dock ──
     "side.mode":      { help: "A tall panel of big widgets along one side.",
@@ -131,7 +188,7 @@ var HELP = {
                         about: { column: "One under the other.", pile: "Cards overlap a little crooked; the one you touch comes forward.", tabs: "One at a time, with their names as tabs down the side." } },
     "side.card":      { help: "How each widget's card in the sidebar is drawn.",
                         about: { box: "A framed box.", ticks: "Open, with corner ticks and a rule under the title.", plate: "Solid, with a heavy rule and two corners cut.", bare: "No card, the widgets float on the panel." } },
-    "side.widgets":   { help: "The big widgets in the sidebar, top to bottom. Click one to move or remove it; + adds one." },
+    "side.widgets":   { help: "The big widgets in the sidebar, top to bottom. Click one to move or remove it; + ADD opens all of them." },
     "dock.mode":      { help: "Your apps along a screen edge.",
                         about: { off: "No dock.", always: "Always shown.", autohide: "Hidden until the pointer reaches its edge." } },
     "dock.edge":      { help: "Which screen edge the dock sits on." },
@@ -140,7 +197,7 @@ var HELP = {
                         about: { "true": "Open apps get an icon until they close.", "false": "Pinned apps only." } },
     "dock.launcher":  { help: "A button at the end of the dock that opens the launcher.",
                         about: { "true": "Button shown.", "false": "No button." } },
-    "dock.pinned":    { help: "Apps that always have an icon, by app id, separated by commas.", auto: "no pinned apps" },
+    "dock.pinned":    { help: "Apps that always have an icon. Click one to move or remove it." },
     "dock.shape":     { help: "How the icons are laid out. Shapes other than ROW work on the top and bottom edges; the look below draws behind them.",
                         about: { row: "One plain row.", ability: "Wide tiles, the app in use widest, window counts below.", loot: "Two rows of cells in mixed sizes; icons jump out of theirs.",
                                  strip: "Tall panels; the app in use stands up over your windows.", nodes: "Squares on a fat band that lights up with your open apps.",
@@ -161,8 +218,8 @@ var HELP = {
                         about: { bar: "A short bar; longer when it has more than one window.", dot: "A dot.", tick: "A small tick.", count: "The number of open windows." } },
     "dock.hover":     { help: "What an icon does when the pointer is on it.",
                         about: { none: "Stays put.", grow: "Grows out from the edge.", lift: "Lifts off the edge." } },
-    "dock.start":     { help: "Bar widgets before the icons, like a clock or the workspaces. Click one for its look, to move or remove it; + adds one." },
-    "dock.end":       { help: "Bar widgets after the icons and the launcher button. Click one for its look, to move or remove it; + adds one." },
+    "dock.start":     { help: "Bar widgets before the icons, like a clock or the workspaces. Click one for its look, to move or remove it; + ADD opens all of them." },
+    "dock.end":       { help: "Bar widgets after the icons and the launcher button. Click one for its look, to move or remove it; + ADD opens all of them." },
 
     // ── one widget's own options (its chip's menu) ──
     "widget.look":    { help: "Its own look, whatever the bar has." },
@@ -176,10 +233,10 @@ var HELP = {
                         about: { box: "A framed dark card.", ticks: "See-through with corner ticks.", plate: "Solid, with two corners cut.", bare: "No card at all." } },
     "widget.tilt":    { help: "Leans it to one side, in degrees." },
     "widget.layer":   { help: "Whether it lies under your windows or floats over them.",
-                        about: { windows: "Floats over every window; clicks go through it, except where it has something to click." } },
+                        about: { windows: "Floats over every window; clicks go through it. Keep it under the windows to click it." } },
 
     // ── desktop ──
-    "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Click one to move or remove it; + adds one." },
+    "desk.widgets":   { help: "Big widgets drawn on the desktop under your windows. Click one to move or remove it; + ADD opens all of them." },
     "desk.move":      { help: "Turn on to drag desktop widgets into place. Settings closes while you do.",
                         about: { "true": "Desktop widgets can be dragged.", "false": "Desktop widgets stay put." } },
 
@@ -281,8 +338,8 @@ var HELP = {
                                        ticket: "A paper manifest down the left side, results as ticket stubs.", band: "One wide color band across the middle, results as tiles.", flood: "The original: color floods the whole screen." } },
     "dashboard.style":      { help: "How the dashboard (Mod+S) looks when it opens.",
                               about: { hub: "A clock core in a turning ring, wired to big panels on both sides; live readings on leader lines under it.", trajectory: "A huge clock and your day as one line across the screen: solid behind you, dotted ahead, events as targets on it.", flood: "The screen floods your main color: a giant black clock, the weekday as a tilted word wall, black plates on top." } },
-    "settingsPanel.mode":   { help: "How much of the screen this settings window takes.",
-                              about: { full: "The whole screen, dimmed behind.", side: "A panel on the right; your wallpaper and bars stay in view, so changes show as you make them." } },
+    "settingsPanel.mode":   { help: "Where this settings window sits.",
+                              about: { right: "A panel on the right; the desktop stays in view.", left: "A panel on the left; the desktop stays in view.", wide: "Big, over the desktop. It turns see-through for a moment after a change." } },
     "launcher.emoji":       { help: "Type : in the launcher to search emoji.",
                               about: { "true": ": switches to emoji.", "false": ": is just a character." } },
     "launcher.windows":     { help: "Type > in the launcher to search open windows.",

@@ -1,5 +1,5 @@
 // Unit tests for the shell's pure JS logic. Run: node tests/run.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 import strictAssert from "node:assert/strict";
 const assert = { ...strictAssert, deepEqual: (a, b, m) => strictAssert.equal(JSON.stringify(a), JSON.stringify(b), m), equal: strictAssert.equal };
@@ -611,17 +611,12 @@ test("proc telemetry parsing", () => {
 });
 
 // --- layout ---
-test("instrument preset is the default; bottom line modes round-trip", () => {
+test("instrument preset is the default", () => {
     const c = config.parse("{}").config;
     assert.equal(c.layout.preset, "instrument");
     const p = layout.profileFor(c.layout, "DP-2");
     assert.deepEqual(p.edges.top.start.map(layout.widgetId), ["workspaceName", "strip"]);
     assert.equal(p.edges.bottom.size, 22);
-    assert.equal(layout.bottomMode(p.edges.bottom), "slim");
-    layout.BOTTOM_MODES.forEach(m => {
-        const e = Object.assign({}, p.edges.bottom, layout.bottomPatch(m));
-        assert.equal(layout.bottomMode(e), m);
-    });
     assert.equal(c.screens.targets, true);
 });
 test("workspace label styles; screen choices validate", () => {
@@ -930,8 +925,47 @@ test("settings: every row and every feature setting has plain words, none left o
     for (const [w, place] of [["clock", "bar"], ["spectrum", "desktop"]]) for (const o of layout.widgetOptions(w, place)) used.add("widget." + o.key);
     for (const id of used) assert.ok(sets.HELP[id] && sets.HELP[id].help, "no help for " + id);
     for (const id in sets.HELP) assert.ok(used.has(id), "help for a row that is gone: " + id);
-    const pages = /readonly property var pages: \[([^\]]*)\]/.exec(qml)[1].split(",").length;
-    assert.equal(sets.PAGES.length, pages);
+    const block = /readonly property var pages: \[([\s\S]*?)\n    \]/.exec(qml)[1];
+    assert.deepEqual([...block.matchAll(/\["([^"]+)", "/g)].map(m => m[1]), Object.keys(sets.PAGES));
+});
+test("settings: every pictured choice has its picture, none left over", () => {
+    const dir = new URL("../shell/Settings/pics/", import.meta.url), S = layout.SCREEN_CHOICES;
+    const values = { "layout.preset": Object.keys(layout.PRESETS), "layout.style": layout.STYLES, "layout.look": layout.BAR_LOOKS, "layout.plates": layout.PLATES,
+        "side.look": layout.SIDEBAR_LOOKS, "side.arrange": layout.SIDEBAR_ARRANGE, "side.card": layout.CARD_LOOKS,
+        "dock.shape": layout.DOCK_SHAPES, "dock.look": layout.LOOKS, "dock.cell": layout.DOCK_CELLS, "dock.marker": layout.DOCK_MARKS,
+        "screens.frame": S.frame, "screens.outline": S.outline, "screens.wsLook": S.wsLook, "screens.toast": S.toast, "screens.meter": S.meter,
+        "launcher.style": feat.SCHEMA.launcher.style.choices, "dashboard.style": feat.SCHEMA.dashboard.style.choices };
+    assert.deepEqual(Object.keys(values).sort(), Object.keys(sets.PICS).sort());
+    const want = Object.entries(values).flatMap(([h, v]) => v.map(x => sets.pic(h, x).slice(5)));
+    assert.deepEqual(readdirSync(dir).sort(), want.sort());
+});
+test("settings: what would do nothing says why, and its fix makes it work", () => {
+    const c = config.parse(JSON.stringify({ layout: { preset: "hud" } })).config, p = layout.profileFor(c.layout, "DP-2");
+    const x = { c, edges: p.edges, which: "top", edge: p.edges.top, side: p.sidebar, dock: p.dock };
+    const o = sets.off("dock.shape", x);
+    assert.deepEqual([o.hid, o.value], ["dock.mode", "always"]);
+    assert.equal(sets.off("dock.shape", { ...x, dock: { ...p.dock, mode: "always" } }), null);
+    assert.equal(sets.off("dock.mode", x), null);
+    assert.ok(sets.off("layout.turn", x));
+    assert.equal(sets.off("layout.look", x), null);
+    assert.equal(sets.off("layout.look", { ...x, which: "left", edge: p.edges.left }).hid, "layout.style");
+    assert.equal(sets.off("layout.style", { ...x, which: "left", edge: p.edges.left }), null);
+});
+test("layout: a setting for all screens clears the screens' own; widget lists stay", () => {
+    const l = { preset: "hud", monitors: { "DP-2": { edges: { top: { look: "wire", size: 30 } }, desktop: ["lattice"] } } };
+    layout.setAt(l, "*", ["edges", "top", "look"], "plate");
+    layout.setAt(l, "*", ["desktop"], ["media"]);
+    assert.deepEqual(l.monitors, { "DP-2": { edges: { top: { size: 30 } }, desktop: ["lattice"] }, "*": { edges: { top: { look: "plate" } }, desktop: ["media"] } });
+    layout.setAt(l, "DP-2", ["edges", "top", "look"], "ruler");
+    assert.equal(l.monitors["DP-2"].edges.top.look, "ruler");
+    assert.equal(l.monitors["*"].edges.top.look, "plate");
+    // a preset for all screens reaches one that had its own; its widgets wait while a preset brings its own
+    l.monitors["DP-2"].preset = "wire";
+    layout.pickPreset(l, l.monitors["*"], "*", "pile");
+    assert.equal(l.preset, "pile");
+    assert.deepEqual(l.monitors["DP-2"], { desktopKept: ["lattice"] });
+    layout.pickPreset(l, l.monitors["*"], "*", "hud");
+    assert.deepEqual(l.monitors["DP-2"], { desktop: ["lattice"] });
 });
 test("settings: every widget has a line in the add menus, none left over", () => {
     assert.deepEqual(Object.keys(sets.BAR_WIDGETS).sort(), Object.keys(layout.WIDGETS).sort());
