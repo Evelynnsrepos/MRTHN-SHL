@@ -158,7 +158,7 @@ Scope {
                                 Behavior on rotation { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
                                 layer.enabled: rotation !== 0; layer.smooth: true
                                 HoverHandler { id: touch }
-                                Rectangle { visible: col.pile; anchors.fill: parent; color: Theme.bg; border.color: Qt.alpha(Theme.main, touch.hovered ? 1 : 0.5); antialiasing: true }
+                                Rectangle { visible: col.pile || root.look === "slab"; anchors.fill: parent; color: Theme.bg; border.color: Qt.alpha(Theme.main, touch.hovered ? 1 : 0.5); antialiasing: true }
                                 KitHost {
                                     id: kit
                                     spec: slot.modelData; frame: root.frame; edge: root; card: root.spec.card || "box"
