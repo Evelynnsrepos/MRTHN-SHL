@@ -86,5 +86,5 @@ Singleton {
     readonly property int tSlow: Config.timings.slow
     readonly property int stagger: Config.timings.stagger
     readonly property real speed: Config.timings.speed
-    function dur(ms) { return intensity === "off" ? 0 : Math.round(ms * (intensity === "calm" ? 0.6 : 1) / speed); }
+    function dur(ms) { return intensity === "off" ? 0 : Math.round(ms / (intensity === "calm" ? 0.6 : 1) / speed); }
 }
