@@ -77,7 +77,7 @@ PanelWindow {
     readonly property var awayRows: fRows("idle").concat(fRows("nightLight"))
     function lookPick(keys) { return keys.map(k => lookRows.find(r => r.key === k)); }
     readonly property var serviceRows: fRows("media").concat(fRows("bluetooth"), fRows("weather"), lookPick(["clipboard", "calendar"]))
-    readonly property var launcherRows: [showing(fRow("launcher", "style"), () => demoPanel("launcher")), showing(fRow("dashboard", "style"), () => demoPanel("dashboard")), fRow("launcher", "emoji"), fRow("launcher", "windows")].concat(lookPick(["terminal"]))
+    readonly property var launcherRows: [showing(fRow("launcher", "style"), () => demoPanel("launcher")), fRow("launcher", "emoji"), fRow("launcher", "windows")].concat(lookPick(["terminal"]), showing(fRow("dashboard", "style"), () => demoPanel("dashboard")))
     readonly property var wallRows: lookPick(["wallpaper", "wallpaperDir", "background"])
     readonly property var colorRows: lookPick(["source", "channel", "main", "accent", "bg", "ink", "alarm", "appTheme"])
     readonly property var captureRows: fRows("record")
@@ -320,7 +320,7 @@ PanelWindow {
         { hid: "look.clipboard", group: "Extras", key: "clipboard",  label: "Clipboard history", kind: "bool" },
         { hid: "look.appTheme", group: "Extras", key: "appTheme",   label: "Theme other apps", kind: "bool" },
         { hid: "look.calendar", group: "Extras", key: "calendar",   label: "Calendar events",  kind: "bool" },
-        { hid: "look.terminal", group: "Extras", key: "terminal",   label: "Terminal",         kind: "text" }
+        { hid: "look.terminal", group: "Launcher", key: "terminal",   label: "Terminal",         kind: "text" }
     ]
 
     // ── what only shows for a moment: SHOW ME on its row, and at once after a change (auto) ──
@@ -711,7 +711,7 @@ PanelWindow {
         property bool newGroup: false
         readonly property string grp: root.groupOf(r)
         readonly property var off: root.query ? root.offWhy(r) : null       // only a search shows blocked ones
-        readonly property bool beside: !off && (r.kind === "bool" || r.kind === "button" || r.kind === "status" || r.kind === "number" && width > 560)
+        readonly property bool beside: !off && (r.kind === "bool" || r.kind === "button" || r.kind === "status" && root.shown(r).length < 24 || r.kind === "number" && width > 560)
         readonly property string hint: ctl.item && ctl.item.hint || ""
         readonly property string now: off ? "" : hint || (r.about ? r.about(root.value(r)) : r.kind === "choice" || r.kind === "bool" || r.kind === "status" ? SetJs.about(r.hid, root.value(r)) : "")
         readonly property bool canShow: !!r.demo && !off && [false, "off", "never"].indexOf(root.value(r)) < 0
@@ -734,7 +734,7 @@ PanelWindow {
                 }
                 MText { visible: raw !== ""; width: parent.width; wrapMode: Text.Wrap; raw: SetJs.help(line.r.hid).help; maxLength: 300; font.pixelSize: 12; color: Qt.alpha(Theme.ink, 0.65) }
                 // always keeps its line where there is something to say, so pointing at choices moves nothing
-                MText { visible: line.now !== "" || line.r.kind === "choice" && !line.off; width: parent.width; wrapMode: Text.Wrap; raw: line.now ? (line.hint ? "▸ " : "Now: ") + line.now : " "; maxLength: 300; font.pixelSize: 12; color: line.hint ? Theme.accent : Theme.main }
+                MText { visible: line.now !== "" || line.r.kind === "choice" && !line.off && line.r.choices.some(c => root.choiceNote(line.r, c)); width: parent.width; wrapMode: Text.Wrap; raw: line.now ? (line.hint ? "▸ " : "Now: ") + line.now : " "; maxLength: 300; font.pixelSize: 12; color: line.hint ? Theme.accent : Theme.main }
             }
             Loader {
                 id: ctl
@@ -862,7 +862,7 @@ PanelWindow {
         y: root.side ? 12 : (root.height - height) / 2 + (1 - root.life) * 20
         opacity: root.life * (root.peek ? 0.12 : 1)
         Behavior on opacity { enabled: root.life === 1; NumberAnimation { duration: Theme.dur(Theme.tFast) } }
-        color: Qt.alpha(Theme.bg, 0.97)
+        color: Theme.bg
         border.color: Qt.alpha(Theme.main, 0.5)
         MouseArea { anchors.fill: parent; onClicked: keys.forceActiveFocus() }
 
@@ -1167,7 +1167,7 @@ PanelWindow {
                     anchors { top: pal.bottom; topMargin: 12; left: parent.left; right: parent.right; rightMargin: 14; bottom: parent.bottom }
                     clip: true
                     cellWidth: root.side ? 230 : 280; cellHeight: root.side ? 150 : 180
-                    model: wallFiles
+                    model: root.mode === "wall" ? wallFiles : null      // not every picture each time settings opens
                     currentIndex: root.pickIndex
                     highlightFollowsCurrentItem: false
                     onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
