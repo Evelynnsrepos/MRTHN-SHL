@@ -20,6 +20,9 @@ WidgetBase {
     readonly property int active: Math.max(0, list.findIndex(w => w.isActive))
     function short(w) { const l = Config.wsShort(w.idx); return l || String(w.idx).padStart(2, "0"); }
     function word(w) { return (w.name || "Sector").toUpperCase(); }
+    // the same in the label style, for the looks that write the name out: "WORK", "01", "一号区", "WORK // 一区"
+    function named(w) { return Config.screens.wsLabels === "name" ? word(w) : Config.wsLabel(w.name, w.idx).toUpperCase(); }
+    readonly property string face: ["chinese", "japanese"].indexOf(Config.screens.wsLabels) >= 0 ? Theme.kanji : Theme.headline
     readonly property Item shown: look === "trajectory" ? traj : look === "ring" ? ring : look === "wall" ? wall : look === "stack" ? stack : look === "tabs" ? tabs : look === "shingle" ? shingle : g
     implicitWidth: shown.implicitWidth; implicitHeight: shown.implicitHeight
 
@@ -43,11 +46,11 @@ WidgetBase {
         implicitHeight: 22
         Shape {
             ShapePath {
-                strokeColor: Theme.main; strokeWidth: 2; fillColor: "transparent"
+                strokeColor: root.main; strokeWidth: 2; fillColor: "transparent"
                 PathPolyline { path: [Qt.point(12, 11), Qt.point(12 + root.active * traj.pitch, 11)] }
             }
             ShapePath {
-                strokeColor: Theme.main; strokeWidth: 1; fillColor: "transparent"
+                strokeColor: root.main; strokeWidth: 1; fillColor: "transparent"
                 strokeStyle: ShapePath.DashLine; dashPattern: [1, 3]
                 PathPolyline { path: [Qt.point(12 + root.active * traj.pitch, 11), Qt.point(12 + Math.max(0, root.list.length - 1) * traj.pitch, 11)] }
             }
@@ -62,8 +65,8 @@ WidgetBase {
                     readonly property bool on: parent.modelData.isActive
                     x: -width / 2; y: -height / 2
                     width: on ? 18 : 7; height: width; radius: width / 2
-                    color: on || parent.index < root.active ? (on ? "transparent" : Theme.main) : Theme.bg
-                    border.color: parent.modelData.isUrgent ? Theme.alarm : on ? Theme.accent : Theme.main
+                    color: on || parent.index < root.active ? (on ? "transparent" : root.main) : Theme.bg
+                    border.color: parent.modelData.isUrgent ? Theme.alarm : on ? Theme.accent : root.main
                     border.width: on ? 2 : 1.5
                     Rectangle { visible: parent.on; anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: Theme.accent }
                 }
@@ -92,7 +95,7 @@ WidgetBase {
             width: 24; height: 24
             anchors.verticalCenter: parent.verticalCenter
             property var l: root.list
-            property color c: Theme.main
+            property color c: root.main
             property color hot: Theme.accent
             onLChanged: requestPaint(); onCChanged: requestPaint()
             onPaint: {
@@ -117,7 +120,7 @@ WidgetBase {
             FontMetrics { id: rwFm; font: rw.font }
             width: Math.max(root.widest(rsFm, root.list.map(w => root.short(w))), root.widest(rwFm, root.list.map(w => root.word(w).slice(0, 20))))
             MText { id: rs; text: root.list[root.active] ? root.short(root.list[root.active]) : ""; font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 11; color: Theme.accent }
-            MText { id: rw; raw: root.list[root.active] ? root.word(root.list[root.active]) : ""; maxLength: 20; font.family: Theme.micro; font.pixelSize: 9; color: Theme.main }
+            MText { id: rw; raw: root.list[root.active] ? root.word(root.list[root.active]) : ""; maxLength: 20; font.family: Theme.micro; font.pixelSize: 9; color: root.main }
         }
     }
 
@@ -132,14 +135,14 @@ WidgetBase {
                 required property var modelData
                 readonly property bool on: modelData.isActive
                 width: wt.implicitWidth + 12; height: 22
-                color: on ? Theme.main : "transparent"
+                color: on ? root.main : "transparent"
                 border.color: modelData.isUrgent ? Theme.alarm : "transparent"
                 MText {
                     id: wt
                     anchors.centerIn: parent
-                    raw: root.word(parent.modelData)
-                    maxLength: 20
-                    font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
+                    raw: root.named(parent.modelData)
+                    maxLength: 24
+                    font.family: root.face; font.weight: Font.Black; font.pixelSize: 16
                     font.variableAxes: ({ "wdth": 125 })
                     color: parent.on ? Theme.bg : parent.modelData.isOccupied ? Qt.alpha(Theme.ink, 0.45) : Qt.alpha(Theme.ink, 0.2)
                 }
@@ -161,15 +164,15 @@ WidgetBase {
                 width: 26; height: on ? 24 : 20
                 anchors.verticalCenter: parent.verticalCenter
                 transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.25, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
-                color: on ? Theme.main : "transparent"
-                border.color: modelData.isUrgent ? Theme.alarm : Qt.alpha(Theme.main, modelData.isOccupied || on ? 1 : 0.4)
+                color: on ? root.main : "transparent"
+                border.color: modelData.isUrgent ? Theme.alarm : Qt.alpha(root.main, modelData.isOccupied || on ? 1 : 0.4)
                 MText {
                     anchors.centerIn: parent
                     text: root.short(parent.modelData)
                     font.family: parent.on ? Theme.headline : (Config.wsKanji ? Theme.kanji : Theme.micro)
                     font.weight: parent.on ? Font.Black : Font.Normal
                     font.pixelSize: parent.on ? 13 : 10
-                    color: parent.on ? Theme.bg : Theme.main
+                    color: parent.on ? Theme.bg : root.main
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(parent.modelData) }
             }
@@ -185,7 +188,7 @@ WidgetBase {
             FontMetrics { id: stFm; font: st.font }
             width: root.widest(stFm, root.list.map(w => root.word(w).slice(0, 24))) + 6
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13
-            color: Theme.main
+            color: root.main
         }
     }
 
@@ -207,15 +210,15 @@ WidgetBase {
                     border.color: Theme.alarm; border.width: tab.modelData.isUrgent ? 2 : 0
                     MText {
                         id: tt; anchors.centerIn: parent
-                        raw: tab.modelData.name ? root.word(tab.modelData) : root.short(tab.modelData); maxLength: 20
-                        font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13; font.variableAxes: ({ "wdth": 125 })
+                        raw: tab.modelData.name ? root.named(tab.modelData) : root.short(tab.modelData); maxLength: 24
+                        font.family: root.face; font.weight: Font.Black; font.pixelSize: 13; font.variableAxes: ({ "wdth": 125 })
                         color: tab.on ? Theme.bg : Qt.alpha(Theme.ink, 0.7)
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(tab.modelData) }
                 }
                 Rectangle {
                     width: 18; height: 26                                       // always there, so tabs never shift
-                    color: tab.count > 0 ? Theme.main : tab.on ? Theme.ink : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.16))
+                    color: tab.count > 0 ? root.main : tab.on ? Theme.ink : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.16))
                     MText { anchors.centerIn: parent; text: tab.count > 0 ? String(Math.min(99, tab.count)) : ""; font.weight: Font.Bold; font.pixelSize: 12; color: Theme.bg }
                 }
             }
@@ -227,10 +230,10 @@ WidgetBase {
         id: shingle
         visible: root.look === "shingle"
         readonly property int h: Math.min(root.thick, 60)
-        readonly property int plateW: { let w = 0; for (const x of root.list) w = Math.max(w, shFm.advanceWidth(root.word(x).slice(0, 14))); return Math.ceil(w) + 56; }
+        readonly property int plateW: { let w = 0; for (const x of root.list) w = Math.max(w, shFm.advanceWidth(root.named(x).slice(0, 18))); return Math.ceil(w) + 56; }
         readonly property int pitch: plateW - 22
         implicitWidth: Math.max(1, root.list.length) * pitch + 22; implicitHeight: h
-        FontMetrics { id: shFm; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 19; font.variableAxes: ({ "wdth": 125 }) }
+        FontMetrics { id: shFm; font.family: root.face; font.weight: Font.Black; font.pixelSize: 19; font.variableAxes: ({ "wdth": 125 }) }
         Repeater {
             model: shingle.visible ? root.list : []
             Item {
@@ -245,15 +248,15 @@ WidgetBase {
                     width: parent.width; height: sh.on ? shingle.h : shingle.h * 0.76
                     Behavior on height { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
                     Behavior on y { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
-                    color: sh.on ? Theme.main : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, Math.max(0.08, 0.24 - sh.index * 0.05)))
+                    color: sh.on ? root.main : Qt.tint(Theme.bg, Qt.alpha(Theme.ink, Math.max(0.08, 0.24 - sh.index * 0.05)))
                     border.color: Theme.alarm; border.width: sh.modelData.isUrgent ? 2 : 0
                     antialiasing: true
                     transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.4, 0, shingle.h * 0.2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                 }
                 MText {
                     anchors.centerIn: parent
-                    raw: root.word(sh.modelData).slice(0, 14)
-                    font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: sh.on ? 19 : 13; font.variableAxes: ({ "wdth": 125 })
+                    raw: root.named(sh.modelData).slice(0, 18)
+                    font.family: root.face; font.weight: Font.Black; font.pixelSize: sh.on ? 19 : 13; font.variableAxes: ({ "wdth": 125 })
                     color: sh.on ? Theme.bg : sh.modelData.isOccupied ? Theme.ink : Qt.alpha(Theme.ink, 0.5)
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(sh.modelData) }
@@ -286,18 +289,18 @@ WidgetBase {
                     anchors.centerIn: parent
                     width: root.vertical ? slot.base : len
                     height: root.vertical ? len : slot.base
-                    color: slot.modelData.isActive ? Theme.main : "transparent"
-                    border.color: slot.modelData.isUrgent ? Theme.alarm : Theme.main
+                    color: slot.modelData.isActive ? root.main : "transparent"
+                    border.color: slot.modelData.isUrgent ? Theme.alarm : root.main
                     border.width: 1
                     Behavior on height { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
                     Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
-                    Rectangle { visible: !slot.glyph && !slot.modelData.isActive && slot.modelData.isOccupied; anchors { fill: parent; margins: 4 } color: Theme.main }
+                    Rectangle { visible: !slot.glyph && !slot.modelData.isActive && slot.modelData.isOccupied; anchors { fill: parent; margins: 4 } color: root.main }
                     MText {
                         visible: !!slot.glyph
                         anchors.centerIn: parent
                         text: slot.glyph
                         font.family: Config.wsKanji ? Theme.kanji : Theme.micro; font.pixelSize: 12
-                        color: slot.modelData.isActive ? Theme.bg : slot.modelData.isOccupied ? Theme.main : Qt.alpha(Theme.main, 0.45)
+                        color: slot.modelData.isActive ? Theme.bg : slot.modelData.isOccupied ? root.main : Qt.alpha(root.main, 0.45)
                     }
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Compositor.focusWorkspace(slot.modelData) }
