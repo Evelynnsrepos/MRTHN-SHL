@@ -6,6 +6,7 @@ QtObject {
     readonly property bool vertical: false
     readonly property bool band: false
     property int size: 40
+    readonly property real width: frame ? frame.screen.width : 0
     readonly property string which: "top"
     readonly property string look: "plain"
     readonly property var spec: ({})

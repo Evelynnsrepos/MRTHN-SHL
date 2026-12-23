@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Theme
 import qs.Widgets
+import qs.Services
 import "../Services/layout.js" as LayoutJs
 
 // One widget of an edge with the plate it sits on (LayoutJs.PLATES), as thick as the whole edge window.
@@ -19,7 +20,8 @@ Item {
     readonly property alias item: host.item
     readonly property string id: LayoutJs.widgetId(spec)
     readonly property bool vertical: edge.vertical
-    readonly property bool lies: vertical && LayoutJs.liesDown(edge.spec, spec)
+    readonly property bool lies: vertical && (LayoutJs.liesDown(edge.spec, spec)
+        || id === "workspaces" && (LayoutJs.widgetLook(spec) || Config.screens.wsLook) !== "band")     // only the squares stand upright
     readonly property bool far: edge.which === "bottom" || edge.which === "right"      // depth counts from the other side
     // widgets that bring cells of their own only take a plate when asked for by name
     readonly property bool own: typeof spec === "object" && !!spec.plates && spec.plates !== "auto"
@@ -100,6 +102,7 @@ Item {
         id: flat
         readonly property bool vertical: false
         readonly property int size: root.edge.size
+        readonly property real width: root.edge.height
         readonly property string look: root.edge.look
         readonly property string which: root.edge.which
         readonly property bool band: root.edge.band
