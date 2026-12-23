@@ -125,14 +125,14 @@ Scope {
             Row {
                 id: startBox
                 spacing: 12
-                anchors.bottom: root.edge === "top" ? undefined : parent.bottom
+                y: root.edge === "top" ? 0 : parent.height - height
                 Repeater { model: root.shaped ? root.spec.start || [] : []; Item { required property var modelData; width: sw.width; height: root.cellThick; WidgetHost { id: sw; spec: modelData; edge: win; anchors.verticalCenter: parent.verticalCenter } } }
             }
-            Loader { id: shapeL; active: root.shaped; anchors.bottom: root.edge === "top" ? undefined : parent.bottom; sourceComponent: DockShape { dock: root } }
+            Loader { id: shapeL; active: root.shaped; y: root.edge === "top" ? 0 : parent.height - height; sourceComponent: DockShape { dock: root } }
             Row {
                 id: endBox
                 spacing: 12
-                anchors.bottom: root.edge === "top" ? undefined : parent.bottom
+                y: root.edge === "top" ? 0 : parent.height - height
                 Repeater { model: root.shaped ? root.spec.end || [] : []; Item { required property var modelData; width: ew.width; height: root.cellThick; WidgetHost { id: ew; spec: modelData; edge: win; anchors.verticalCenter: parent.verticalCenter } } }
             }
         }
