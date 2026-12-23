@@ -60,14 +60,22 @@ Singleton {
     Process {
         id: replay
         running: false
-        onExited: code => { if (root.replayWanted && code !== 0) root.error = "replay buffer stopped (" + code + ")"; }
+        onExited: code => {
+            if (root.replayWanted && root.setup !== setup) root.startReplay();
+            else if (root.replayWanted && code !== 0) root.error = "replay buffer stopped (" + code + ")";
+        }
+        property string setup: ""        // the settings it was started with
     }
     onReplayWantedChanged: startReplay()
+    // other settings for the buffer: end it, onExited starts it again with them
+    readonly property string setup: JSON.stringify(cfg)
+    onSetupChanged: if (replay.running) replay.signal(2)
     function startReplay() {
         if (!replayWanted) { if (replay.running) replay.signal(2); return; }
         if (replay.running) return;
         const out = Compositor.focusedOutput || (Quickshell.screens[0] ? Quickshell.screens[0].name : "");
         if (!out) { replayRetry.restart(); return; }
+        replay.setup = setup;
         replay.command = FeaturesJs.recordArgs(cfg, out, "", dir);
         mkdir.command = ["mkdir", "-p", "--", dir];
         mkdir.then = () => { replay.running = true; };
