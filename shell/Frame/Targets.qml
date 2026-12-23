@@ -39,10 +39,11 @@ PanelWindow {
     function reserved(which) { return frame.reserved(which); }
 
     readonly property var ws: Compositor.activeWorkspace(frame.output)
-    readonly property var wins: ws ? Compositor.niriState.windows.filter(w => w.workspaceId === ws.id && w.layout.onScreen) : []
-    readonly property var focused: wins.find(w => w.isFocused) || null
     // niri 26.04 and older report positions for floating windows only: the frame rebuilds tiled
-    // spots from sizes (Frame.tileBox); the veil still needs niri's own.
+    // spots from sizes (Frame.tileBox)
+    readonly property var wins: ws ? Compositor.niriState.windows.filter(w => w.workspaceId === ws.id).map(w => { const b = frame.tileBox(w); return b ? Object.assign({}, w, { layout: Object.assign({}, w.layout, b) }) : null; })
+        .filter(w => w && w.layout.x < width && w.layout.x + w.layout.w > 0) : []
+    readonly property var focused: wins.find(w => w.isFocused) || null
     readonly property var focusedAny: ws ? Compositor.niriState.windows.find(w => w.workspaceId === ws.id && w.isFocused) || null : null
     readonly property bool placed: !!focused
     // more than one tile in the focused column: the tag then says which (col.row)
