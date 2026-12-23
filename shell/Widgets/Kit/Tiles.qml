@@ -20,7 +20,7 @@ KitBase {
     Plus { x: 8; y: 50 }
     Plus { x: 392; y: 50 }
     Rectangle {
-        x: 26; width: 28; height: 28; radius: 14; color: Notifs.unread ? root.tone : "transparent"; border.color: Theme.ink; border.width: 2
+        x: 26; width: 28; height: 28; radius: 14; color: Notifs.unread ? root.tone : "transparent"; border.color: root.paper; border.width: 2
         MText { anchors.centerIn: parent; text: Math.min(99, Notifs.unread); font.weight: Font.Bold; color: Notifs.unread ? root.onTone : Theme.ink }
     }
     Row {
@@ -33,8 +33,8 @@ KitBase {
                 readonly property var e: root.list[index]
                 width: e.wide; height: 76
                 Rectangle {
-                    width: parent.width; height: 50; color: Qt.tint(Theme.bg, Qt.alpha(Theme.ink, tile.e.on ? 0.75 : 0.3)); border.color: Theme.ink; border.width: ma.containsMouse ? 2 : 1
-                    Pen { anchors { fill: parent; margins: 1 } zoom: root.zoom; deps: [Theme.ink, tile.e.on]; pen: g => { g.fillStyle = Qt.alpha(Theme.ink, tile.e.on ? 1 : 0.35); KitJs.dither(g, width, height, 2, (x, y) => 0.15 + 0.7 * x / width); } }
+                    width: parent.width; height: 50; color: Qt.tint(Theme.bg, Qt.alpha(root.paper, tile.e.on ? 0.75 : 0.3)); border.color: root.paper; border.width: ma.containsMouse ? 2 : 1
+                    Pen { anchors { fill: parent; margins: 1 } zoom: root.zoom; deps: [root.paper, tile.e.on]; pen: g => { g.fillStyle = Qt.alpha(root.paper, tile.e.on ? 1 : 0.35); KitJs.dither(g, width, height, 2, (x, y) => 0.15 + 0.7 * x / width); } }
                     Rectangle { y: 46; width: parent.width; height: 4; color: tile.e.on ? root.tone : Qt.alpha(Theme.ink, 0.5) }
                     Icon { anchors.centerIn: parent; size: 30; name: tile.e.icon; color: Theme.bg; stroke: 2.8 }
                 }

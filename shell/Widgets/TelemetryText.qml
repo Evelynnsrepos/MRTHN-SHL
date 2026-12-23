@@ -8,7 +8,7 @@ ChipW {
     readonly property var parts: [["CPU", Sys.cpu, ""], ["GPU", Sys.gpu, ""], ["RAM", Sys.mem, ""], ["", Sys.temp, "°"]].filter(p => p[1] >= 0)
     label: parts.map(p => (p[0] ? p[0] + " " : "") + p[1] + p[2]).join(" · ")
     brief: String(Sys.cpu)
-    tone: Sys.cpu >= 90 || Sys.temp >= 90 ? Theme.alarm : Theme.main
+    tone: Sys.cpu >= 90 || Sys.temp >= 90 ? Theme.alarm : main
     Component.onCompleted: Sys.watching++
     Component.onDestruction: Sys.watching--
     onClicked: if (panels && panels.dashboard) panels.dashboard.toggle()

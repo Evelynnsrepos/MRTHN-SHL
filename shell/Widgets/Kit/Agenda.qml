@@ -24,7 +24,7 @@ KitBase {
         font.family: Theme.micro; font.pixelSize: 11; color: Qt.alpha(Theme.ink, 0.5)
     }
     // the spine, with a square per event
-    Rectangle { visible: root.list.length > 0; x: 5; y: 6; width: 1; height: Math.max(0, root.bodyHeight - 18); color: Qt.alpha(Theme.main, 0.5) }
+    Rectangle { visible: root.list.length > 0; x: 5; y: 6; width: 1; height: Math.max(0, root.bodyHeight - 18); color: Qt.alpha(root.tone, 0.5) }
     Repeater {
         model: root.list.length
         Item {
@@ -32,11 +32,11 @@ KitBase {
             readonly property var e: root.list[index]
             readonly property bool live: e.start <= root.now
             y: index * 48; width: root.bodyItem.width; height: 44
-            Rectangle { x: 1; y: 4; width: 9; height: 9; color: parent.live || index === 0 ? Theme.main : Theme.bg; border.color: Theme.main }
+            Rectangle { x: 1; y: 4; width: 9; height: 9; color: parent.live || index === 0 ? root.tone : Theme.bg; border.color: root.tone }
             MText {
                 x: 22; y: 0
                 raw: (e.allDay ? "ALL DAY" : Qt.formatTime(new Date(e.start), "HH:mm")) + " · " + (parent.live ? "NOW" : CalJs.when(e, root.now).toUpperCase())
-                maxLength: 60; font.family: Theme.micro; font.pixelSize: 10; color: parent.live ? Theme.main : Qt.alpha(Theme.ink, 0.6)
+                maxLength: 60; font.family: Theme.micro; font.pixelSize: 10; color: parent.live ? root.tone : Qt.alpha(Theme.ink, 0.6)
             }
             MText { x: 22; y: 14; width: parent.width - 22; raw: e.summary; maxLength: 80; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.DemiBold; color: Theme.ink }
             MText { visible: !!e.location; x: 22; y: 32; width: parent.width - 22; raw: e.location || ""; maxLength: 80; elide: Text.ElideRight; font.family: Theme.micro; font.pixelSize: 9; color: Qt.alpha(Theme.ink, 0.45) }

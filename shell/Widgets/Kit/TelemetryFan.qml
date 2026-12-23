@@ -26,12 +26,12 @@ KitBase {
         onPaint: {
             const ctx = getContext("2d"), h = height, tx = width * 0.62, n = root.rows.length;
             ctx.reset();
-            ctx.fillStyle = Theme.main;
+            ctx.fillStyle = root.tone;
             ctx.beginPath(); ctx.arc(8, h / 2, 5, 0, Math.PI * 2); ctx.fill();
             root.rows.forEach((r, i) => {
                 const y = n > 1 ? 14 + i * (h - 28) / (n - 1) : h / 2;
                 const alarm = r.u === "%" && r.v >= root.opt("alarm", 90);
-                ctx.strokeStyle = alarm ? Theme.alarm : i === root.hot ? Theme.main : Theme.ink;
+                ctx.strokeStyle = alarm ? Theme.alarm : i === root.hot ? root.tone : Theme.ink;
                 ctx.lineWidth = 1.5;
                 ctx.beginPath(); ctx.moveTo(8, h / 2); ctx.bezierCurveTo(tx * 0.45, h / 2, tx * 0.55, y, tx, y); ctx.stroke();
                 ctx.strokeStyle = Theme.ink;
@@ -49,7 +49,7 @@ KitBase {
             y: (root.rows.length > 1 ? 14 + index * (root.bodyHeight - 28) / (root.rows.length - 1) : root.bodyHeight / 2) - height / 2
             text: modelData.k + " " + modelData.v + modelData.u
             font.pixelSize: 12
-            color: index === root.hot ? Theme.main : Theme.ink
+            color: index === root.hot ? root.tone : Theme.ink
         }
     }
 }

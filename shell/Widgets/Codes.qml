@@ -13,7 +13,7 @@ WidgetBase {
             id: codes
             target: "MRTHN.SHL // " + output + (Compositor.refreshHz[output] ? " // " + Math.round(Compositor.refreshHz[output]) + "HZ" : "") + " // " + Compositor.kind.toUpperCase()
             font.family: Theme.micro; font.pixelSize: 11
-            color: Theme.main
+            color: main
             Component.onCompleted: play()
         }
     }

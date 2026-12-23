@@ -29,7 +29,7 @@ KitBase {
     Canvas {
         anchors.fill: parent
         property var h: root.hist
-        property color c: Theme.main
+        property color c: root.tone
         property color g: Qt.alpha(Theme.ink, 0.12)
         onHChanged: requestPaint(); onCChanged: requestPaint(); onWidthChanged: requestPaint()
         onPaint: {

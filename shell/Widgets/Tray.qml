@@ -92,8 +92,8 @@ WidgetBase {
         Rectangle {
             anchors.fill: parent
             color: Qt.alpha(Theme.bg, 0.96)
-            border.color: Qt.alpha(Theme.main, 0.5)
-            Rectangle { width: parent.width; height: 2; color: Theme.main; y: root.side === "bottom" ? parent.height - 2 : 0 }
+            border.color: Qt.alpha(root.main, 0.5)
+            Rectangle { width: parent.width; height: 2; color: root.main; y: root.side === "bottom" ? parent.height - 2 : 0 }
             focus: true
             Keys.onEscapePressed: root.closeMenu()
             Column {
@@ -113,7 +113,7 @@ WidgetBase {
                         required property var modelData
                         width: list.width
                         implicitHeight: modelData.isSeparator ? 9 : row.implicitHeight
-                        Rectangle { visible: entry.modelData.isSeparator; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: Qt.alpha(Theme.main, 0.35) }
+                        Rectangle { visible: entry.modelData.isSeparator; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: Qt.alpha(root.main, 0.35) }
                         Row_ {
                             id: row
                             visible: !entry.modelData.isSeparator
@@ -147,7 +147,7 @@ WidgetBase {
         signal pick()
         width: parent ? parent.width : 0
         implicitHeight: 26
-        color: hover.hovered && on ? Qt.alpha(Theme.main, 0.18) : "transparent"
+        color: hover.hovered && on ? Qt.alpha(root.main, 0.18) : "transparent"
         Rectangle { visible: hover.hovered && r.on; width: 2; height: parent.height; color: Theme.accent }
         Row {
             id: rowIn
@@ -158,7 +158,7 @@ WidgetBase {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 10; height: 10; radius: r.radio ? 5 : 0
                 color: r.check === 1 ? Theme.accent : "transparent"
-                border.color: Theme.main
+                border.color: root.main
             }
             IconImage {
                 visible: r.icon !== ""
@@ -180,7 +180,7 @@ WidgetBase {
         MText {
             visible: r.more
             anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            text: "›"; color: Theme.main; font.pixelSize: 13
+            text: "›"; color: root.main; font.pixelSize: 13
         }
         HoverHandler { id: hover }
         TapHandler { enabled: r.on; onTapped: r.pick() }

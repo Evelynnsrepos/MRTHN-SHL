@@ -8,5 +8,7 @@ KitBase {
     id: root
     art: Qt.size(Math.max(1, one.width), Math.max(1, one.height)); maxFit: 1.4; clickable: true
     FlatBar { id: bar; frame: root.frame }
-    WidgetHost { id: one; spec: root.host ? root.host.spec : "clock"; edge: bar }
+    // size is how big the desktop draws the piece, not the widget's own (font) size
+    readonly property var piece: { if (!host) return "clock"; if (typeof host.spec === "string") return host.spec; const o = Object.assign({}, host.spec); delete o.size; return o; }
+    WidgetHost { id: one; spec: root.piece; edge: bar }
 }

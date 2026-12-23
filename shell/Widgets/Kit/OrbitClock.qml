@@ -29,12 +29,12 @@ KitBase {
             const t = d, fr = [(t.getHours() % 12 + t.getMinutes() / 60) / 12, (t.getMinutes() + t.getSeconds() / 60) / 60, t.getSeconds() / 60];
             [[0.48, 0.46], [0.37, 0.35], [0.26, 0.24]].forEach((e, k) => {
                 const rx = w * e[0], ry = h * e[1];
-                ctx.strokeStyle = k === 0 ? Theme.main : Qt.alpha(Theme.ink, 0.25);
+                ctx.strokeStyle = k === 0 ? root.tone : Qt.alpha(Theme.ink, 0.25);
                 ctx.lineWidth = 1.5;
                 ctx.beginPath(); ctx.ellipse(cx - rx, cy - ry, rx * 2, ry * 2); ctx.stroke();
                 if (k === 2 && !root.secs) return;
                 const a = fr[k] * Math.PI * 2 - Math.PI / 2;
-                ctx.fillStyle = k === 2 ? Theme.main : Theme.ink;
+                ctx.fillStyle = k === 2 ? root.tone : Theme.ink;
                 ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 5 - k, 0, Math.PI * 2); ctx.fill();
             });
         }
@@ -52,7 +52,7 @@ KitBase {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(clk.date, "ddd dd MMM").toUpperCase() + " // " + root.months[clk.date.getMonth()]
             font.family: Theme.micro; font.pixelSize: 11
-            color: Theme.main
+            color: root.tone
         }
     }
 }

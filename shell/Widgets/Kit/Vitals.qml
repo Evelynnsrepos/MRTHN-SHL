@@ -13,7 +13,7 @@ KitBase {
     Watch { target: Sys }
     Rectangle { width: 330; height: 2; color: Qt.alpha(Theme.ink, 0.4) }
     Seg { y: 8; width: 330; height: 30; parts: 6; value: Sys.mem / 100; color: Sys.mem >= 90 ? Theme.alarm : root.tone }
-    Micro { x: 8; y: 14; text: "MEM " + SysJs.gb(Sys.memory.used); font.pixelSize: 15; style: Text.Outline; styleColor: Theme.bg }
+    Micro { x: 8; y: 14; text: "MEM " + SysJs.gb(Sys.memory.used); color: Theme.ink; font.pixelSize: 15; style: Text.Outline; styleColor: Theme.bg }
     Rectangle {
         y: 42; width: 330; height: 14; color: Qt.alpha(Theme.ink, 0.13)
         Rectangle { width: parent.width * Sys.cpu / 100; height: 14; color: Theme.ink; Behavior on width { NumberAnimation { duration: Theme.dur(Theme.tSlow) } } }

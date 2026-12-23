@@ -7,6 +7,6 @@ import qs.Services
 ChipW {
     label: Oni.busy ? "ONI ▸▸" : "ONI"
     selected: (!!panels && !!panels.oni && panels.oni.open) || Oni.busy
-    tone: Theme.accent
+    tone: opts.tone ? main : Theme.accent
     onClicked: if (panels && panels.oni) panels.oni.toggle()
 }

@@ -8,7 +8,7 @@ ChipW {
     label: Privacy.busy ? "SIGNAL …" : "SIGNAL " + Privacy.word
     brief: Privacy.armed ? "SEAL" : "OPEN"
     selected: Privacy.armed
-    tone: Privacy.armed ? Theme.alarm : Theme.main
+    tone: Privacy.armed ? Theme.alarm : main
     onClicked: if (panels && panels.signal) panels.signal.toggle(); else Privacy.toggle()
     onSecondary: Privacy.toggle()
 }

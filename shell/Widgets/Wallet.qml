@@ -13,7 +13,7 @@ WidgetBase {
     readonly property color grey: Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.8))
     readonly property var parts: {
         const n = Sys.nets[0], hot = (v, lim, c) => v >= lim ? Theme.alarm : c;
-        return [{ t: "CPU " + Sys.cpu + "%", c: hot(Sys.cpu, 90, Theme.main) }].concat(
+        return [{ t: "CPU " + Sys.cpu + "%", c: hot(Sys.cpu, 90, root.main) }].concat(
             Sys.temp >= 0 ? [{ t: Sys.temp + "°", c: hot(Sys.temp, 85, Theme.accent) }] : [],
             n ? [{ t: "↓" + SysJs.human(n.rx), c: grey }] : [],
             [{ t: "RAM " + Sys.mem + "%", c: hot(Sys.mem, 90, Theme.accent) }],

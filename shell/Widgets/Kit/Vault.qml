@@ -37,7 +37,7 @@ KitBase {
             readonly property var e: root.list[c.i] || { w: { appId: "", id: 0 }, kb: 0 }
             readonly property var entry: DesktopEntries.heuristicLookup(e.w.appId || "")
             readonly property string label: (entry ? entry.name : e.w.appId || "?").toUpperCase()
-            readonly property color hue: PaletteJs.appTone(e.w.appId, Theme.main)
+            readonly property color hue: PaletteJs.appTone(e.w.appId, root.tone)
             readonly property bool big: index === 0 && c.w > 1
             z: big ? 2 : 1
             x: 14 + c.x * 76; y: 56 + c.y * 82; width: c.w * 76 - 4; height: c.h * 82 - 4

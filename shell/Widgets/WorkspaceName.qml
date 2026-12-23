@@ -35,7 +35,7 @@ WidgetBase {
         visible: root.plate
         width: plateRow.implicitWidth + 28; height: root.thick
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.main
+        color: root.main
         Row {
             id: plateRow
             x: 14; anchors.verticalCenter: parent.verticalCenter
@@ -86,7 +86,7 @@ WidgetBase {
                     maxLength: 40
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: root.px
                     font.variableAxes: ({ "wdth": 125 })
-                    color: Theme.main
+                    color: root.main
                 }
                 MText {
                     id: kj
@@ -94,7 +94,7 @@ WidgetBase {
                     y: wsLabel.text ? wsLabel.baselineOffset - baselineOffset : 0
                     raw: root.label.slice(root.cut); maxLength: 20
                     font.family: Theme.kanji; font.weight: Font.Black; font.pixelSize: Math.round(root.px * 1.05)
-                    color: Theme.main
+                    color: root.main
                 }
             }
         }

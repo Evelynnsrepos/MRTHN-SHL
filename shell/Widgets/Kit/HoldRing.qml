@@ -11,7 +11,7 @@ KitBase {
     readonly property string action: ["suspend", "reboot", "logout", "lock"].indexOf(opts.style) >= 0 ? opts.style : "shutdown"
     property real held: 0
     readonly property int lit: Math.round(held * 72)
-    readonly property color hue: action === "lock" || action === "suspend" ? root.tone : Theme.alarm
+    readonly property color hue: opts.tone || action === "lock" || action === "suspend" ? root.tone : Theme.alarm
     art: Qt.size(280, 280); clickable: true
     NumberAnimation { id: fill; target: root; property: "held"; from: 0; to: 1; duration: 1400; onFinished: { root.held = 0; Session.run(root.action); } }
     Pen {

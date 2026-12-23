@@ -11,7 +11,7 @@ ChipW {
     selected: linked > 0
     label: !adapter || !adapter.enabled ? "BT OFF" : linked ? "BT " + String(linked).padStart(2, "0") : "BT ON"
     brief: "BT"
-    tone: adapter && adapter.enabled ? Theme.main : Qt.alpha(Theme.ink, 0.5)
+    tone: adapter && adapter.enabled ? main : Qt.alpha(Theme.ink, 0.5)
     onClicked: if (adapter) adapter.enabled = !adapter.enabled
     onSecondary: if (panels && panels.links) panels.links.toggle()
 }

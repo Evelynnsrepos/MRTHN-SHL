@@ -9,7 +9,7 @@ WidgetBase {
     property string label: ""
     property string brief: label
     property bool selected: false
-    property color tone: Theme.main
+    property color tone: root.main
     signal clicked()
     signal secondary()
     signal wheel(int dir)

@@ -37,7 +37,7 @@ KitBase {
                         ctx.reset();
                         for (let i = 0; i < 30; i++) {
                             const a = Math.PI * 0.8 + i / 29 * Math.PI * 1.4;
-                            ctx.strokeStyle = i / 30 < v ? (hot ? Theme.alarm : Theme.main) : Qt.alpha(Theme.ink, 0.2);
+                            ctx.strokeStyle = i / 30 < v ? (hot ? Theme.alarm : root.tone) : Qt.alpha(Theme.ink, 0.2);
                             ctx.lineWidth = 4;
                             ctx.beginPath();
                             ctx.moveTo(cx + Math.cos(a) * r * 0.76, cy + Math.sin(a) * r * 0.76);
@@ -49,7 +49,7 @@ KitBase {
                 Column {
                     anchors.centerIn: parent
                     MText { anchors.horizontalCenter: parent.horizontalCenter; text: String(cell.value); font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: Math.round(cell.height * 0.22); color: Theme.ink }
-                    MText { anchors.horizontalCenter: parent.horizontalCenter; text: cell.modelData.toUpperCase(); font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+                    MText { anchors.horizontalCenter: parent.horizontalCenter; text: cell.modelData.toUpperCase(); font.family: Theme.micro; font.pixelSize: 10; color: root.tone }
                 }
             }
         }

@@ -23,7 +23,7 @@ KitBase {
             required property int index
             readonly property var e: root.list[index] || { w: { appId: "", id: 0 }, use: { kb: 0, cpu: 0 } }
             readonly property var entry: DesktopEntries.heuristicLookup(e.w.appId || "")
-            readonly property color hue: PaletteJs.appTone(e.w.appId, Theme.main)
+            readonly property color hue: PaletteJs.appTone(e.w.appId, root.tone)
             y: index * 70; width: 320; height: 64
             Rectangle {
                 width: 52; height: 52; radius: 26; border.color: one.e.w.isFocused ? root.tone : Theme.ink; border.width: 2

@@ -7,7 +7,7 @@ import qs.Components
 // The focus timer in its pill. Click: start or pause; wheel: minutes (while idle); right click: reset.
 WidgetBase {
     id: root
-    readonly property color tone: FocusTimer.phase === "break" ? Theme.accent : FocusTimer.paused ? Qt.alpha(Theme.ink, 0.5) : Theme.ink
+    readonly property color tone: FocusTimer.phase === "break" ? Theme.accent : FocusTimer.paused ? Qt.alpha(light, 0.5) : light
     implicitWidth: pill.width; implicitHeight: pill.height
     Rectangle {
         id: pill
@@ -18,7 +18,7 @@ WidgetBase {
         Rectangle {     // how far along, inside the pill's foot
             visible: FocusTimer.phase !== "idle"
             x: pill.radius; y: pill.height - 5; height: 2
-            width: (pill.width - 2 * pill.radius) * FocusTimer.progress; color: Theme.main
+            width: (pill.width - 2 * pill.radius) * FocusTimer.progress; color: root.main
         }
         MText { id: txt; anchors.centerIn: parent; text: FocusTimer.text; font.family: Theme.micro; font.pixelSize: vertical ? 9 : 16; color: root.tone }
     }

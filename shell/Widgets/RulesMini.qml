@@ -18,13 +18,13 @@ WidgetBase {
             Row {
                 required property var modelData
                 spacing: 4
-                MText { text: String(modelData.idx).padStart(2, "0"); font.family: Theme.micro; font.pixelSize: 10; color: modelData.isActive ? Theme.main : Qt.alpha(Theme.ink, 0.6) }
+                MText { text: String(modelData.idx).padStart(2, "0"); font.family: Theme.micro; font.pixelSize: 10; color: modelData.isActive ? root.main : Qt.alpha(Theme.ink, 0.6) }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
                     Repeater {
                         model: Math.min(4, Compositor.windowsFor(modelData.id).length)
-                        Rectangle { required property int index; width: 22 - index * 4; height: 2; color: Theme.main }
+                        Rectangle { required property int index; width: 22 - index * 4; height: 2; color: root.main }
                     }
                 }
                 TapHandler { onTapped: Compositor.focusWorkspace(parent.modelData) }

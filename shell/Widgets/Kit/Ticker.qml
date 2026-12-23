@@ -18,7 +18,7 @@ KitBase {
     bodyHeight: 96
     Rectangle {
         width: parent.width; height: 62
-        color: root.alarm ? "#FF4A10" : Theme.main
+        color: root.alarm ? "#FF4A10" : root.tone
         Marquee { anchors.fill: parent; text: root.headline.toUpperCase().slice(0, 80); twin: "通知"; size: 40; speed: 120; color: Theme.bg }
     }
     Rectangle {

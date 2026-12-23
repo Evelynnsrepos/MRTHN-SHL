@@ -25,8 +25,8 @@ WidgetBase {
                     spacing: 8
                     Rectangle {
                         width: k.implicitWidth + 10; height: 20; radius: 3
-                        color: ma.containsMouse ? Theme.main : "transparent"; border.color: ma.containsMouse ? Theme.main : Theme.ink; border.width: 1.5
-                        MText { id: k; anchors.centerIn: parent; raw: String(Keybinds.binds[hint.modelData[0]] || "").replace("Mod+", ""); font.weight: Font.Bold; font.pixelSize: 11; color: ma.containsMouse ? Theme.bg : Theme.ink }
+                        color: ma.containsMouse ? root.main : "transparent"; border.color: ma.containsMouse ? root.main : root.light; border.width: 1.5
+                        MText { id: k; anchors.centerIn: parent; raw: String(Keybinds.binds[hint.modelData[0]] || "").replace("Mod+", ""); font.weight: Font.Bold; font.pixelSize: 11; color: ma.containsMouse ? Theme.bg : root.light }
                     }
                     MText { anchors.verticalCenter: parent.verticalCenter; text: hint.modelData[1]; font.pixelSize: 13 }
                 }

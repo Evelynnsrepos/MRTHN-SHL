@@ -39,7 +39,7 @@ WidgetBase {
                 required property var modelData
                 readonly property var entry: DesktopEntries.heuristicLookup(modelData.appId || "")
                 readonly property int kb: Procs.of(modelData.pid || 0).kb
-                readonly property color tone: PaletteJs.appTone(modelData.appId, Theme.main)
+                readonly property color tone: PaletteJs.appTone(modelData.appId, root.main)
                 // 64 px, up to 300 at 6 GB and more
                 width: Math.round(64 + 236 * Math.sqrt(Math.min(1, kb / 6291456))); height: root.thick - 8
                 Behavior on width { NumberAnimation { duration: Theme.dur(Theme.tSlow); easing.type: Easing.OutCubic } }
@@ -77,8 +77,8 @@ WidgetBase {
                 readonly property var entry: DesktopEntries.heuristicLookup(modelData.appId || "")
                 implicitWidth: root.vertical ? root.thick - 12 : Math.min(root.opt("width", 180), row.implicitWidth + 16)
                 implicitHeight: root.vertical ? root.thick - 12 : 24
-                color: modelData.isFocused ? Theme.main : "transparent"
-                border.color: Qt.alpha(Theme.main, modelData.isFocused ? 1 : 0.45)
+                color: modelData.isFocused ? root.main : "transparent"
+                border.color: Qt.alpha(root.main, modelData.isFocused ? 1 : 0.45)
                 clip: true
                 Row {
                     id: row

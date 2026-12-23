@@ -12,7 +12,7 @@ WidgetBase {
             raw: String(opt("text", ""))
             maxLength: 80
             font.family: Theme.micro; font.pixelSize: 10
-            color: Qt.alpha(Theme.main, 0.6)
+            color: Qt.alpha(main, 0.6)
         }
     }
 }

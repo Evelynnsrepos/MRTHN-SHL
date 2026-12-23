@@ -32,7 +32,7 @@ KitBase {
                     elide: Text.ElideNone
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: Math.round(root.bodyHeight / 8)
                     font.variableAxes: ({ "wdth": 125 })
-                    color: index === 6 ? Theme.main : Qt.alpha(Theme.ink, 0.12)
+                    color: index === 6 ? root.tone : Qt.alpha(Theme.ink, 0.12)
                 }
             }
         }

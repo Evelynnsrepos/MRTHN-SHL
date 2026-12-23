@@ -34,10 +34,10 @@ KitBase {
         visible: !!root.w
         x: temp.implicitWidth + 18; y: 10
         spacing: 4
-        MText { raw: root.w ? String(root.w.word).toUpperCase() : ""; maxLength: 40; font.family: Theme.micro; font.pixelSize: 13; color: Theme.main }
+        MText { raw: root.w ? String(root.w.word).toUpperCase() : ""; maxLength: 40; font.family: Theme.micro; font.pixelSize: 13; color: root.tone }
         MText { width: temp.parent.width - temp.implicitWidth - 18; wrapMode: Text.Wrap; maximumLineCount: 2; raw: root.w ? "FEELS " + Math.round(root.w.feels) + Weather.unit + " · WIND " + Math.round(root.w.wind) + " · HUM " + Math.round(root.w.humidity) + "%" : ""; maxLength: 80; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.6) }
     }
-    Rectangle { visible: !!root.w; y: 100; width: parent.width; height: 1; color: Qt.alpha(Theme.main, 0.4) }
+    Rectangle { visible: !!root.w; y: 100; width: parent.width; height: 1; color: Qt.alpha(root.tone, 0.4) }
     Repeater {
         model: root.days.length
         Item {
@@ -55,7 +55,7 @@ KitBase {
                     anchors.verticalCenter: parent.verticalCenter; height: 6
                     x: (d.min - root.lo) / span * track.width
                     width: Math.max(4, (d.max - d.min) / span * track.width)
-                    color: index === 0 ? Theme.main : Qt.alpha(Theme.main, 0.55)
+                    color: index === 0 ? root.tone : Qt.alpha(root.tone, 0.55)
                 }
             }
             MText { x: parent.width - 38; anchors.verticalCenter: parent.verticalCenter; raw: Math.round(d.max) + "°"; maxLength: 6; font.family: Theme.micro; font.pixelSize: 10; color: Theme.ink }

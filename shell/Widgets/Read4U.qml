@@ -9,7 +9,7 @@ import qs.Services
 ChipW {
     label: Read4U.paused ? "‖ READ" : Read4U.speaking ? "▶ " + Read4U.current.slice(0, 32) + (Read4U.waiting ? " +" + Read4U.waiting : "") : "READ"
     brief: Read4U.speaking ? "▶" : "RD"
-    tone: Read4U.error ? Theme.alarm : Theme.main
+    tone: Read4U.error ? Theme.alarm : main
     selected: Read4U.speaking
     onClicked: Read4U.run("sel")
     onSecondary: Read4U.run("clip")

@@ -33,13 +33,13 @@ WidgetBase {
             visible: root.items.includes("cpu")
             spacing: 6
             Pair { k: "CPU"; v: Sys.cpu + "%"; tone: Sys.cpu >= 90 ? Theme.alarm : Theme.ink }
-            Spark { width: 56; height: 11; anchors.verticalCenter: parent.verticalCenter; values: Sys.cpuHist.slice(-30); color: Theme.main; lineWidth: 1 }
+            Spark { width: 56; height: 11; anchors.verticalCenter: parent.verticalCenter; values: Sys.cpuHist.slice(-30); color: root.main; lineWidth: 1 }
         }
         Pair { visible: root.items.includes("gpu") && Sys.gpu >= 0; k: "GPU"; v: Sys.gpu + "%" + (Sys.temp >= 0 ? " · " + Sys.temp + "°" : "") }
         Pair { visible: root.items.includes("mem"); k: "MEM"; v: Sys.mem + "%" }
         Pair { visible: root.items.includes("net"); k: "NET"; v: root.n ? SysJs.human(root.n.rx) + "/s" : "—" }
         Pair { visible: root.items.includes("vol"); k: "VOL"; v: Audio.muted ? "MUTE" : String(Math.round(Audio.volume * 100)); tone: Audio.muted ? Theme.alarm : Theme.ink }
-        Pair { visible: root.items.includes("mic"); k: "MIC"; v: Audio.micMuted ? "OFF" : "ON"; tone: Audio.micMuted ? Qt.alpha(Theme.ink, 0.6) : Theme.main }
+        Pair { visible: root.items.includes("mic"); k: "MIC"; v: Audio.micMuted ? "OFF" : "ON"; tone: Audio.micMuted ? Qt.alpha(Theme.ink, 0.6) : root.main }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.panels && root.panels.dashboard) root.panels.dashboard.toggle() }
 }

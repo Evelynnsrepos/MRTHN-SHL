@@ -21,7 +21,7 @@ KitBase {
             Row {
                 required property var modelData
                 spacing: 10
-                Rectangle { width: 2; height: 30; color: modelData.urgency === 2 ? Theme.alarm : Theme.main }
+                Rectangle { width: 2; height: 30; color: modelData.urgency === 2 ? Theme.alarm : root.tone }
                 Column {
                     MText { width: col.width - 14; raw: (modelData.app + " // " + modelData.summary).toUpperCase(); maxLength: 90; font.pixelSize: 12 }
                     MText { width: col.width - 14; raw: modelData.body; maxLength: 120; font.family: Theme.micro; font.pixelSize: 10; color: Qt.alpha(Theme.ink, 0.5) }

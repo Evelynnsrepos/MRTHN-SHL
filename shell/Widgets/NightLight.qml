@@ -9,7 +9,7 @@ ChipW {
     label: n.mode === "off" ? "NIGHT OFF" : n.mode === "on" ? "NIGHT " + n.temperature + "K" : "NIGHT AUTO"
     brief: "NL"
     selected: Display.nightOn && n.mode === "on"
-    tone: n.mode === "off" ? Qt.alpha(Theme.ink, 0.6) : Theme.accent
+    tone: n.mode === "off" ? Qt.alpha(light, 0.6) : opts.tone ? main : Theme.accent
     onClicked: Display.cycleNight()
     onWheel: dir => Config.save({ nightLight: { temperature: Math.max(1500, Math.min(6000, n.temperature - dir * 100)) } })
     onSecondary: if (panels && panels.optics) panels.optics.toggle()

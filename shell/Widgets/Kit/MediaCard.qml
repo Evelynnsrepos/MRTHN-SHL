@@ -19,8 +19,8 @@ KitBase {
     Rectangle {
         id: art
         width: 120; height: 120
-        color: root.player ? Theme.main : Qt.alpha(Theme.ink, 0.06)
-        MText { visible: !root.player; anchors.centerIn: parent; text: "NO CARRIER"; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+        color: root.player ? root.tone : Qt.alpha(Theme.ink, 0.06)
+        MText { visible: !root.player; anchors.centerIn: parent; text: "NO CARRIER"; font.family: Theme.micro; font.pixelSize: 10; color: root.tone }
         Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; source: root.player ? NotifsJs.safeImage(root.player.trackArtUrl) : ""; asynchronous: true }
     }
     Column {
@@ -33,10 +33,10 @@ KitBase {
         Row {
             spacing: 6
             visible: !!root.player
-            Chip { label: "◂◂"; onClicked: if (root.player && root.player.canGoPrevious) root.player.previous() }
-            Chip { label: root.player && root.player.isPlaying ? "PAUSE" : "PLAY"; selected: !!root.player && root.player.isPlaying; onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying() }
-            Chip { label: "▸▸"; onClicked: if (root.player && root.player.canGoNext) root.player.next() }
-            Chip { visible: root.players.length > 1; label: "⇄"; onClicked: root.pick = (root.players.indexOf(root.player) + 1) % root.players.length }
+            Chip { tone: root.tone; label: "◂◂"; onClicked: if (root.player && root.player.canGoPrevious) root.player.previous() }
+            Chip { tone: root.tone; label: root.player && root.player.isPlaying ? "PAUSE" : "PLAY"; selected: !!root.player && root.player.isPlaying; onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying() }
+            Chip { tone: root.tone; label: "▸▸"; onClicked: if (root.player && root.player.canGoNext) root.player.next() }
+            Chip { tone: root.tone; visible: root.players.length > 1; label: "⇄"; onClicked: root.pick = (root.players.indexOf(root.player) + 1) % root.players.length }
         }
     }
     Rectangle {
@@ -45,7 +45,7 @@ KitBase {
         Rectangle {
             height: 3
             width: root.player && root.player.length > 0 ? parent.width * Math.min(1, root.player.position / root.player.length) : 0
-            color: Theme.main
+            color: root.tone
         }
         MouseArea {
             anchors { fill: parent; topMargin: -6; bottomMargin: -6 }

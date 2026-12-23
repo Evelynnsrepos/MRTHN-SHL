@@ -17,8 +17,8 @@ WidgetBase {
         id: row
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
-        Rectangle { width: 12; height: 12; anchors.verticalCenter: parent.verticalCenter; color: ma.containsMouse ? Theme.main : "transparent"; border.color: Theme.main; border.width: 2 }
-        MText { anchors.verticalCenter: parent.verticalCenter; text: (Todo.list.length - root.list.length) + "/" + Todo.list.length; font.family: Theme.micro; font.pixelSize: 13; color: Theme.main }
+        Rectangle { width: 12; height: 12; anchors.verticalCenter: parent.verticalCenter; color: ma.containsMouse ? root.main : "transparent"; border.color: root.main; border.width: 2 }
+        MText { anchors.verticalCenter: parent.verticalCenter; text: (Todo.list.length - root.list.length) + "/" + Todo.list.length; font.family: Theme.micro; font.pixelSize: 13; color: root.main }
         MText { anchors.verticalCenter: parent.verticalCenter; raw: root.cur ? root.cur.text : ""; maxLength: 120; width: Math.min(implicitWidth, root.opt("width", 320)); font.family: Theme.micro; font.pixelSize: 13 }
     }
     MouseArea {

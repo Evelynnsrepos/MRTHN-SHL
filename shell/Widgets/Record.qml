@@ -10,7 +10,7 @@ ChipW {
     readonly property string clock: Math.floor(Record.elapsed / 60) + ":" + String(Record.elapsed % 60).padStart(2, "0")
     label: Record.recording ? "● REC " + clock : Record.replaying ? "RPL " + Config.fileConfig.record.replaySeconds + "s" : "REC"
     brief: Record.recording ? "●" : Record.replaying ? "RPL" : "REC"
-    tone: Record.recording ? Theme.alarm : Theme.main
+    tone: Record.recording ? Theme.alarm : root.main
     selected: Record.recording && blink.on
     onClicked: Record.toggle()
     onSecondary: Record.saveReplay()

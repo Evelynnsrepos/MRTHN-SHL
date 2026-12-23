@@ -12,7 +12,7 @@ WidgetBase {
         MText {
             text: "SEC " + String(frame ? frame.workspaces.length : 0).padStart(2, "0") + " // WIN " + String(Compositor.windowCount).padStart(3, "0")
             font.family: Theme.micro; font.pixelSize: 11
-            color: Qt.alpha(Theme.ink, 0.55)
+            color: Qt.alpha(light, 0.55)
         }
     }
 }

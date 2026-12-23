@@ -10,6 +10,6 @@ WidgetBase {
     SystemClock { id: clk; precision: SystemClock.Hours }
     Turned {
         id: t; on: vertical; cw: topDown
-        MText { text: Qt.formatDateTime(clk.date, String(opt("format", "ddd dd MMM"))).toUpperCase(); font.family: Theme.micro; font.pixelSize: 11; color: Theme.main }
+        MText { text: Qt.formatDateTime(clk.date, String(opt("format", "ddd dd MMM"))).toUpperCase(); font.family: Theme.micro; font.pixelSize: 11; color: main }
     }
 }

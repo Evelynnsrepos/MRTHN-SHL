@@ -68,7 +68,7 @@ KitBase {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: Math.max(2, (root.v[parent.index] || 0) * (parent.height - 8))
-                    color: parent.index % 9 === 4 ? Theme.ink : Theme.main
+                    color: parent.index % 9 === 4 ? Theme.ink : root.tone
                 }
                 Rectangle {
                     width: parent.width; height: 2
@@ -86,7 +86,7 @@ KitBase {
         width: parent.height * 0.36; height: width
         fillMode: Image.PreserveAspectCrop
         source: root.player ? NotifsJs.safeImage(root.player.trackArtUrl) : ""
-        Rectangle { anchors.fill: parent; visible: parent.status !== Image.Ready; color: Theme.main }
+        Rectangle { anchors.fill: parent; visible: parent.status !== Image.Ready; color: root.tone }
     }
     Canvas {
         id: canvas
@@ -105,7 +105,7 @@ KitBase {
                 for (const tr of r.traces) {            // far to near; each fill hides the traces behind it
                     ctx.fillStyle = Theme.bg;
                     ctx.beginPath(); path(tr.top.concat(tr.base.slice().reverse())); ctx.fill();
-                    ctx.strokeStyle = tr.age === 0 ? Theme.main : Qt.alpha(Theme.ink, 0.35 + 0.65 * (1 - tr.age));
+                    ctx.strokeStyle = tr.age === 0 ? root.tone : Qt.alpha(Theme.ink, 0.35 + 0.65 * (1 - tr.age));
                     ctx.beginPath(); path(tr.top); ctx.stroke();
                 }
                 return;
@@ -113,7 +113,7 @@ KitBase {
             if (root.style === "ring") {
                 const cx = w / 2, cy = h / 2, r0 = h * 0.24, len = h * 0.24, n = Math.max(v.length * 2, 96);
                 if (root.beat > 0.9) {           // the defrag ring resolving into one donut, for a frame
-                    ctx.strokeStyle = Theme.main; ctx.lineWidth = len * 0.8;
+                    ctx.strokeStyle = root.tone; ctx.lineWidth = len * 0.8;
                     ctx.beginPath(); ctx.arc(cx, cy, r0 + len * 0.5, 0, Math.PI * 2); ctx.stroke();
                     return;
                 }
@@ -121,7 +121,7 @@ KitBase {
                     const a = i / n * Math.PI * 2 - Math.PI / 2;
                     const x = v.length ? v[Math.floor((i < n / 2 ? i : n - 1 - i) / (n / 2) * v.length) % v.length] || 0 : 0;
                     const r1 = r0 + 4 + x * len;
-                    ctx.strokeStyle = x > 0.8 ? Theme.main : Theme.ink;
+                    ctx.strokeStyle = x > 0.8 ? root.tone : Theme.ink;
                     ctx.lineWidth = x > 0.7 ? 4 : 2;
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
@@ -133,7 +133,7 @@ KitBase {
                 let s = 11;
                 for (let k = 0; k < 7; k++) {
                     s = (s * 16807) % 2147483647;
-                    ctx.strokeStyle = Qt.alpha(k % 3 ? Theme.ink : Theme.main, 0.14);
+                    ctx.strokeStyle = Qt.alpha(k % 3 ? Theme.ink : root.tone, 0.14);
                     ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.moveTo(0, 10 + k * 22); ctx.lineTo(w * (0.45 + 0.55 * (s % 1000) / 1000), 10 + k * 22); ctx.stroke();
                 }
@@ -144,7 +144,7 @@ KitBase {
                 const split = done * w;
                 ctx.lineWidth = 2;
                 ctx.save(); ctx.beginPath(); ctx.rect(0, 0, split, h); ctx.clip();
-                ctx.strokeStyle = Theme.main; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+                ctx.strokeStyle = root.tone; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
                 ctx.restore();
                 ctx.save(); ctx.beginPath(); ctx.rect(split, 0, w - split, h); ctx.clip();
                 ctx.setLineDash([2, 5]); ctx.strokeStyle = Theme.ink; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();

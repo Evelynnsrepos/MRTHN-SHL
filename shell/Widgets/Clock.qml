@@ -17,7 +17,7 @@ WidgetBase {
         : look === "vault" || look === "lean" || look === "shingle" || look === "stairs" ? 28 : look === "breaking" || look === "type" || look === "pixel" || look === "tabs" ? 22 : plate ? Math.round(thick * 0.62) : 16
     implicitWidth: vertical ? col.implicitWidth : row.implicitWidth + (plate ? 32 : 0)
     implicitHeight: vertical ? col.implicitHeight : plate ? thick : row.implicitHeight
-    Rectangle { visible: root.plate; anchors.fill: parent; color: Theme.accent }
+    Rectangle { visible: root.plate; anchors.fill: parent; color: root.opts && root.opts.tone ? root.main : Theme.accent }
     SystemClock { id: clk; precision: root.secs ? SystemClock.Seconds : SystemClock.Minutes }
     Row {
         id: row
@@ -30,15 +30,15 @@ WidgetBase {
             visible: root.prefix !== ""
             target: root.prefix ? Qt.formatDateTime(clk.date, root.prefix) : ""
             font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 16
-            color: root.plate ? Theme.bg : Theme.ink
+            color: root.plate ? Theme.bg : root.light
         }
-        Roll { value: Qt.formatDateTime(clk.date, root.secs ? "hh:mm:ss" : "hh:mm"); family: Theme.headline; weight: Font.Black; pixelSize: root.px; color: root.plate ? Theme.bg : root.look === "console" ? Theme.accent : Theme.ink }
+        Roll { value: Qt.formatDateTime(clk.date, root.secs ? "hh:mm:ss" : "hh:mm"); family: Theme.headline; weight: Font.Black; pixelSize: root.px; color: root.plate ? Theme.bg : root.look === "console" ? Theme.accent : root.light }
     }
     Column {
         id: col
         visible: root.vertical
-        Roll { value: Qt.formatDateTime(clk.date, "hh"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: Theme.ink }
-        Roll { value: Qt.formatDateTime(clk.date, "mm"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: Theme.main }
+        Roll { value: Qt.formatDateTime(clk.date, "hh"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: root.light }
+        Roll { value: Qt.formatDateTime(clk.date, "mm"); family: Theme.headline; weight: Font.Black; pixelSize: 16; color: root.main }
     }
     Connections { target: root.frame; function onPerfTick() { yr.play(); } }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.panels && root.panels.dashboard) root.panels.dashboard.toggle() }

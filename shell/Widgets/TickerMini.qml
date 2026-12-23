@@ -12,6 +12,6 @@ WidgetBase {
     Marquee {
         anchors.fill: parent
         text: Notifs.history.slice(0, 5).map(e => e.app + ": " + e.summary).join(" · ").toUpperCase().slice(0, 300) || "NO TRAFFIC"
-        size: Math.max(10, thick * 0.32); speed: 50; color: Theme.ink
+        size: Math.max(10, thick * 0.32); speed: 50; color: light
     }
 }

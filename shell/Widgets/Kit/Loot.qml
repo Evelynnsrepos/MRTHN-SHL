@@ -17,7 +17,7 @@ KitBase {
             id: row
             required property int index
             readonly property var e: root.list[index] || { app: "", summary: "", urgency: 1 }
-            readonly property color hue: e.urgency === 2 ? Theme.alarm : PaletteJs.appTone(e.app, Theme.main)
+            readonly property color hue: e.urgency === 2 ? Theme.alarm : root.opts.tone ? root.tone : PaletteJs.appTone(e.app, root.tone)
             x: index * 20; y: index * 46; width: 400 - x; height: 42; opacity: 1 - index * 0.13
             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.5; color: Qt.alpha(Theme.bg, 0.94) } GradientStop { position: 1; color: "transparent" } }
             Rectangle { width: 5; height: 42; color: row.hue }

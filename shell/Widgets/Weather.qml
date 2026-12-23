@@ -8,7 +8,7 @@ ChipW {
     show: Weather.enabled
     label: Weather.now ? String(Weather.now.temp) + Weather.unit + " " + Weather.now.word : Weather.error ? "WX ERR" : "WX …"
     brief: Weather.now ? String(Weather.now.temp) + "°" : "WX"
-    tone: Weather.error ? Theme.alarm : Theme.main
+    tone: Weather.error ? Theme.alarm : main
     onClicked: if (panels && panels.dashboard) panels.dashboard.toggle()
     onSecondary: Weather.refresh()
 }

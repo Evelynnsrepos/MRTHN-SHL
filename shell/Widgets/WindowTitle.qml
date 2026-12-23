@@ -18,7 +18,7 @@ WidgetBase {
         visible: root.tagged && root.app !== ""
         anchors.verticalCenter: parent.verticalCenter
         width: appTxt.implicitWidth + 16; height: 22
-        color: root.look === "plate" ? Theme.ink : "transparent"
+        color: root.look === "plate" ? root.light : "transparent"
         MText {
             id: appTxt; anchors.centerIn: parent
             raw: root.app; maxLength: 24
@@ -37,7 +37,7 @@ WidgetBase {
             maxLength: 140
             elide: Text.ElideMiddle
             font.pixelSize: 12
-            color: root.tagged ? Qt.alpha(Theme.ink, 0.7) : Theme.ink
+            color: root.tagged ? Qt.alpha(root.light, 0.7) : root.light
         }
     }
     Connections { target: frame; function onPerfTick() { subtitle.play(); } }

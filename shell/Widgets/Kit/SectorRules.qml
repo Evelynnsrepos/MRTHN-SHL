@@ -35,7 +35,7 @@ KitBase {
                     raw: Config.wsLabel(ws.modelData.name, ws.modelData.idx).toUpperCase()
                     maxLength: 40
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: 13
-                    color: ws.modelData.isActive ? Theme.main : Theme.ink
+                    color: ws.modelData.isActive ? root.tone : Theme.ink
                 }
                 Repeater {
                     model: ws.wins
@@ -44,7 +44,7 @@ KitBase {
                         // log scale: a minute is short, a day is the full width
                         width: Math.max(12, ws.width * Math.min(1, Math.log(root.age(modelData.id) / 60000 + 1) / Math.log(1441)))
                         height: 3
-                        color: modelData.isFocused ? Theme.main : Qt.alpha(Theme.ink, 0.25)
+                        color: modelData.isFocused ? root.tone : Qt.alpha(Theme.ink, 0.25)
                     }
                 }
             }

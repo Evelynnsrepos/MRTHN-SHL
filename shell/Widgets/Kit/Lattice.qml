@@ -30,7 +30,7 @@ KitBase {
             x: (cell % 7) * root.cw + root.cw * 0.3
             y: Math.floor(cell / 7) * 32 + 8
             width: 18; height: 18
-            Rectangle { visible: parent.today; anchors.fill: parent; color: Theme.main }
+            Rectangle { visible: parent.today; anchors.fill: parent; color: root.tone }
             Rectangle { visible: !parent.today; anchors.centerIn: parent; width: 10; height: 1.5; color: Qt.alpha(Theme.ink, 0.3) }
             Rectangle { visible: !parent.today; anchors.centerIn: parent; width: 1.5; height: 10; color: Qt.alpha(Theme.ink, 0.3) }
             Rectangle { visible: !!root.busy[parent.index + 1] && !parent.today; anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 2 } width: 12; height: 2; color: Theme.accent }

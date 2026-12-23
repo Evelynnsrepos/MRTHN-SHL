@@ -17,7 +17,7 @@ WidgetBase {
         id: row
         anchors.centerIn: parent
         spacing: 8
-        MText { text: root.player && root.player.isPlaying ? "▶" : "Ⅱ"; color: Theme.main; font.pixelSize: 12 }
+        MText { text: root.player && root.player.isPlaying ? "▶" : "Ⅱ"; color: root.main; font.pixelSize: 12 }
         MText {
             visible: !root.vertical
             width: Math.min(implicitWidth, root.opt("width", 320) - 24)

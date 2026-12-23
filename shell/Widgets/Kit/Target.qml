@@ -29,11 +29,11 @@ KitBase {
             width: Math.max(90, root.bodyItem.width * k); height: Math.max(44, root.bodyItem.height * k)
             color: "transparent"
             border.width: index === 3 ? 2 : 1
-            border.color: root.low ? Theme.alarm : index === 3 ? Theme.main : Qt.alpha(Theme.ink, 0.6)
+            border.color: root.low ? Theme.alarm : index === 3 ? root.tone : Qt.alpha(Theme.ink, 0.6)
             Behavior on width { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
             Behavior on height { NumberAnimation { duration: Theme.dur(Theme.tBase); easing.type: Easing.OutCubic } }
         }
     }
     MText { anchors.centerIn: parent; text: root.value + "%"; font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: Math.round(root.bodyHeight * 0.22); color: root.low ? Theme.alarm : Theme.ink }
-    MText { anchors.horizontalCenter: parent.horizontalCenter; y: 0; text: root.label; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }
+    MText { anchors.horizontalCenter: parent.horizontalCenter; y: 0; text: root.label; font.family: Theme.micro; font.pixelSize: 10; color: root.tone }
 }

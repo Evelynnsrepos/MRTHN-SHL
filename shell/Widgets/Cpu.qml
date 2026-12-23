@@ -5,7 +5,7 @@ import qs.Services
 
 // CPU use. Turns to the alarm color past `alarm` percent (default 90).
 ChipW {
-    tone: Sys.cpu >= opt("alarm", 90) ? Theme.alarm : Theme.main
+    tone: Sys.cpu >= opt("alarm", 90) ? Theme.alarm : main
     label: "CPU " + String(Sys.cpu).padStart(2, "0") + "%"
     brief: String(Sys.cpu).padStart(2, "0")
     Component.onCompleted: Sys.watching++

@@ -34,7 +34,7 @@ WidgetBase {
                     height: root.vertical ? parent.height : len
                     x: root.vertical ? (parent.width - len) / 2 : 0
                     y: root.vertical ? 0 : (parent.height - len) / 2
-                    color: parent.index % 9 === 4 ? Theme.ink : Theme.main
+                    color: parent.index % 9 === 4 ? Theme.ink : root.main
                 }
             }
         }

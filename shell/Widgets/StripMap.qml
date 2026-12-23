@@ -77,7 +77,7 @@ WidgetBase {
                         readonly property string age: { Compositor.now; return focused ? "" : NiriJs.ageText(Compositor.focusAge(modelData)); }
                         width: block.width
                         height: (block.height - 2 * (block.modelData.tiles.length - 1)) / block.modelData.tiles.length
-                        color: focused ? Theme.main : "transparent"
+                        color: focused ? root.main : "transparent"
                         border.width: focused ? 0 : 1
                         border.color: modelData.isUrgent ? Theme.alarm : Qt.alpha(Theme.ink, block.modelData.onScreen ? 0.55 : 0.25)
                         Row {

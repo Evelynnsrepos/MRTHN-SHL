@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Widgets
+import qs.Theme
 import "../Services/layout.js" as LayoutJs
 
 // What every edge widget knows: its edge (vertical? how thick?), its monitor's frame, the shell's
@@ -16,6 +17,9 @@ Item {
     readonly property string look: LayoutJs.widgetLook(opts && opts.id ? opts : "") || (edge && !edge.vertical ? edge.look : "plain")
     readonly property var frame: edge ? edge.frame : null
     readonly property var panels: frame ? frame.panels : null
+    // its color (option tone, else the main color), and the same for the ones written in plain text color
+    readonly property color main: ({ accent: Theme.accent, ink: Theme.ink, alarm: Theme.alarm })[opts && opts.tone] || Theme.main
+    readonly property color light: opts && opts.tone ? main : Theme.ink
     readonly property var opts: host ? host.opts : ({})
     readonly property string output: frame ? frame.output : ""
     function opt(key, fallback) { return opts && opts[key] !== undefined ? opts[key] : fallback; }

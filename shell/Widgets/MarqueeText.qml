@@ -7,5 +7,5 @@ import qs.Effects
 WidgetBase {
     show: !vertical
     implicitWidth: opt("width", 300); implicitHeight: thick * 0.7
-    Marquee { anchors.fill: parent; text: String(opt("text", "MRTHN.SHL // ONLINE")); size: thick * 0.5; speed: 60; color: Theme.main }
+    Marquee { anchors.fill: parent; text: String(opt("text", "MRTHN.SHL // ONLINE")); size: thick * 0.5; speed: 60; color: main }
 }

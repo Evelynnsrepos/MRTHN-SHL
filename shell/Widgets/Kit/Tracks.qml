@@ -72,8 +72,8 @@ KitBase {
             Rectangle {
                 required property int index
                 readonly property int today: (clk.date.getDay() + 6) % 7
-                width: 33; height: 33; radius: 17; color: index === today ? Theme.ink : index < today ? Qt.alpha(Theme.ink, 0.5) : root.dark
-                MText { anchors.centerIn: parent; text: "MTWTFSS"[parent.index]; font.weight: Font.Bold; color: parent.index <= parent.today ? Theme.bg : Qt.alpha(Theme.ink, 0.6) }
+                width: 33; height: 33; radius: 17; color: index === today ? root.paper : index < today ? Qt.alpha(Theme.ink, 0.5) : root.dark
+                MText { anchors.centerIn: parent; text: "MTWTFSS"[parent.index]; font.weight: Font.Bold; color: parent.index === parent.today ? root.onPaper : parent.index < parent.today ? Theme.bg : Qt.alpha(Theme.ink, 0.6) }
             }
         }
     }

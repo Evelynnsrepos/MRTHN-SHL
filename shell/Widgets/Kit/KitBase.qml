@@ -24,6 +24,9 @@ Item {
     property bool framed: !free && (!host || !host.desktop)     // desktop widgets float bare on the wallpaper
     readonly property string card: LayoutJs.CARD_LOOKS.indexOf(opts.card) >= 0 ? opts.card : framed ? (host && host.card ? host.card : "box") : host && host.plated ? "box" : "bare"
     readonly property color tone: ({ main: Theme.main, accent: Theme.accent, ink: Theme.ink, alarm: Theme.alarm })[opts.tone] || Theme.main
+    // the light sheet some are printed on, and the text on it
+    readonly property color paper: opts.tone ? tone : Theme.ink
+    readonly property color onPaper: opts.tone ? onTone : Theme.bg
     // text on top of the tone color
     readonly property color onTone: 0.3 * tone.r + 0.59 * tone.g + 0.11 * tone.b > 0.4 === Theme.bg.hslLightness < 0.5 ? Theme.bg : Theme.ink
     readonly property color dark: Qt.tint(Theme.bg, Qt.alpha(Theme.ink, 0.1))
@@ -50,24 +53,24 @@ Item {
         clip: root.card === "plate"
         Repeater {
             model: root.card === "plate" ? [[root.width, 0], [0, root.height]] : []
-            Rectangle { required property var modelData; x: modelData[0] - 9; y: modelData[1] - 9; width: 18; height: 18; rotation: 45; color: Theme.main; antialiasing: true }
+            Rectangle { required property var modelData; x: modelData[0] - 9; y: modelData[1] - 9; width: 18; height: 18; rotation: 45; color: root.tone; antialiasing: true }
         }
     }
     Repeater {
         model: root.card === "ticks" ? [[0, 0, 14, 2], [0, 0, 2, 14], [root.width - 14, root.height - 2, 14, 2], [root.width - 2, root.height - 14, 2, 14]] : []
-        Rectangle { required property var modelData; x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; color: Theme.main }
+        Rectangle { required property var modelData; x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]; color: root.tone }
     }
     Rectangle {
         visible: (root.card === "ticks" || root.card === "plate") && root.title !== ""
         x: 12; y: 24; width: root.width - 24; height: root.card === "plate" ? 2 : 1
-        color: root.card === "plate" ? Theme.main : Qt.alpha(Theme.main, 0.4)
+        color: root.card === "plate" ? root.tone : Qt.alpha(root.tone, 0.4)
     }
     MText {
         visible: root.title !== ""
         x: 12; y: 9
         text: root.title
         font.family: Theme.micro; font.pixelSize: 10
-        color: Theme.main
+        color: root.tone
     }
     MText {
         visible: root.note !== ""

@@ -38,7 +38,7 @@ WidgetBase {
         width: Math.min(implicitWidth, root.w)
         raw: root.next ? root.next.event.summary.toUpperCase() + " · " + root.next.label : root.frame ? root.frame.wsName.toUpperCase() : ""
         maxLength: 60
-        font.family: Theme.micro; font.pixelSize: 13; color: Theme.main
+        font.family: Theme.micro; font.pixelSize: 13; color: root.main
     }
     Rectangle { visible: root.eventX >= 0; x: root.eventX - 4; y: 20; width: 8; height: 8; rotation: 45; color: Theme.accent }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (root.panels && root.panels.dashboard) root.panels.dashboard.toggle() }

@@ -9,7 +9,7 @@ ChipW {
     show: Config.fileConfig.brightness.ddc
     label: lvl < 0 ? "LUM --" : "LUM " + String(lvl).padStart(3, "0")
     brief: lvl < 0 ? "--" : String(lvl).padStart(3, "0")
-    tone: Theme.accent
+    tone: opts.tone ? main : Theme.accent
     onWheel: dir => Display.step(output, dir)
     onClicked: if (panels && panels.optics) panels.optics.toggle()
     onSecondary: if (panels && panels.optics) panels.optics.toggle()
