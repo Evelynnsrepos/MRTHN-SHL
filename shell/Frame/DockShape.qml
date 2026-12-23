@@ -277,6 +277,10 @@ Item {
                 readonly property bool focused: index === root.focusAt
                 readonly property bool open: modelData.wins.length > 0
                 width: wt.implicitWidth + 16; height: root.u * 0.98
+                scale: root.dock.hover === "grow" && wma.containsMouse ? 1.15 : 1; z: wma.containsMouse ? 1 : 0
+                transformOrigin: root.upper ? Item.Top : Item.Bottom
+                transform: Translate { y: root.dock.hover === "lift" && wma.containsMouse ? (root.upper ? 1 : -1) * root.dock.room * 0.5 : 0; Behavior on y { NumberAnimation { duration: Theme.dur(Theme.tFast) } } }
+                Behavior on scale { NumberAnimation { duration: Theme.dur(Theme.tFast) } }
                 color: focused ? root.tone(modelData, "main") : "transparent"
                 MText {
                     id: wt

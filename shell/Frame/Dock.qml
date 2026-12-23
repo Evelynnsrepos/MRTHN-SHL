@@ -103,7 +103,10 @@ Scope {
         // the hover room stays click-through; only the drawn dock takes the pointer
         mask: !root.shown ? null : root.shaped ? shapeRegion : root.room > 0 ? bodyRegion : null
         Region { id: bodyRegion; item: bodyBox }
-        Region { id: shapeRegion; regions: shapeL.item ? shapeL.item.hits : []; Region { item: startBox } Region { item: endBox } }
+        Region { id: startHit; item: startBox }
+        Region { id: endHit; item: endBox }
+        // one list: child regions next to a `regions:` binding replace it, and then no icon takes the pointer
+        Region { id: shapeRegion; regions: [startHit, endHit].concat(shapeL.item ? Array.from(shapeL.item.hits) : []) }
 
         HoverHandler {
             enabled: root.spec.mode === "autohide"
