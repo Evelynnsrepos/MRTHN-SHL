@@ -288,7 +288,7 @@ Item {
                     raw: word.modelData.launcher ? "//" : root.appName(word.modelData); maxLength: 24
                     font.family: Theme.headline; font.weight: Font.Black; font.pixelSize: root.u * 0.88; font.letterSpacing: -root.u * 0.02; font.variableAxes: ({ "wdth": 125 })
                     color: word.focused ? Theme.bg : wma.containsMouse ? root.tone(word.modelData, "main") : word.open ? Theme.ink : Theme.bg
-                    style: word.focused || word.open ? Text.Normal : Text.Outline; styleColor: Qt.alpha(Theme.ink, 0.8)
+                    style: word.focused ? Text.Normal : Text.Outline; styleColor: word.open ? Theme.bg : Theme.ink     // no card behind them: both must read on light and dark wallpapers
                 }
                 Component.onCompleted: root.measure()
                 MouseArea { id: wma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.run(word.modelData) }
