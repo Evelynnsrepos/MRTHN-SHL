@@ -37,9 +37,9 @@ function hueShift(h, deg) {
     return toHex(p.map(function (v) { return (v + m) * 255; }));
 }
 
-// Terminal ANSI colors keep their meaning (red is red, green is green) whatever the channel, so diffs
-// and errors still read; only background, text, cursor and selection follow the theme.
-var ANSI = { red: "#FF2A1F", green: "#3CF05A", yellow: "#F2EA10", blue: "#5B6BFF", magenta: "#FF2E9A", cyan: "#36E6D4" };
+// Red, green and yellow keep their meaning whatever the palette, so diffs and errors still read. Blue, magenta
+// and cyan are what prompts, fish and eza use as plain accents, so those follow the shell's colors (tokens()).
+var ANSI = { red: "#FF2A1F", green: "#3CF05A", yellow: "#F2EA10" };
 
 // { bg, main, accent, ink, alarm } -> { dark, tokens: { name: "#RRGGBB" } }
 function tokens(c) {
@@ -75,8 +75,10 @@ function tokens(c) {
     t.terminal_selection_bg = mix(primary, bg, 0.6); t.terminal_selection_fg = ink;
     t.terminal_normal_black = s(0.12); t.terminal_bright_black = s(0.4);
     t.terminal_normal_white = mix(ink, bg, 0.2); t.terminal_bright_white = ink;
-    Object.keys(ANSI).forEach(function (k) {
-        var v = dark ? ANSI[k] : mix(ANSI[k], BLACK, 0.45);
+    var ansi = { blue: primary, magenta: tertiary, cyan: secondary };
+    Object.keys(ANSI).forEach(function (k) { ansi[k] = dark ? ANSI[k] : mix(ANSI[k], BLACK, 0.45); });
+    Object.keys(ansi).forEach(function (k) {
+        var v = ansi[k];
         t["terminal_normal_" + k] = readable(v, bg, ink);
         t["terminal_bright_" + k] = readable(mix(v, dark ? WHITE : BLACK, 0.25), bg, ink);
     });

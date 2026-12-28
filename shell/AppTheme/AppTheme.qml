@@ -18,7 +18,7 @@ Singleton {
     id: root
 
     readonly property bool enabled: Config.appTheme
-    readonly property bool sandboxed: Quickshell.env("MRTHN_APPTHEME_HOME") !== ""
+    readonly property bool sandboxed: !!Quickshell.env("MRTHN_APPTHEME_HOME")   // unset is null, not ""
     readonly property string home: Quickshell.env("MRTHN_APPTHEME_HOME") || Quickshell.env("HOME")
     readonly property string cfg: sandboxed ? home + "/.config" : (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config")
     readonly property string data: sandboxed ? home + "/.local/share" : (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share")
@@ -27,8 +27,7 @@ Singleton {
     property string status: enabled ? "WAITING" : "OFF"     // which apps were themed (ipc status)
     property string summary: ""                              // short form for the settings screen
     property var manual: []                                  // lines you have to add yourself (symlinked or read-only files)
-    property bool lastDark: true
-    property bool modeSent: false
+    property var hookQueue: []                               // post_hook lines still to run
 
     // Own files: always rewritten. `when`: the folder that must already exist (the app is installed), or "" for always.
     // Theme files live in the shell's own folder (theme/), so nothing lands in an app's config folder,
@@ -134,7 +133,9 @@ Singleton {
         if (!enabled || probe.running || zenScan.running) { if (enabled) debounce.restart(); return; }
         status = "WORKING";
         const nc = hookFile.createObject(root, { path: cfg + "/noctalia/config.toml" });
-        nocTemplates = AppJs.noctaliaTemplates(nc.text(), home).filter(n => n.output !== cfg + "/tympanicz/colors.json");
+        nocTemplates = AppJs.noctaliaTemplates(nc.text(), home)
+            // these two have a Marathon theme of their own (outputs above); Noctalia's Spotify template would also restart Spotify
+            .filter(n => n.output !== cfg + "/tympanicz/colors.json" && n.output.indexOf(cfg + "/spicetify/") !== 0);
         nc.destroy();
         zenScan.running = true;
     }
@@ -255,12 +256,10 @@ Singleton {
         if (!sandboxed) {
             notify.command = ["sh", "-c", notifyScript, "notify",
                 done.indexOf("kde") >= 0 ? "1" : "0", done.indexOf("kitty") >= 0 ? "1" : "0", done.indexOf("ghostty") >= 0 ? "1" : "0",
-                (!modeSent || r.dark !== lastDark) ? (r.dark ? "prefer-dark" : "prefer-light") : "",
+                r.dark ? "prefer-dark" : "prefer-light",
                 done.indexOf("spotify") >= 0 ? cfg + "/spicetify/config-xpui.ini" : ""];
-            modeSent = true;
-            lastDark = r.dark;
             // the post_hook lines from your Noctalia config (e.g. rebuilding the KMaterial icons), as Noctalia runs them
-            hookRun.command = runHooks.length ? ["sh", "-c", 'for h; do sh -c "$h" >/dev/null 2>&1; done; true', "hooks"].concat(runHooks) : [];
+            hookQueue = hookQueue.concat(runHooks.filter(h => hookQueue.indexOf(h) < 0));
             notifyDelay.restart();          // after the writes above have landed
         }
     }
@@ -268,14 +267,25 @@ Singleton {
 
     // Tell running apps: KDE apps re-read kdeglobals, kitty and ghostty reload their config,
     // GTK/libadwaita apps get the dark/light preference. Missing tools are fine.
+    // NixOS runs them as .kitty-wrapped / .ghostty-wrapped (process names are cut at 15 characters).
     readonly property string notifyScript: '[ "$1" = 1 ] && dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null; ' +
-        '[ "$2" = 1 ] && pkill -USR1 -x kitty 2>/dev/null; ' +
-        '[ "$3" = 1 ] && pkill -USR2 -x ghostty 2>/dev/null; ' +
+        '[ "$2" = 1 ] && pkill -USR1 -x "[.]?kitty(-wrapped)?" 2>/dev/null; ' +
+        '[ "$3" = 1 ] && pkill -USR2 -x "[.]?ghostty(-wrappe)?" 2>/dev/null; ' +
         '[ -n "$4" ] && gsettings set org.gnome.desktop.interface color-scheme "$4" 2>/dev/null; ' +
-        // Spotify only picks up new colors through spicetify refresh (seen after a reload or restart), and only when our theme is the chosen one
-        '[ -n "$5" ] && grep -q "^current_theme *= *MRTHN *$" "$5" 2>/dev/null && command -v spicetify >/dev/null && spicetify refresh >/dev/null 2>&1; true'
-    Timer { id: notifyDelay; interval: 300; onTriggered: { notify.running = true; if (hookRun.command.length && !hookRun.running) hookRun.running = true; } }
-    Process { id: hookRun }
+        // Spotify only picks up new colors through spicetify refresh (seen after a reload or restart), and only when our theme is the chosen one.
+        // -n: never restart Spotify; spicetify closes the Flatpak and can't start it again
+        '[ -n "$5" ] && grep -q "^current_theme *= *MRTHN *$" "$5" 2>/dev/null && command -v spicetify >/dev/null && spicetify -n refresh >/dev/null 2>&1; true'
+    Timer { id: notifyDelay; interval: 300; onTriggered: { if (notify.running) restart(); else notify.running = true; root.runNextHooks(); } }
+    // A hook can take a while (the icon build: ~20 s), so a color change meanwhile queues it again.
+    // KDE apps keep icons in memory until told that they changed.
+    function runNextHooks() {
+        if (hookRun.running || !hookQueue.length) return;
+        hookRun.command = ["sh", "-c", 'for h; do sh -c "$h" >/dev/null 2>&1; done; ' +
+            'dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null; true', "hooks"].concat(hookQueue);
+        hookQueue = [];
+        hookRun.running = true;
+    }
+    Process { id: hookRun; onRunningChanged: if (!running) root.runNextHooks() }
     Process { id: notify }
 
     readonly property var tplNames: ["gtk3.css", "gtk4.css", "kcolorscheme.colors", "qtct.conf", "niri.kdl", "alacritty.toml", "btop.theme", "fuzzel.conf", "discord-midnight.css",

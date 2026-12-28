@@ -435,8 +435,9 @@ test("apptheme: every channel renders every template, readable", () => {
         const ty = JSON.parse(app.render(readFileSync(new URL("tympanicz.json", tplDir), "utf8"), t));
         assert.equal(ty.theme, "signal", name);                       // Tympanicz: our look, never the one Noctalia's template picks
         assert.equal(ty.accent, t.primary, name);
-        ["primary", "secondary", "tertiary", "error", "terminal_normal_red", "terminal_normal_green", "terminal_normal_blue"]
+        ["primary", "secondary", "tertiary", "error", "terminal_normal_red", "terminal_normal_green", "terminal_normal_blue", "terminal_normal_magenta", "terminal_normal_cyan"]
             .forEach(k => assert.ok(app.contrast(t[k], t.surface) >= 3, name + " " + k));
+        assert.equal(t.terminal_normal_blue, t.primary, name);        // prompts and fish follow the palette
         ["primary", "secondary", "error"].forEach(k => assert.ok(app.contrast(t[k], t["on_" + k]) >= 4.5, name + " on_" + k));
         assert.ok(app.contrast(t.on_surface, t.surface) >= 4.5, name);   // the channel's own bg/ink pair
         for (const f of [app.foot(t), app.kitty(t), app.ghostty(t), app.steamCss(t), app.spicetifyIni(t)]) assert.doesNotMatch(f, /undefined|NaN/, name);
