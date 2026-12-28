@@ -5,6 +5,16 @@
 
 // kinds: bool | int {min,max,step} | choice {choices} | time ("HH:MM") | text {max}
 var SCHEMA = {
+    // edits to the drawn picture; the file itself is never touched (shaders/grade.frag)
+    wallpaper: {
+        brightness:     { kind: "int", def: 0, min: -100, max: 100, step: 5, label: "Dim or brighten" },
+        contrast:       { kind: "int", def: 0, min: -100, max: 100, step: 5, label: "Contrast" },
+        color:          { kind: "choice", def: "none", choices: ["none", "grey", "sepia", "shell", "duo", "negative"], label: "Color look" },
+        strength:       { kind: "int", def: 100, min: 0, max: 100, step: 5, label: "Look strength" },
+        saturation:     { kind: "int", def: 0, min: -100, max: 100, step: 5, label: "Saturation" },
+        warmth:         { kind: "int", def: 0, min: -100, max: 100, step: 5, label: "Warmth" },
+        hue:            { kind: "int", def: 0, min: -180, max: 180, step: 5, label: "Hue" }
+    },
     idle: {
         enabled:        { kind: "bool", def: true, label: "Idle actions" },
         lockAfter:      { kind: "int", def: 10, min: 0, max: 240, step: 1, label: "Lock after (min, 0 = never)" },
@@ -97,6 +107,10 @@ function defaults() {
     var o = {};
     SECTIONS.forEach(function (sec) { o[sec] = defaultsFor(sec); });
     return o;
+}
+// is any wallpaper edit on? (strength alone changes nothing)
+function wallpaperEdited(w) {
+    return ["brightness", "contrast", "saturation", "warmth", "hue"].some(function (k) { return w[k] !== 0; }) || (w.color !== "none" && w.strength > 0);
 }
 function validValue(f, v) {
     if (f.kind === "bool") return typeof v === "boolean";

@@ -78,7 +78,11 @@ PanelWindow {
     function lookPick(keys) { return keys.map(k => lookRows.find(r => r.key === k)); }
     readonly property var serviceRows: fRows("media").concat(fRows("bluetooth"), fRows("weather"), lookPick(["clipboard", "calendar"]))
     readonly property var launcherRows: [showing(fRow("launcher", "style"), () => demoPanel("launcher")), fRow("launcher", "emoji"), fRow("launcher", "windows")].concat(lookPick(["terminal"]), showing(fRow("dashboard", "style"), () => demoPanel("dashboard")))
-    readonly property var wallRows: lookPick(["wallpaper", "wallpaperDir", "background"])
+    readonly property var wallRows: lookPick(["wallpaper"]).concat(fRows("wallpaper"), [
+        // an empty list as its value: the status line then says CHANGED
+        { hid: "wallpaper.reset", group: SetJs.GROUPS.wallpaper, label: "Undo all edits", kind: "button", button: () => "RESET", get: () => [], show: () => "", set: () => Config.save({ wallpaper: FeaturesJs.defaults().wallpaper }), act: () => write(wallRows.find(r => r.hid === "wallpaper.reset")) }
+    ], lookPick(["wallpaperDir", "background"]))
+    readonly property string wallUrl: Config.wallpaper ? "file://" + Config.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
     readonly property var colorRows: lookPick(["source", "channel", "main", "accent", "bg", "ink", "alarm", "appTheme"])
     readonly property var captureRows: fRows("record")
     readonly property var oniRows: {
@@ -346,7 +350,7 @@ PanelWindow {
     function say(t) { flash = t; if (!side) { peek = true; peekEnd.restart(); } }
 
     // ── settings that would do nothing right now (settings.js off) ──
-    readonly property var state: ({ c: Config.fileConfig, edge: prof.edges[edgeSel], which: edgeSel, edges: prof.edges, side: prof.sidebar, dock: prof.dock })
+    readonly property var state: ({ c: Config.fileConfig, edge: prof.edges[edgeSel], which: edgeSel, edges: prof.edges, side: prof.sidebar, dock: prof.dock, wall: !!Config.wallpaper })
     property bool more: false               // the fine tuning rows
     function offWhy(r) { return SetJs.off(r.hid, state); }
     function shows(r) { return query ? true : !r.hidden && !(r.more && !more) && !offWhy(r); }
@@ -478,10 +482,11 @@ PanelWindow {
         property string pic: ""                 // a file from Settings/pics
         property real ratio: 0.5625
         property var swatch: null               // a color set of Theme.channels
+        property string look: ""                // a wallpaper color look, shown on your own wallpaper
         property bool on: false
         property bool alarm: false
         readonly property alias over: tileHover.containsMouse
-        readonly property bool art: !!pic || !!swatch
+        readonly property bool art: !!pic || !!swatch || !!look
         signal picked()
         implicitWidth: name.implicitWidth + 28
         implicitHeight: art ? picBox.height + 30 : 32
@@ -492,7 +497,7 @@ PanelWindow {
             id: picBox
             visible: tl.art
             x: 3; y: 3; width: parent.width - 6
-            height: tl.pic ? Math.round(width * tl.ratio) : 34
+            height: tl.pic || tl.look ? Math.round(width * tl.ratio) : 34
             color: tl.swatch ? tl.swatch.bg : Theme.bg
             clip: true
             Image { id: shot; visible: false; source: tl.pic ? Qt.resolvedUrl(tl.pic) : ""; asynchronous: true; mipmap: true }
@@ -507,6 +512,8 @@ PanelWindow {
                 property color cInk: Theme.ink
                 fragmentShader: Qt.resolvedUrl("../shaders/tint.frag.qsb")
             }
+            Image { id: wall; visible: false; anchors.fill: parent; source: tl.look ? root.wallUrl : ""; sourceSize: Qt.size(640, 360); fillMode: Image.PreserveAspectCrop; asynchronous: true; layer.enabled: true }
+            Grade { visible: !!tl.look && wall.status === Image.Ready; anchors.fill: parent; source: wall; color: tl.look }
             Row {
                 visible: !!tl.swatch
                 anchors.fill: parent; anchors.margins: 8
@@ -530,7 +537,7 @@ PanelWindow {
         required property var row
         readonly property var now: root.value(row)
         readonly property string pics: root.picSet(row)
-        readonly property var pi: SetJs.PICS[pics]
+        readonly property var pi: SetJs.PICS[pics] || (row.hid === "wallpaper.color" ? [140, 0.5625] : undefined)
         readonly property bool many: !row.inline && row.choices.length > (pics ? 9 : 14)
         readonly property int cols: pi ? Math.max(1, Math.floor((width + 8) / (pi[0] + 8))) : 0
         property string hint: ""                // what the pointed-at choice does
@@ -543,6 +550,7 @@ PanelWindow {
                 pic: root.choicePic(ch.row, modelData)
                 ratio: ch.pi ? ch.pi[1] : 0.5625
                 swatch: ch.row.hid === "look.channel" ? Theme.channels[modelData] : null
+                look: ch.row.hid === "wallpaper.color" ? modelData : ""
                 on: ch.now === modelData
                 width: ch.pi ? Math.floor((ch.width - (ch.cols - 1) * 8) / ch.cols) : swatch ? 124 : implicitWidth
                 height: ch.pi && !art ? Math.round((width - 6) * ratio) + 30 : implicitHeight
@@ -573,13 +581,15 @@ PanelWindow {
         required property var row
         readonly property real v: Number(root.value(row)) || 0
         readonly property real f: Math.max(0, Math.min(1, (v - row.min) / Math.max(1e-9, row.max - row.min)))
+        readonly property real zero: row.min < 0 ? -row.min / (row.max - row.min) : 0      // where 0 is: the filled part starts there
         spacing: 10
         MText { anchors.verticalCenter: parent.verticalCenter; width: 74; horizontalAlignment: Text.AlignRight; raw: root.shown(sl.row); maxLength: 30; font.family: Theme.micro; font.pixelSize: 12; color: Theme.main }
         Tile { label: "−"; width: 28; height: 28; onPicked: root.write(sl.row, SetJs.nextValue(sl.row, sl.v, -1)) }
         Item {
             width: 170; height: 28
             Rectangle { y: 13; width: parent.width; height: 2; color: Qt.alpha(Theme.main, 0.3) }
-            Rectangle { y: 13; width: parent.width * sl.f; height: 2; color: Theme.main }
+            Rectangle { x: parent.width * Math.min(sl.zero, sl.f); y: 13; width: parent.width * Math.abs(sl.f - sl.zero); height: 2; color: Theme.main }
+            Rectangle { visible: sl.zero > 0; x: parent.width * sl.zero - 1; y: 8; width: 2; height: 12; color: Qt.alpha(Theme.main, 0.6) }
             Rectangle { x: parent.width * sl.f - 6; y: 6; width: 12; height: 16; color: Theme.ink }
             MouseArea {
                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
@@ -765,7 +775,9 @@ PanelWindow {
                         color: "transparent"; border.color: Theme.main
                         Image {
                             anchors { fill: parent; margins: 3; bottomMargin: 26 }
-                            source: Config.wallpaper ? "file://" + Config.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
+                            source: root.wallUrl
+                            layer.enabled: Config.wallpaperEdited
+                            layer.effect: Grade {}
                             sourceSize: Qt.size(640, 360); fillMode: Image.PreserveAspectCrop; asynchronous: true
                         }
                         MText { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 } raw: "CHANGE · " + root.shown(line.r); maxLength: 80; font.family: Theme.micro; font.pixelSize: 10; color: Theme.main }

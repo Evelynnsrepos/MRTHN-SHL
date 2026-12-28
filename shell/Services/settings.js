@@ -61,6 +61,11 @@ function off(hid, x) {
     }
     if (hid === "look.channel" && c.colors.source === "wallpaper") return no("Your colors come from the wallpaper.", "look.source", "channel", "USE A COLOR SET");
     if (hid === "look.wallpaper" && !c.background && c.colors.source !== "wallpaper") return no("The shell does not draw the wallpaper.", "look.background", true, "DRAW IT");
+    if (sec === "wallpaper") {
+        if (!c.background) return no("The shell does not draw the wallpaper.", "look.background", true, "DRAW IT");
+        if (x.wall === false) return no("There is no wallpaper to edit yet.");
+        if (key === "strength" && c.wallpaper.color === "none") return no("No color look is picked.");
+    }
     if (hid === "screens.outline" && !c.screens.targets) return no("The focused window is not marked.", "screens.targets", true, "MARK IT");
     if (hid === "screens.breaking" || hid === "timings.breaking" || hid === "timings.glitch") {
         if (c.intensity !== "full") return no("Flashes only run at FULL motion.", "look.intensity", "full", "FULL MOTION");
@@ -107,6 +112,16 @@ var HELP = {
     "look.wallpaper": { help: "The picture behind your windows. Click it to pick another.", auto: "no picture" },
     "look.background": { help: "Whether the shell draws the wallpaper at all.",
                         about: { "true": "The shell draws the wallpaper.", "false": "Left to another tool, such as swww or swaybg." } },
+    "wallpaper.brightness": { help: "Left dims the wallpaper, right brightens it. Your picture file is never changed.", unit: "%", zero: "as it is" },
+    "wallpaper.contrast":   { help: "Left flattens light and dark together, right pulls them apart.", unit: "%", zero: "as it is" },
+    "wallpaper.color":      { help: "Repaints the whole wallpaper.",
+                              about: { none: "The picture's own colors.", grey: "Black and white.", sepia: "Brown and cream, like an old photo.",
+                                       shell: "Your shell's colors, from background through main to text.", duo: "Two inks: your main and accent colors.", negative: "Every color turned into its opposite." } },
+    "wallpaper.strength":   { help: "How much of the color look is mixed into the picture.", unit: "%" },
+    "wallpaper.saturation": { help: "Left fades the colors out, right makes them stronger.", unit: "%", zero: "as it is" },
+    "wallpaper.warmth":     { help: "Left is cooler and bluer, right is warmer and more orange.", unit: "%", zero: "as it is" },
+    "wallpaper.hue":        { help: "Turns every color around the color wheel.", unit: "°", zero: "as it is" },
+    "wallpaper.reset":      { help: "Puts every edit back, so you see the picture as it is." },
     "look.clipboard": { help: "Keep a history of what you copy, for the clipboard panel.",
                         about: { "true": "The last 50 copied texts are kept in memory, never on disk. Password managers' copies are skipped.", "false": "Nothing you copy is kept." } },
     "look.appTheme":  { help: "Paint other apps (terminal, browser, editors) in the shell's colors.",
@@ -404,7 +419,7 @@ var HELP = {
 ["de", "es", "fr", "it", "pt", "hi", "ja", "zh"].forEach(function (l) { HELP["read4u.voice." + l] = { help: "Who reads text in this language. Read4U notices the language by itself." }; });
 
 // Group titles for the features.js pages
-var GROUPS = { idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
+var GROUPS = { wallpaper: "Edit the wallpaper", idle: "Idle", nightLight: "Night light", brightness: "Brightness", gameMode: "Fullscreen quiet",
                audio: "Sound", media: "Media", bluetooth: "Bluetooth", launcher: "Launcher", dashboard: "Dashboard", settingsPanel: "Settings window", notifs: "Notifications", weather: "Weather",
                record: "Recording", oni: "ONI", read4u: "Read4U" };
 

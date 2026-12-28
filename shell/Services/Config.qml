@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "config.js" as ConfigJs
 import "layout.js" as LayoutJs
+import "features.js" as FeaturesJs
 
 // ~/.config/mrthn-shl/config.json, validated by config.js. A missing or broken file means defaults.
 // IPC overrides (channel/intensity/colors/wallpaper) last until the file changes or the shell restarts.
@@ -27,6 +28,7 @@ Singleton {
     readonly property bool clipboard: fileConfig.clipboard === true
     readonly property string terminal: typeof fileConfig.terminal === "string" ? fileConfig.terminal : ""
     readonly property bool background: fileConfig.background === true
+    readonly property bool wallpaperEdited: FeaturesJs.wallpaperEdited(fileConfig.wallpaper)
     readonly property bool appTheme: fileConfig.appTheme === true
     readonly property bool calendar: fileConfig.calendar === true
     readonly property string wallpaperDir: {

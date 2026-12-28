@@ -352,6 +352,8 @@ By default the colors come from the channel (RED, LIME, UPLINK, SIGNAL, VOX, NEU
 
 `wallpaperDir` is the folder the settings screen's wallpaper picker shows, and `background: true` makes the shell draw `colors.wallpaper` as the desktop background, wiping new images in (leave it off if another tool sets your wallpaper).
 
+`wallpaper` holds the edits to that background, all on the settings screen's Wallpaper page: `brightness`, `contrast`, `saturation` and `warmth` (-100 to 100), `hue` (-180 to 180), and `color` (`none`, `grey`, `sepia`, `shell`, `duo`, `negative`) with its `strength` (0 to 100). They apply live to whichever wallpaper is set; the image file is never changed.
+
 </details>
 
 <details>

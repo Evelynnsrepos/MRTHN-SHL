@@ -24,27 +24,33 @@ Variants {
         onUrlChanged: { back.source = front.source; front.source = url; wipe.progress = 0; }
 
         MouseArea { anchors.fill: parent; onPressed: OnePopup.chain = [] }
-        Image {
-            id: back
+        Item {
             anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize: Qt.size(win.width, win.height)
-        }
-        Wipe {
-            id: wipe
-            anchors.fill: parent
-            dir: "right"
-            progress: 1
-            barColor: Theme.main
+            // the edits from Settings › Wallpaper; without any, the picture is drawn directly
+            layer.enabled: Config.wallpaperEdited
+            layer.effect: Grade {}
             Image {
-                id: front
+                id: back
                 anchors.fill: parent
-                source: win.url
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize: Qt.size(win.width, win.height)
-                onStatusChanged: if (status === Image.Ready && wipe.progress < 1) wipe.show(Theme.tSlow * 2)
+            }
+            Wipe {
+                id: wipe
+                anchors.fill: parent
+                dir: "right"
+                progress: 1
+                barColor: Theme.main
+                Image {
+                    id: front
+                    anchors.fill: parent
+                    source: win.url
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize: Qt.size(win.width, win.height)
+                    onStatusChanged: if (status === Image.Ready && wipe.progress < 1) wipe.show(Theme.tSlow * 2)
+                }
             }
         }
         Rectangle {

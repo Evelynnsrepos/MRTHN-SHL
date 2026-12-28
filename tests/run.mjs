@@ -939,6 +939,19 @@ test("settings: every pictured choice has its picture, none left over", () => {
     const want = Object.entries(values).flatMap(([h, v]) => v.map(x => sets.pic(h, x).slice(5)));
     assert.deepEqual(readdirSync(dir).sort(), want.sort());
 });
+test("wallpaper edits: checked, kept on save, and off when they can't show", () => {
+    const c = config.validate({ wallpaper: { brightness: -40, contrast: 101, color: "duo", hue: 12.5 } }).config;
+    assert.deepEqual([c.wallpaper.brightness, c.wallpaper.contrast, c.wallpaper.color, c.wallpaper.hue], [-40, 0, "duo", 0]);
+    assert.equal(config.withChanges(c, { wallpaper: { brightness: 10 } }).config.wallpaper.color, "duo");
+    const w = feat.defaults().wallpaper;
+    assert.equal(feat.wallpaperEdited(w), false);
+    assert.equal(feat.wallpaperEdited({ ...w, color: "grey", strength: 0 }), false);
+    assert.equal(feat.wallpaperEdited({ ...w, hue: 5 }), true);
+    assert.equal(sets.off("wallpaper.hue", { c }), null);
+    assert.equal(sets.off("wallpaper.hue", { c: { ...c, background: false } }).hid, "look.background");
+    assert.ok(sets.off("wallpaper.hue", { c, wall: false }));
+    assert.ok(sets.off("wallpaper.strength", { c: { ...c, wallpaper: w } }));
+});
 test("settings: what would do nothing says why, and its fix makes it work", () => {
     const c = config.parse(JSON.stringify({ layout: { preset: "hud" } })).config, p = layout.profileFor(c.layout, "DP-2");
     const x = { c, edges: p.edges, which: "top", edge: p.edges.top, side: p.sidebar, dock: p.dock };
